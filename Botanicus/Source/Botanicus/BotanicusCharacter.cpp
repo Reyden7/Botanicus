@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "BotanicusCharacter.h"
+#include "Audio/BotanicusSurfaceContactAudio.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Components/AudioComponent.h"
 #include "Presentation/BotanicusEmoteMotion.h"
@@ -171,9 +172,14 @@ void ABotanicusCharacter::ToggleCrouching()
 	}
 	Movement->GetNavAgentPropertiesRef().bCanCrouch = true;
 	SetSprinting(false);
-	if (bIsCrouched || Movement->bWantsToCrouch)
+	if (Movement->bWantsToCrouch)
 	{
 		UnCrouch();
+	}
+	else if (bIsCrouched)
+	{
+		// A blocked uncrouch leaves the capsule shortened while the movement component retries.
+		Movement->bWantsToCrouch = true;
 	}
 	else
 	{
@@ -350,6 +356,8 @@ bool ABotanicusCharacter::CanJumpInternal_Implementation() const
 void ABotanicusCharacter::PawnClientRestart()
 {
 	Super::PawnClientRestart();
+	if (auto* Contacts = FindComponentByClass<UBotanicusSurfaceContactAudio>())
+		Contacts->ConfigureRobotPoseContacts();
 	ConfigureTrueFirstPersonLocalView();
 	ConfigureFlashlightSampling();
 }
@@ -387,7 +395,7 @@ void ABotanicusCharacter::Tick(float DeltaSeconds)
 	{
 		ConfigureTrueFirstPersonLocalView();
 	}
-	RefreshFirstPersonCrouchOffset();
+	RefreshFirstPersonCrouchOffset(DeltaSeconds);
 }
 
 void ABotanicusCharacter::OnStartCrouch(
@@ -407,7 +415,7 @@ void ABotanicusCharacter::OnEndCrouch(
 	RefreshFirstPersonCrouchOffset();
 }
 
-void ABotanicusCharacter::RefreshFirstPersonCrouchOffset()
+void ABotanicusCharacter::RefreshFirstPersonCrouchOffset(float DeltaSeconds)
 {
 	if (!FirstPersonCameraComponent || !GetMesh() ||
 		!IsLocallyControlled())
@@ -420,12 +428,9 @@ void ABotanicusCharacter::RefreshFirstPersonCrouchOffset()
 		GetMesh()->GetSocketTransform(TEXT("head"), RTS_World);
 	const FVector StandingWorldLocation =
 		HeadSocketTransform.TransformPosition(StandingRelativeLocation);
-	const FVector DesiredWorldLocation =
-		StandingWorldLocation -
-		FVector(
-			0.0f,
-			0.0f,
-			bIsCrouched ? CrouchedCameraOffset : 0.0f);
+	CurrentCrouchCameraOffset = FMath::FInterpTo(CurrentCrouchCameraOffset,
+		bIsCrouched ? CrouchedCameraOffset : 0.f, DeltaSeconds, CrouchCameraInterpolationSpeed);
+	const FVector DesiredWorldLocation = StandingWorldLocation - FVector(0., 0., CurrentCrouchCameraOffset);
 	FirstPersonCameraComponent->SetRelativeLocation(
 		HeadSocketTransform.InverseTransformPosition(
 			DesiredWorldLocation));

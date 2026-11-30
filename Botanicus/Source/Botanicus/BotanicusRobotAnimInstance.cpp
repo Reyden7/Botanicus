@@ -1,4 +1,5 @@
 #include "BotanicusRobotAnimInstance.h"
+#include "BotanicusPlayerController.h"
 #include "Delivery/BotanicusBotanistBookActor.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Animation/AnimSequence.h"
@@ -40,6 +41,14 @@ namespace
 UBotanicusRobotAnimInstance::UBotanicusRobotAnimInstance()
 {
 	RootMotionMode = ERootMotionMode::IgnoreRootMotion;
+	FingerGrips = {
+		{EBotanicusFingerGrip::Open, {3.f, 7.f, 9.f, 11.f, 13.f}},
+		{EBotanicusFingerGrip::Cylinder, {20.f, 34.f, 39.f, 44.f, 46.f}},
+		{EBotanicusFingerGrip::SmallObject, {24.f, 38.f, 25.f, 19.f, 17.f}},
+		{EBotanicusFingerGrip::Flat, {9.f, 12.f, 15.f, 19.f, 21.f}},
+		{EBotanicusFingerGrip::LargeSupport, {11.f, 19.f, 22.f, 25.f, 28.f}},
+		{EBotanicusFingerGrip::Book, {17.f, 25.f, 22.f, 19.f, 17.f}}
+	};
 	InitializeRobotActionProfiles();
 	static ConstructorHelpers::FObjectFinder<UAnimSequence> ButtonPress(
 		TEXT("/Game/Characters/Robot/Animation/Mixamo/interaction/button_press.button_press"));
@@ -52,6 +61,7 @@ void UBotanicusRobotAnimInstance::NativeInitializeAnimation()
 
 	ABotanicusCharacter* Owner = Cast<ABotanicusCharacter>(TryGetPawnOwner());
 	Character = Owner;
+	ActiveFingerGrip = EBotanicusFingerGrip::Open;
 	Movement = Owner ? Owner->GetCharacterMovement() : nullptr;
 	MultiTool = Owner ? Owner->FindComponentByClass<UBotanicusMultiToolComponent>() : nullptr;
 
@@ -64,6 +74,11 @@ void UBotanicusRobotAnimInstance::NativeInitializeAnimation()
 	bIsInAir = false;
 	bIsSprinting = false;
 	LocomotionPlayRate = 1.0f;
+	bIsCrouched = false;
+	CrouchBlend = 0.f;
+	CrouchPoseAlpha = 0.f;
+	CrouchSpeed = 0.f;
+	CrouchPlaybackRate = 1.f;
 	AirPose = ERobotAirPose::Ground;
 	GroundPose = ERobotGroundPose::Locomotion;
 	bHasFacing = false;
@@ -112,6 +127,19 @@ void UBotanicusRobotAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	bIsAccelerating = !Acceleration.IsNearlyZero();
 	bIsInAir = CharacterMovement->IsFalling();
 	bIsSprinting = Owner->IsSprinting();
+	bIsCrouched = Owner->IsCrouched();
+
+	const float TargetCrouch = bIsCrouched && !bIsInAir ? 1.f : 0.f;
+	const float CrouchDuration = TargetCrouch > 0.f ? CrouchBlendInDuration : CrouchBlendOutDuration;
+	CrouchBlend = CrouchDuration > UE_SMALL_NUMBER
+		? FMath::FInterpConstantTo(CrouchBlend, TargetCrouch, DeltaSeconds, 1.f / CrouchDuration)
+		: TargetCrouch;
+	CrouchPoseAlpha = FMath::SmoothStep(0.f, 1.f, CrouchBlend);
+
+	// The in-place crouch walk moves the planted foot about 100 cm/s in mesh space.
+	constexpr float CrouchStrideSpeed = 100.f;
+	CrouchSpeed = bIsMoving ? Speed / FMath::Max(.01, FMath::Abs(Owner->GetRobotMesh()->GetComponentScale().Y)) : 0.f;
+	CrouchPlaybackRate = CrouchAnimationPlayRate * FMath::Clamp(CrouchSpeed / CrouchStrideSpeed, 1.f, 3.f);
 
 	float TargetPlayRate = 1.0f;
 	if (bIsMoving)
@@ -146,6 +174,11 @@ void UBotanicusRobotAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 		bEmote || (bApplyRobotActionHands && RobotAction == EBotanicusRobotAction::PressComputer));
 	ApplyRobotActionHands(*Owner, Held);
 	bHasHeldItem = Held.IsSet();
+	ActiveFingerGrip = Parcel ? EBotanicusFingerGrip::LargeSupport : bHasHeldItem ? Held.FingerGrip : EBotanicusFingerGrip::Open;
+	if (ActiveFingerGrip == EBotanicusFingerGrip::Automatic)
+		ActiveFingerGrip = EBotanicusFingerGrip::Cylinder;
+	if (bHasHeldItem && ActiveFingerGrip == EBotanicusFingerGrip::Cylinder && RobotAction == EBotanicusRobotAction::CutTape)
+		ActiveFingerGrip = EBotanicusFingerGrip::SmallObject;
 	UpdateBoxCarryState(Parcel, CarryDeltaSeconds);
 	UpdateGroundPose(*Owner, ActorYaw, DeltaSeconds);
 
@@ -221,7 +254,10 @@ bool UBotanicusRobotAnimInstance::HasActiveInteractionPose(const ABotanicusChara
 {
 	const UAnimInstance* LegacyAnimation = Owner.GetMesh()->GetAnimInstance();
 	const UBotanicusMultiToolComponent* Tool = MultiTool.Get();
+	const auto* Controller = Cast<ABotanicusPlayerController>(Owner.GetController());
 	return bIsCarryingBox || Owner.IsCarryingEquipment() || Owner.GetHeldWateringCan() ||
+		Owner.IsUsingOrderComputer() || Owner.IsRobotEmotePlaying() ||
+		(Controller && Controller->IsQuickBarInputBlocked(false)) ||
 		(Tool && Tool->GetMode() != EBotanicusMultiToolMode::Neutral) ||
 		IsAnyMontagePlaying() || (LegacyAnimation && LegacyAnimation->IsAnyMontagePlaying());
 }
@@ -261,7 +297,7 @@ void UBotanicusRobotAnimInstance::UpdateGroundPose(const ABotanicusCharacter& Ow
 	}
 
 	TurnCooldownRemaining = FMath::Max(0.0f, TurnCooldownRemaining - DeltaSeconds);
-	if (bIsCarryingBox || bHasHeldItem)
+	if (bIsCarryingBox || bHasHeldItem || CrouchBlend > 0.f)
 	{
 		bWasIdleEligible = false;
 		GroundPose = ERobotGroundPose::Locomotion;
@@ -301,7 +337,7 @@ void UBotanicusRobotAnimInstance::UpdateGroundPose(const ABotanicusCharacter& Ow
 		return;
 	}
 
-	if (HasActiveInteractionPose(Owner))
+	if (!bIdleVariationsEnabled || HasActiveInteractionPose(Owner))
 	{
 		bWasIdleEligible = false;
 		GroundPose = ERobotGroundPose::Locomotion;

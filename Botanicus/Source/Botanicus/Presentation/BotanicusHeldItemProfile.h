@@ -13,6 +13,35 @@ enum class EBotanicusHeldItemProfile : uint8
 	TwoHandsLarge
 };
 
+UENUM(BlueprintType)
+enum class EBotanicusFingerGrip : uint8
+{
+	Automatic,
+	Open,
+	Cylinder,
+	SmallObject,
+	Flat,
+	LargeSupport,
+	Book
+};
+
+USTRUCT(BlueprintType)
+struct BOTANICUS_API FBotanicusFingerCurl
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fingers", meta=(ClampMin="0", ClampMax="85", Units="deg"))
+	float Thumb = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fingers", meta=(ClampMin="0", ClampMax="85", Units="deg"))
+	float Index = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fingers", meta=(ClampMin="0", ClampMax="85", Units="deg"))
+	float Middle = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fingers", meta=(ClampMin="0", ClampMax="85", Units="deg"))
+	float Ring = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fingers", meta=(ClampMin="0", ClampMax="85", Units="deg"))
+	float Little = 0.f;
+};
+
 USTRUCT(BlueprintType)
 struct BOTANICUS_API FBotanicusHeldItemSettings
 {
@@ -52,6 +81,9 @@ struct BOTANICUS_API FBotanicusHeldItemSettings
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Grip", meta=(ClampMin="1"))
 	float CarrySwayDamping = 24.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Grip")
+	EBotanicusFingerGrip FingerGrip = EBotanicusFingerGrip::Automatic;
 };
 
 struct FBotanicusHeldItemPose
@@ -64,6 +96,7 @@ struct FBotanicusHeldItemPose
 	float RightInfluence = 1.f;
 	float LeftLayerInfluence = 1.f;
 	float RightLayerInfluence = 1.f;
+	EBotanicusFingerGrip FingerGrip = EBotanicusFingerGrip::Automatic;
 
 	bool IsSet() const { return Left.IsSet() || Right.IsSet(); }
 };

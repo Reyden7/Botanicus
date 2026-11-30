@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Presentation/BotanicusHeldItemProfile.h"
 #include "Presentation/BotanicusEmoteCatalog.h"
 #include "Animation/AnimInstance.h"
 #include "Curves/CurveFloat.h"
@@ -15,6 +16,8 @@ struct FBotanicusHeldItemPose;
 class USkeletalMeshComponent;
 class UBotanicusMultiToolComponent;
 class UCharacterMovementComponent;
+struct FAnimNode_BotanicusRobotGrounding;
+struct FAnimNode_BotanicusRobotFingers;
 
 UENUM(BlueprintType)
 enum class ERobotAirPose : uint8
@@ -40,7 +43,12 @@ class BOTANICUS_API UBotanicusRobotAnimInstance : public UAnimInstance
 {
 	GENERATED_BODY()
 
+	friend struct FAnimNode_BotanicusRobotGrounding;
+	friend struct FAnimNode_BotanicusRobotFingers;
+
 public:
+	bool AreRobotFootstepsEnabled() const { return bRobotFootstepsEnabled; }
+
 	UBotanicusRobotAnimInstance();
 
 	virtual void NativeInitializeAnimation() override;
@@ -82,8 +90,85 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Transient, Category = "Locomotion")
 	float LocomotionPlayRate = 1.0f;
 
+	UPROPERTY(BlueprintReadOnly, Transient, Category="Locomotion|Crouch")
+	bool bIsCrouched = false;
+
+	UPROPERTY(BlueprintReadOnly, Transient, Category="Locomotion|Crouch")
+	float CrouchPoseAlpha = 0.f;
+
+	UPROPERTY(BlueprintReadOnly, Transient, Category="Locomotion|Crouch")
+	float CrouchSpeed = 0.f;
+
+	UPROPERTY(BlueprintReadOnly, Transient, Category="Locomotion|Crouch")
+	float CrouchPlaybackRate = 1.f;
+
+	UPROPERTY(EditDefaultsOnly, Category="Locomotion|Crouch", meta=(ClampMin="0", Units="s"))
+	float CrouchBlendInDuration = .15f;
+
+	UPROPERTY(EditDefaultsOnly, Category="Locomotion|Crouch", meta=(ClampMin="0", Units="s"))
+	float CrouchBlendOutDuration = .15f;
+
+	UPROPERTY(EditDefaultsOnly, Category="Locomotion|Crouch", meta=(ClampMin="0.1"))
+	float CrouchAnimationPlayRate = 1.f;
+
+	float CrouchBlend = 0.f;
+
 	UPROPERTY(EditDefaultsOnly, Category = "Locomotion|Gait", meta = (ClampMin = "0", Units = "cm/s"))
 	float MovingThreshold = 3.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category="Character Animation|Foot IK")
+	bool bFootIKEnabled = true;
+	UPROPERTY(EditDefaultsOnly, Category="Character Animation|Foot IK", meta=(ClampMin="0", ClampMax="1"))
+	float FootIKAlpha = 1.f;
+	UPROPERTY(EditDefaultsOnly, Category="Character Animation|Foot IK", meta=(ClampMin="5", Units="cm"))
+	float FootIKTraceDistance = 37.f;
+	UPROPERTY(EditDefaultsOnly, Category="Character Animation|Foot IK", meta=(ClampMin="1"))
+	float FootIKInterpolationSpeed = 20.f;
+	UPROPERTY(EditDefaultsOnly, Category="Character Animation|Foot IK", meta=(ClampMin="0", Units="cm"))
+	float FootIKMaxHeightOffset = 20.f;
+	UPROPERTY(EditDefaultsOnly, Category="Character Animation|Foot IK", meta=(ClampMin="0", ClampMax="45", Units="deg"))
+	float FootIKMaxRotation = 19.f;
+	UPROPERTY(EditDefaultsOnly, Category="Character Animation|Foot IK", meta=(ClampMin="0", ClampMax="1"))
+	float PelvisAdjustmentAlpha = .45f;
+	UPROPERTY(EditDefaultsOnly, Category="Character Animation|Foot IK", meta=(ClampMin="0", Units="cm"))
+	float PelvisMaxOffset = 8.f;
+
+	UPROPERTY(EditDefaultsOnly, Category="Character Animation|Body Lean")
+	bool bBodyLeanEnabled = true;
+	UPROPERTY(EditDefaultsOnly, Category="Character Animation|Body Lean", meta=(ClampMin="0", Units="deg"))
+	float BodyLeanForwardMax = 5.f;
+	UPROPERTY(EditDefaultsOnly, Category="Character Animation|Body Lean", meta=(ClampMin="0", Units="deg"))
+	float BodyLeanBackwardMax = 3.f;
+	UPROPERTY(EditDefaultsOnly, Category="Character Animation|Body Lean", meta=(ClampMin="0", Units="deg"))
+	float BodyLeanLateralMax = 5.f;
+	UPROPERTY(EditDefaultsOnly, Category="Character Animation|Body Lean", meta=(ClampMin="1"))
+	float BodyLeanInterpolationSpeed = 12.f;
+	UPROPERTY(EditDefaultsOnly, Category="Character Animation|Body Lean", meta=(ClampMin="1"))
+	float BodyLeanReferenceAcceleration = 1450.f;
+
+	UPROPERTY(EditDefaultsOnly, Category="Character Animation|Secondary Motion")
+	bool bSecondaryMotionEnabled = true;
+	UPROPERTY(EditDefaultsOnly, Category="Character Animation|Secondary Motion", meta=(ClampMin="0", Units="deg"))
+	float SecondaryMotionMaxAngle = 1.25f;
+	UPROPERTY(EditDefaultsOnly, Category="Character Animation|Secondary Motion", meta=(ClampMin="1"))
+	float SecondaryMotionInterpolationSpeed = 9.f;
+
+	UPROPERTY(EditDefaultsOnly, Category="Character Animation|Hand Grip")
+	bool bFingerPosesEnabled = true;
+	UPROPERTY(EditDefaultsOnly, Category="Character Animation|Hand Grip", meta=(ClampMin="0", ClampMax="1"))
+	float FingerGripAlpha = .85f;
+	UPROPERTY(EditDefaultsOnly, Category="Character Animation|Hand Grip", meta=(ClampMin="1"))
+	float FingerInterpolationSpeed = 16.f;
+	UPROPERTY(EditDefaultsOnly, Category="Character Animation|Hand Grip")
+	TMap<EBotanicusFingerGrip, FBotanicusFingerCurl> FingerGrips;
+
+	UPROPERTY(EditDefaultsOnly, Category="Character Animation|Footsteps")
+	bool bRobotFootstepsEnabled = true;
+
+	UPROPERTY(EditDefaultsOnly, Category="Character Animation|Idle")
+	bool bIdleVariationsEnabled = true;
+
+	EBotanicusFingerGrip ActiveFingerGrip = EBotanicusFingerGrip::Open;
 
 	// Multipliers on the playback rates configured for each sample in BS_Robot_Locomotion.
 	UPROPERTY(EditDefaultsOnly, Category = "Locomotion|Gait", meta = (ClampMin = "0.25", ClampMax = "2.0"))
@@ -105,13 +190,13 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Locomotion|Turn")
 	FRuntimeFloatCurve AuthoredTurnYaw;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Locomotion|Idle", meta = (ClampMin = "1.0", Units = "s"))
+	UPROPERTY(EditDefaultsOnly, Category = "Character Animation|Idle", meta = (ClampMin = "1.0", Units = "s"))
 	float IdleVariationMinDelay = 8.0f;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Locomotion|Idle", meta = (ClampMin = "1.0", Units = "s"))
+	UPROPERTY(EditDefaultsOnly, Category = "Character Animation|Idle", meta = (ClampMin = "1.0", Units = "s"))
 	float IdleVariationMaxDelay = 20.0f;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Locomotion|Idle", meta = (ClampMin = "0.25", ClampMax = "2.0"))
+	UPROPERTY(EditDefaultsOnly, Category = "Character Animation|Idle", meta = (ClampMin = "0.25", ClampMax = "2.0"))
 	float IdleVariationPlayRate = 1.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Locomotion|Airborne", meta = (ClampMin = "0", Units = "s"))

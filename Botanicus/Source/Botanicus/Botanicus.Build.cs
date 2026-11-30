@@ -33,7 +33,7 @@ public class Botanicus : ModuleRules
 			"SlateCore"
 		});
 
-		PrivateDependencyModuleNames.Add("RenderCore");
+		PrivateDependencyModuleNames.AddRange(new string[] { "RenderCore", "AnimationCore" });
 		if (Target.bBuildEditor)
 		{
 			PrivateDependencyModuleNames.AddRange(new string[] {

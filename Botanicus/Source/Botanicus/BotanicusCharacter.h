@@ -216,7 +216,7 @@ protected:
 		float HalfHeightAdjust,
 		float ScaledHalfHeightAdjust) override;
 	void ConfigureTrueFirstPersonLocalView();
-	void RefreshFirstPersonCrouchOffset();
+	void RefreshFirstPersonCrouchOffset(float DeltaSeconds = 0.f);
 
 	bool bTrueFirstPersonConfigured = false;
 
@@ -370,6 +370,11 @@ private:
 
 	UPROPERTY(EditDefaultsOnly, Category="Botanicus|Movement", meta=(ClampMin="0.0"))
 	float CrouchedCameraOffset = 48.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category="Botanicus|Camera", meta=(ClampMin="0.1"))
+	float CrouchCameraInterpolationSpeed = 18.f;
+
+	float CurrentCrouchCameraOffset = 0.f;
 
 	float DefaultMaxWalkSpeed = 0.0f;
 

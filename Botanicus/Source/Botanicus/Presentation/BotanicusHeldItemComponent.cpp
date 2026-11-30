@@ -91,6 +91,11 @@ FBotanicusHeldItemPose UBotanicusHeldItemComponent::UpdateMount(float DeltaSecon
 	const float Reading = Book ? Book->GetReadingPoseWeight(Book->ReadingBlendIn, Book->ReadingBlendOut) : 0.f;
 	const float SecondHand = Book ? Book->GetReadingPoseWeight(Book->SecondHandBlendTime, Book->SecondHandBlendTime) : 0.f;
 	const EBotanicusHeldItemProfile Profile = ActiveSettings.Profile;
+	Pose.FingerGrip = ActiveSettings.FingerGrip;
+	if (Pose.FingerGrip == EBotanicusFingerGrip::Automatic)
+		Pose.FingerGrip = Book ? EBotanicusFingerGrip::Book :
+			Profile == EBotanicusHeldItemProfile::TwoHandsLarge ? EBotanicusFingerGrip::LargeSupport :
+			Profile == EBotanicusHeldItemProfile::TwoHands ? EBotanicusFingerGrip::Flat : EBotanicusFingerGrip::Cylinder;
 	const bool bLeft = SecondHand > 0.f || Profile != EBotanicusHeldItemProfile::RightHand;
 	const bool bRight = Profile != EBotanicusHeldItemProfile::LeftHand;
 	const bool bTwoHands = bLeft && bRight;

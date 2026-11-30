@@ -457,6 +457,7 @@ void UBotanicusItemCatalogSubsystem::Initialize(
 	FBotanicusItemDefinition& PottingSoil =
 		NativeFallbackItems.AddDefaulted_GetRef();
 	PottingSoil.HeldItemSettings = {EBotanicusHeldItemProfile::TwoHandsLarge, FVector(25, 0, -6), FRotator(0, 90, 0)};
+	PottingSoil.HeldItemSettings.FingerGrip = EBotanicusFingerGrip::Flat;
 	PottingSoil.ItemKey = TEXT("PottingSoil");
 	PottingSoil.DisplayName =
 		NSLOCTEXT("BotanicusCatalog", "PottingSoil", "Dose de terreau");
@@ -547,6 +548,7 @@ void UBotanicusItemCatalogSubsystem::Initialize(
 			FBotanicusItemDefinition& Seeds =
 				NativeFallbackItems.AddDefaulted_GetRef();
 			Seeds.HeldItemSettings = {EBotanicusHeldItemProfile::RightHand, FVector(28, 18, 2), FRotator(0, 90, 0)};
+			Seeds.HeldItemSettings.FingerGrip = EBotanicusFingerGrip::SmallObject;
 			Seeds.ItemKey = ItemKey;
 			Seeds.DisplayName = DisplayName;
 			Seeds.Category = EBotanicusItemCategory::Supply;
@@ -640,6 +642,7 @@ void UBotanicusItemCatalogSubsystem::Initialize(
 	FBotanicusItemDefinition& BoxCutter =
 		NativeFallbackItems.AddDefaulted_GetRef();
 	BoxCutter.HeldItemSettings = {EBotanicusHeldItemProfile::RightHand, FVector(27, 19, 0)};
+	BoxCutter.HeldItemSettings.FingerGrip = EBotanicusFingerGrip::SmallObject;
 	BoxCutter.ItemKey = TEXT("BoxCutter");
 	BoxCutter.DisplayName =
 		NSLOCTEXT("BotanicusCatalog", "BoxCutter", "Cutter");
@@ -1124,6 +1127,7 @@ void UBotanicusItemCatalogSubsystem::Initialize(
 	FBotanicusItemDefinition& NoctifloreSeeds =
 		NativeFallbackItems.AddDefaulted_GetRef();
 	NoctifloreSeeds.HeldItemSettings = {EBotanicusHeldItemProfile::RightHand, FVector(28, 18, 2), FRotator(0, 90, 0)};
+	NoctifloreSeeds.HeldItemSettings.FingerGrip = EBotanicusFingerGrip::SmallObject;
 	NoctifloreSeeds.ItemKey = TEXT("SeedPacket_Noctiflore");
 	NoctifloreSeeds.DisplayName = NSLOCTEXT(
 		"BotanicusCatalog", "NoctifloreSeeds", "Graines de Noctiflore");
@@ -1162,7 +1166,12 @@ void UBotanicusItemCatalogSubsystem::Initialize(
 		{
 			const FBotanicusItemDefinition* Authored = LoadedCatalog->FindItem(Native.ItemKey);
 			if (Authored && Authored->HeldItemSettings.Profile != EBotanicusHeldItemProfile::None)
+			{
+				const EBotanicusFingerGrip DefaultGrip = Native.HeldItemSettings.FingerGrip;
 				Native.HeldItemSettings = Authored->HeldItemSettings;
+				if (Native.HeldItemSettings.FingerGrip == EBotanicusFingerGrip::Automatic)
+					Native.HeldItemSettings.FingerGrip = DefaultGrip;
+			}
 		}
 	}
 }
