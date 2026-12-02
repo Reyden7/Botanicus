@@ -105,6 +105,7 @@ public:
     float GetWorldInteractionDistance() const {return MaximumWorldInteractionDistance;}
     bool IsMultiToolContextBlocked() const;
 	virtual void SetPawn(APawn* InPawn) override;
+	void UpdateHuntingRifleView(const FMinimalViewInfo& View, float DeltaSeconds, bool bFirstPerson);
 	virtual void FlushPressedKeys() override;
     void PlayMultiToolWhipVisual();
     bool IsMultiToolCutInProgress() const;
@@ -237,6 +238,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Botanicus|Botanist Notebook")
 	void RequestCloseBotanistNotebook();
 	void ShowBotanistBookSession(ABotanicusBotanistBookActor* Book);
+
+	UFUNCTION(Client, Reliable)
+	void ClientShowCarnivoreFeeding(float SatietyGain);
+
+	void ApplyCarnivoreBite(FVector From, float Distance, float InterruptDuration);
+	UFUNCTION(Client, Reliable)
+	void ClientReceiveCarnivoreBite(float Duration);
 	void FinishBotanistBookSession(ABotanicusBotanistBookActor* Book);
 	bool IsPlacingBotanistBook() const;
 
@@ -257,6 +265,7 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Botanicus|Delivery")
 	void PlaceCatalogOrder(FName ItemKey);
+	void OrderCatalogLots(FName ItemKey, int32 LotCount);
 
 	UFUNCTION(BlueprintPure, Category="Botanicus|Delivery")
 	int32 GetAvailableFunds() const;
@@ -385,13 +394,15 @@ public:
 	{
 		return bCarriedTransplantElementalDead;
 	}
+	const FBotanicusCarnivoreState& GetCarriedTransplantCarnivore() const { return CarriedTransplantCarnivore; }
 	void RestoreCarriedTransplantState(
 		FName PlantKey,
 		FName ItemKey,
 		float Growth,
 		float Care,
 		int32 WateringCount,
-		bool bElementalDead);
+		bool bElementalDead,
+		const FBotanicusCarnivoreState& Carnivore);
 
 
 	/** Prevents hotbar shortcuts from colliding with active item UI. */
@@ -626,6 +637,11 @@ protected:
 		ABotanicusPlaceableItemActor* Preview) const;
 	void UpdateEquippedQuickBarItem();
 	void DestroyEquippedQuickBarItem();
+	void EquipHuntingRifleView(class ABotanicusCharacter& Hunter);
+	void ClearHuntingRifleView();
+
+	UPROPERTY(Transient)
+	TObjectPtr<class ABotanicusHuntingRifle> HuntingRifleView;
 	void UpdateWateringCanSpray(float DeltaTime);
 
 	UFUNCTION()
@@ -705,6 +721,7 @@ protected:
 	ABotanicusDeliveryZoneActor* FindDeliveryZone();
 	bool DeliverCatalogItem(const FBotanicusPendingOrder& Order);
 	void CompleteCatalogOrder(FGuid OrderId);
+	void ReleaseServerMovedPlaceableItem();
 	void RefreshOrderCatalog();
 	void SpawnTestLargeEquipment(FName ItemKey);
 	bool TryPlacePing();
@@ -809,7 +826,7 @@ protected:
 	void OnRep_CarriedTransplantState();
 
 	UFUNCTION(Server, Reliable)
-	void ServerPlaceCatalogOrder(FName ItemKey);
+	void ServerPlaceCatalogOrder(FName ItemKey, int32 LotCount = 1);
 
 	UFUNCTION(Server, Reliable)
 	void ServerUpgradeMainShop();
@@ -942,6 +959,9 @@ protected:
 	void ClientEndPlaceableItemHold();
 
     UFUNCTION(Client,Reliable) void ClientCancelPickupPresentation(FName ItemKey);
+	UFUNCTION(Server, Reliable)
+	void ServerUseCarnivoreSupply(class ABotanicusCarnivoreSupply* Supply);
+
 	UFUNCTION(Server, Reliable)
 	void ServerCollectStorageItem(
 		ABotanicusPlaceableItemActor* WorldItem,
@@ -1192,6 +1212,8 @@ protected:
 	UPROPERTY(ReplicatedUsing=OnRep_CarriedTransplantState)
 	bool bCarriedTransplantElementalDead = false;
 
+	FBotanicusCarnivoreState CarriedTransplantCarnivore;
+
 	UPROPERTY(Transient)
 	TObjectPtr<ABotanicusPlaceableItemActor>
 		LocalStorageCollectionItem;
@@ -1321,6 +1343,20 @@ protected:
 	float LegacyWorldGuidanceRefreshAccumulator = 0.0f;
 	TSet<TWeakObjectPtr<AActor>> LocalHighlightedFurniture;
 	TWeakObjectPtr<AActor> LocalInteractionHighlightActor;
+	FText CarnivoreFeedback;
+	double CarnivoreFeedbackUntil = 0.;
+	double CarnivoreActionBlockedUntil = 0.;
+	TWeakObjectPtr<ABotanicusPlantPotActor> ServerPlantUseForInterruption;
+
+	double NextHuntingShotAt = 0.;
+
+	UFUNCTION(Server, Reliable)
+	void ServerFireHuntingRifle();
+	UFUNCTION(Client, Unreliable)
+	void ClientShowHuntingShot(const FText& Feedback, float Duration);
+
+	UFUNCTION(Server, Reliable)
+	void ServerFeedMobileCarnivore(class ABotanicusCarnivoreMobile* Mobile);
 	TWeakObjectPtr<ABotanicusPlantPotActor> LocalInspectedPlant;
 	int32 LocalQuickBarItemSlotIndex = INDEX_NONE;
 	int32 LocalQuickBarPlacementQuantity = 1;

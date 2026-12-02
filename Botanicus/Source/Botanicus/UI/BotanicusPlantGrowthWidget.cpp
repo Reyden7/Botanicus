@@ -14,6 +14,20 @@
 
 namespace
 {
+struct FIndicatorCenters
+{
+	float Water = 126.f;
+	float Growth = 234.f;
+	float Satiety = 290.f;
+};
+
+FIndicatorCenters GetIndicatorCenters(bool bShowWater, bool bShowSatiety)
+{
+	if (bShowSatiety)
+		return {70.f, bShowWater ? 180.f : 126.f, bShowWater ? 290.f : 234.f};
+	return {126.f, bShowWater ? 234.f : 180.f, 290.f};
+}
+
 UTextBlock* AddPlantText(UWidgetTree* Tree, UCanvasPanel* Canvas,
 	const TCHAR* Name, const TCHAR* Preview, const FVector2D Position,
 	const FVector2D Size, const int32 FontSize)
@@ -105,6 +119,22 @@ void UBotanicusPlantGrowthWidget::NativeOnInitialized()
 			FVector2D(86.0f, 32.0f), 19);
 		WidgetTree->RootWidget = Root;
 	}
+	if (UCanvasPanel* Canvas = GrowthIcon ? Cast<UCanvasPanel>(GrowthIcon->GetParent()) : nullptr)
+	{
+		if (SatietyIconTexture)
+		{
+			SatietyIcon = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("SatietyIcon"));
+			SatietyIcon->SetBrushFromTexture(SatietyIconTexture, true);
+			Canvas->AddChildToCanvas(SatietyIcon)->SetZOrder(2);
+		}
+		else
+		{
+			SatietySymbol = AddPlantText(WidgetTree, Canvas, TEXT("SatietySymbol"), TEXT("◆"),
+				FVector2D(0., 0.), FVector2D(58.), 26);
+		}
+		SatietyPercentText = AddPlantText(WidgetTree, Canvas, TEXT("SatietyPercentText"), TEXT(""),
+			FVector2D(0., 0.), FVector2D(86., 32.), 19);
+	}
 	RefreshIndicatorLayout();
 	SetVisibility(ESlateVisibility::HitTestInvisible);
 }
@@ -112,6 +142,17 @@ void UBotanicusPlantGrowthWidget::NativeOnInitialized()
 void UBotanicusPlantGrowthWidget::SetPlantState(
 	FText PlantName, const float Water, const float Growth)
 {
+	SetPlantStatus(PlantName, Water, Growth, -1.f);
+}
+
+void UBotanicusPlantGrowthWidget::SetPlantStatus(
+	FText PlantName, const float Water, const float Growth, const float Satiety)
+{
+	SatietyPercent = Satiety < 0.f ? -1.f : FMath::Clamp(Satiety, 0.f, 1.f);
+	if (SatietyPercentText && SatietyPercent >= 0.f)
+		SatietyPercentText->SetText(FText::Format(NSLOCTEXT("BotanicusPlantUI", "SatietyPercent", "{0}%"),
+			FText::AsNumber(FMath::RoundToInt(SatietyPercent * 100.f))));
+
 	WaterPercent = FMath::Clamp(Water, 0.0f, 1.0f);
 	GrowthPercent = FMath::Clamp(Growth, 0.0f, 1.0f);
 	if (PlantNameText)
@@ -143,13 +184,19 @@ int32 UBotanicusPlantGrowthWidget::NativePaint(
 	const float ScaleX = Size.X / 360.0f;
 	const float ScaleY = Size.Y / 128.0f;
 	const float Radius = 40.0f * FMath::Min(ScaleX, ScaleY);
-    if(GrowthPercent<1.f)
-	DrawRing(OutDrawElements, AllottedGeometry, LayerId,
-		FVector2D(126.0f * ScaleX, 44.0f * ScaleY), Radius,
-		WaterPercent, FLinearColor(0.02f, 0.55f, 1.0f, 1.0f) * InWidgetStyle.GetColorAndOpacityTint());
-	DrawRing(OutDrawElements, AllottedGeometry, LayerId,
-		FVector2D((GrowthPercent>=1.f ? 180.f:234.f) * ScaleX, 44.0f * ScaleY), Radius,
-		GrowthPercent, FLinearColor(0.35f, 0.86f, 0.12f, 1.0f) * InWidgetStyle.GetColorAndOpacityTint());
+	const bool bShowWater = GrowthPercent < 1.f;
+	const bool bShowSatiety = SatietyPercent >= 0.f;
+	const FIndicatorCenters Centers = GetIndicatorCenters(bShowWater, bShowSatiety);
+	const auto PaintIndicator = [&](float X, float Value, FLinearColor Color)
+	{
+		DrawRing(OutDrawElements, AllottedGeometry, LayerId, FVector2D(X * ScaleX, 44.f * ScaleY), Radius,
+			Value, Color * InWidgetStyle.GetColorAndOpacityTint());
+	};
+	if (bShowWater)
+		PaintIndicator(Centers.Water, WaterPercent, FLinearColor(0.02f, 0.55f, 1.0f));
+	PaintIndicator(Centers.Growth, GrowthPercent, FLinearColor(0.35f, 0.86f, 0.12f));
+	if (bShowSatiety)
+		PaintIndicator(Centers.Satiety, SatietyPercent, FLinearColor(0.96f, 0.56f, 0.20f));
 	return Super::NativePaint(Args, AllottedGeometry, MyCullingRect,
 		OutDrawElements, LayerId + 2, InWidgetStyle, bParentEnabled);
 }
@@ -161,16 +208,31 @@ void UBotanicusPlantGrowthWidget::RefreshIndicatorLayout()
     // Reuse the authored glyphs and native rings; this group has no panel.
     WidgetTree->ForEachWidget([this](UWidget* W)
     {
-        if(auto* Image=Cast<UImage>(W);Image && Image!=WaterIcon && Image!=GrowthIcon)Image->SetVisibility(ESlateVisibility::Collapsed);
+        if(auto* Image=Cast<UImage>(W);Image && Image!=WaterIcon && Image!=GrowthIcon && Image!=SatietyIcon)Image->SetVisibility(ESlateVisibility::Collapsed);
         if(auto* Border=Cast<UBorder>(W))Border->SetBrushColor(FLinearColor::Transparent);
     });
     if(PlantNameText)PlantNameText->SetVisibility(ESlateVisibility::Collapsed);
-    const bool WaterVisible=GrowthPercent<1.f;
-    auto Place=[](UWidget* W,const FVector2D& P,const FVector2D& S)
-    {if(W)if(auto* Slot=Cast<UCanvasPanelSlot>(W->Slot)){Slot->SetAnchors(FAnchors(0,0));Slot->SetAlignment(FVector2D::ZeroVector);Slot->SetPosition(P);Slot->SetSize(S);}};
-    if(WaterIcon)WaterIcon->SetVisibility(WaterVisible ? ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
-    if(WaterPercentText)WaterPercentText->SetVisibility(WaterVisible ? ESlateVisibility::HitTestInvisible:ESlateVisibility::Collapsed);
-    Place(WaterIcon,FVector2D(97,15),FVector2D(58));Place(WaterPercentText,FVector2D(83,92),FVector2D(86,32));
-    Place(GrowthIcon,FVector2D((WaterVisible ? 234.f:180.f)-29,15),FVector2D(58));
-    Place(GrowthPercentText,FVector2D((WaterVisible ? 234.f:180.f)-43,92),FVector2D(86,32));
+	const bool bShowWater = GrowthPercent < 1.f;
+	const bool bShowSatiety = SatietyPercent >= 0.f;
+	const FIndicatorCenters Centers = GetIndicatorCenters(bShowWater, bShowSatiety);
+	const auto Place = [](UWidget* Widget, float Center, float Y, FVector2D Size, bool bVisible)
+	{
+		if (!Widget)
+			return;
+		Widget->SetVisibility(bVisible ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		if (auto* Slot = Cast<UCanvasPanelSlot>(Widget->Slot))
+		{
+			Slot->SetAnchors(FAnchors(0, 0));
+			Slot->SetAlignment(FVector2D::ZeroVector);
+			Slot->SetPosition(FVector2D(Center - Size.X * .5, Y));
+			Slot->SetSize(Size);
+		}
+	};
+	Place(WaterIcon, Centers.Water, 15.f, FVector2D(58), bShowWater);
+	Place(WaterPercentText, Centers.Water, 92.f, FVector2D(86, 32), bShowWater);
+	Place(GrowthIcon, Centers.Growth, 15.f, FVector2D(58), true);
+	Place(GrowthPercentText, Centers.Growth, 92.f, FVector2D(86, 32), true);
+	Place(SatietyIcon, Centers.Satiety, 15.f, FVector2D(58), bShowSatiety);
+	Place(SatietySymbol, Centers.Satiety, 26.f, FVector2D(58), bShowSatiety);
+	Place(SatietyPercentText, Centers.Satiety, 92.f, FVector2D(86, 32), bShowSatiety);
 }

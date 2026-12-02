@@ -84,6 +84,9 @@ struct BOTANICUS_API FBotanicusSavedPlayerInventory
 
 	UPROPERTY()
 	bool bCarriedTransplantElementalDead = false;
+
+	UPROPERTY()
+	FBotanicusCarnivoreState CarriedTransplantCarnivore;
 };
 
 USTRUCT()
@@ -251,6 +254,12 @@ struct BOTANICUS_API FBotanicusSavedWorldItem
 	FBotanicusPlantDiseaseState PlantDiseaseState;
 
 	UPROPERTY()
+	TArray<FBotanicusCarnivoreState> MultiPlanterCarnivores;
+
+	UPROPERTY()
+	FBotanicusCarnivoreState PlantCarnivore;
+
+	UPROPERTY()
 	FName DisplayedPlantItemKey = NAME_None;
 
 	UPROPERTY()
@@ -267,6 +276,9 @@ struct BOTANICUS_API FBotanicusSavedWorldItem
 
 	UPROPERTY()
 	FName SalePotPlantItemKey = NAME_None;
+
+	UPROPERTY()
+	FBotanicusCarnivoreState SaleCarnivore;
 
 	UPROPERTY()
 	int32 PreparationWorkbenchLevel = 1;
@@ -314,6 +326,7 @@ public:
 	int32 SaveVersion = 39;
 
     UPROPERTY() bool bElectricWhipUnlocked=false;
+	UPROPERTY() bool bGrantedCarnivoreRifle = false;
 
 	UPROPERTY()
 	FString MapName;

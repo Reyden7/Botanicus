@@ -1,8 +1,10 @@
 #include "UI/BotanicusPlantContextSubsystem.h"
+#include "Growing/BotanicusCarnivoreBlockout.h"
 #include "UI/BotanicusPlantContextSettings.h"
 #include "UI/BotanicusPlantGrowthWidget.h"
 #include "UI/BotanicusPlantInspectionWidget.h"
 #include "Sales/BotanicusSalePotActor.h"
+#include "Sales/BotanicusCommercialCarnivore.h"
 #include "IllegalTrade/BotanicusIllegalTradeSettings.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/SceneComponent.h"
@@ -110,8 +112,8 @@ UBotanicusPlantContextSubsystem::FEntry* UBotanicusPlantContextSubsystem::FindEn
 bool UBotanicusPlantContextSubsystem::IsPlanted(const FTarget& Target) const
 {
     AActor* Actor=Target.Plant.Get();if(!Actor || !Actor->GetIsReplicated() || Actor->IsHidden() || Actor->ActorHasTag(TEXT("BotanicusPlacementPreview")) || Actor->ActorHasTag(TEXT("BotanicusEquippedPreview")) || Actor->ActorHasTag(TEXT("BotanicusInspectionPreview"))) return false;
-    if(const auto* Multi=Cast<ABotanicusMultiPlantPotActor>(Actor)) return Multi->PlantSlots.IsValidIndex(Target.Slot) && Target.Slot<Multi->GetPlantCapacity() && !Multi->PlantSlots[Target.Slot].PlantKey.IsNone();
-    if(const auto* Pot=Cast<ABotanicusPlantPotActor>(Actor)) return Target.Slot==0 && !Pot->PlantKey.IsNone();
+    if(const auto* Multi=Cast<ABotanicusMultiPlantPotActor>(Actor)) return Multi->PlantSlots.IsValidIndex(Target.Slot) && Target.Slot<Multi->GetPlantCapacity() && !Multi->PlantSlots[Target.Slot].PlantKey.IsNone() && !Multi->IsCarnivoreReserved(Target.Slot);
+    if(const auto* Pot=Cast<ABotanicusPlantPotActor>(Actor)) return Target.Slot==0 && !Pot->PlantKey.IsNone() && !Pot->IsCarnivoreReserved(0);
     if(const auto* Illegal=Cast<ABotanicusIllegalPlanterActor>(Actor)) return Illegal->PlantSlots.IsValidIndex(Target.Slot) && !Illegal->PlantSlots[Target.Slot].PlantId.IsNone();
     if(const auto* Sale=Cast<ABotanicusSalePotActor>(Actor))return Target.Slot==0 && Sale->IsReadyForSale();
     return false;
@@ -342,17 +344,21 @@ UBotanicusPlantContextSubsystem::FReadout UBotanicusPlantContextSubsystem::Reado
     {
         if(!Multi->PlantSlots.IsValidIndex(Target.Slot))return D;
         const auto& S=Multi->PlantSlots[Target.Slot];D.Definition=Plants->FindPlant(S.PlantKey);D.Water=S.WaterLevel;D.Growth=S.GrowthProgress;D.Environment=S.EnvironmentState;
+        D.Satiety=Multi->GetSatietyRatio(Target.Slot);
         if(D.Definition)Product=Multi->GetHarvestItemKey(Target.Slot,*D.Definition);
     }
     else if(auto* Pot=Cast<ABotanicusPlantPotActor>(Actor))
     {
         D.Definition=Pot->GetPlantDefinition();D.Water=Pot->WaterLevel;D.Growth=Pot->GrowthProgress;D.Environment=Pot->EnvironmentState;
+        D.Satiety=Pot->GetSatietyRatio();
         D.Age=FMath::Max(0.f,float(GetWorld()->GetTimeSeconds()-Pot->PlantingStartServerTime));
         D.Quality=FText::FromString(Pot->GetPlantQualityLabel());Product=Pot->GetCurrentHarvestItemKey();
     }
     else if(auto* Sale=Cast<ABotanicusSalePotActor>(Actor))
     {
         Product=Sale->PlantItemKey;D.Definition=Plants->FindPlantByHarvestItem(Product);D.Growth=1;
+        if (const auto* Plant = Sale->GetCommercialCarnivore())
+            D.Satiety = Plant->GetSatietyRatio();
     }
     else if(auto* Illegal=Cast<ABotanicusIllegalPlanterActor>(Actor))
     {
@@ -374,7 +380,7 @@ void UBotanicusPlantContextSubsystem::RefreshReadout(const FTarget& Target)
     auto* E=FindEntry(Target);if(!E || !E->Slots.IsValidIndex(Target.Slot))return;
     const FReadout D=Readout(Target);
     if(auto* C=E->Slots[Target.Slot].Growth.Get())
-        if(auto* Widget=Cast<UBotanicusPlantGrowthWidget>(C->GetWidget()))Widget->SetPlantState(D.Name,D.Water,D.Growth);
+        if(auto* Widget=Cast<UBotanicusPlantGrowthWidget>(C->GetWidget()))Widget->SetPlantStatus(D.Name,D.Water,D.Growth,D.Satiety);
     if(auto* C=E->Inspection.Get())if(auto* Widget=Cast<UBotanicusPlantInspectionWidget>(C->GetWidget()))
     {
         const TCHAR* Element=TEXT("Normal");
@@ -395,6 +401,16 @@ void UBotanicusPlantContextSubsystem::RefreshReadout(const FTarget& Target)
 void UBotanicusPlantContextSubsystem::VisualComponents(const FTarget& Target,UStaticMeshComponent*& Plant,UStaticMeshComponent*& Stem,UStaticMeshComponent*& Pot) const
 {
     Plant=Stem=Pot=nullptr;
+    if (const auto* GrowingPot = Cast<ABotanicusPlantPotActor>(Target.Plant.Get()))
+    {
+        if (const auto* Visual = GrowingPot->GetCarnivoreVisual(Target.Slot))
+        {
+            Plant = Visual->GetCanopy();
+            Stem = Visual->GetStem();
+            Pot = GrowingPot->Mesh;
+            return;
+        }
+    }
     if(auto* Multi=Cast<ABotanicusMultiPlantPotActor>(Target.Plant.Get()))
     {
         if(Multi->MultiFlowerMeshes.IsValidIndex(Target.Slot))Plant=Multi->MultiFlowerMeshes[Target.Slot];

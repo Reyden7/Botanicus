@@ -67,7 +67,7 @@ private:
     struct FReadout
     {
         FText Name,Quality=FText::FromString(TEXT("—"));
-        float Water=0,Growth=0,Age=-1;
+        float Water=0,Growth=0,Age=-1,Satiety=-1;
         int32 Price=0;
         const FBotanicusPlantDefinition* Definition=nullptr;
         FBotanicusPlantEnvironmentState Environment;

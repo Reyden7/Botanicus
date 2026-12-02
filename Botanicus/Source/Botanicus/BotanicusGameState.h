@@ -25,6 +25,8 @@ public:
 	ABotanicusGameState();
     UFUNCTION(BlueprintPure,Category="Botanicus|MultiTool") bool IsElectricWhipUnlocked() const {return bElectricWhipUnlocked;}
     void UnlockElectricWhip();
+	bool HasGrantedCarnivoreRifle() const { return bGrantedCarnivoreRifle; }
+	void SetCarnivoreRifleGranted(bool bGranted) { if (HasAuthority()) bGrantedCarnivoreRifle = bGranted; }
 
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(
@@ -96,6 +98,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category="Botanicus|Day")
 	float GetDayTimeMinutes() const { return DayTimeMinutes; }
+
+	/** Server clock elapsed since world start, in game minutes without midnight wrap. */
+	double GetElapsedGameMinutes() const { return ElapsedGameMinutes; }
 
 	UFUNCTION(BlueprintPure, Category="Botanicus|Illegal Trade")
 	bool IsIllegalTradeActive() const { return bIllegalTradeActive; }
@@ -268,6 +273,7 @@ public:
 
 private:
     UPROPERTY(Replicated) bool bElectricWhipUnlocked=false;
+	bool bGrantedCarnivoreRifle = false;
 	UFUNCTION()
 	void OnRep_SharedFunds();
 
@@ -352,6 +358,7 @@ private:
 
 	UPROPERTY(ReplicatedUsing=OnRep_SharedFunds)
 	float DayTimeMinutes = 420.0f;
+	double ElapsedGameMinutes = 0.;
 
 	UPROPERTY(ReplicatedUsing=OnRep_IllegalTradeState)
 	bool bIllegalTradeActive = false;

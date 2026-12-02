@@ -47,6 +47,7 @@ class BOTANICUS_API UBotanicusRobotAnimInstance : public UAnimInstance
 	friend struct FAnimNode_BotanicusRobotFingers;
 
 public:
+	const FBotanicusFingerCurl* FindFingerGrip(EBotanicusFingerGrip Grip) const { return FingerGrips.Find(Grip); }
 	bool AreRobotFootstepsEnabled() const { return bRobotFootstepsEnabled; }
 
 	UBotanicusRobotAnimInstance();

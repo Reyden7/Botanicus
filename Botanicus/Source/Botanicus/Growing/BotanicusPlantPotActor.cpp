@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Growing/BotanicusPlantPotActor.h"
+#include "Growing/BotanicusCarnivoreBlockout.h"
 #include "Visuals/BotanicusSoilPourComponent.h"
 #include "Tools/BotanicusMultiToolComponent.h"
 #include "Growing/BotanicusAutomaticWatering.h"
@@ -591,6 +592,16 @@ void ABotanicusPlantPotActor::Tick(float DeltaSeconds)
 		return;
 	}
 
+	const bool bCarnivoreChanged = AdvanceCarnivore(CarnivoreState, *Definition, GrowthProgress, 0);
+	if (CarnivoreState.bOutside)
+	{
+		if (bCarnivoreChanged || bEnvironmentChanged)
+		{
+			RefreshVisuals();
+			ForceNetUpdate();
+		}
+		return;
+	}
 	const float PreviousWater = WaterLevel;
 	const float PreviousGrowth = GrowthProgress;
 	const float PreviousCareScore = CareScore;
@@ -649,8 +660,9 @@ void ABotanicusPlantPotActor::Tick(float DeltaSeconds)
 			(IsPlantElementCompatible()
 				? 1.0f
 				: IncompatiblePotElementGrowthMultiplier);
+		const float SatietyGrowth = Definition->bIsCarnivorous ? CarnivoreState.GrowthMultiplier(Definition->Carnivorous) : 1.f;
 		GrowthProgress = FMath::Clamp(
-			GrowthProgress + GrowthAdded,
+			GrowthProgress + GrowthAdded * SatietyGrowth,
 			0.0f,
 			1.0f);
 		const float WaterMidpoint =
@@ -686,7 +698,7 @@ void ABotanicusPlantPotActor::Tick(float DeltaSeconds)
 		bPrimaryUseChanged ||
 		bElementalChanged ||
 		bDiseaseChanged ||
-		bEnvironmentChanged)
+		bEnvironmentChanged || bCarnivoreChanged)
 	{
 		RefreshVisuals();
 		ForceNetUpdate();
@@ -703,6 +715,7 @@ void ABotanicusPlantPotActor::GetLifetimeReplicatedProps(
 	DOREPLIFETIME(ABotanicusPlantPotActor, GrowthProgress);
 	DOREPLIFETIME(ABotanicusPlantPotActor, CareScore);
 	DOREPLIFETIME(ABotanicusPlantPotActor, DiseaseState);
+	DOREPLIFETIME(ABotanicusPlantPotActor, CarnivoreState);
 	DOREPLIFETIME(ABotanicusPlantPotActor, EnvironmentState);
 	DOREPLIFETIME(ABotanicusPlantPotActor, WateringCount);
 	DOREPLIFETIME(ABotanicusPlantPotActor, PlantingStartServerTime);
@@ -788,7 +801,13 @@ ABotanicusPlantPotActor::GetInteractionPrompt_Implementation(
 				? Definition->DisplayName
 				: FText::FromName(PlantKey);
 		Prompt.TargetName = PlantName;
-		if (CanHarvestWithInteractor(Interactor))
+		const auto HarvestBlock = GetCarnivoreHarvestBlockReason(0);
+		if (!HarvestBlock.IsEmpty())
+		{
+			Prompt.ActionText = HarvestBlock;
+			Prompt.bCanInteract = false;
+		}
+		else if (CanHarvestWithInteractor(Interactor))
 		{
 			Prompt.ActionText = FText::Format(
 				NSLOCTEXT(
@@ -898,6 +917,10 @@ void ABotanicusPlantPotActor::BeginPrimaryUse(AActor* Interactor)
 	}
 	const FName SelectedItemKey =
 		QuickBar->GetSelectedSlot().ItemKey;
+	if (CarnivoreState.bOutside)
+		return;
+	if (TryUseCarnivoreFood(Interactor, 0))
+		return;
 	UE_LOG(
 		LogBotanicus,
 		Display,
@@ -1000,6 +1023,9 @@ void ABotanicusPlantPotActor::BeginPrimaryUse(AActor* Interactor)
 			: 0.0f;
 		bElementalDead = false;
 		GrowthProgress = 0.02f;
+		CarnivoreState = {};
+		RestoreCarnivore(CarnivoreState, Definition, GrowthProgress);
+		NotifyCarnivoreChange(0, {}, CarnivoreState);
 		CareScore = 0.01f;
 		SendInteractorMessage(
 			Interactor,
@@ -1234,10 +1260,8 @@ bool ABotanicusPlantPotActor::UpdatePrimaryUse(float DeltaSeconds)
 				Character->GetQuickBarComponent();
 			int32 AddedSlotIndex = INDEX_NONE;
 			if (!QuickBar ||
-				!QuickBar->AddItem(
-					GetQualityHarvestItemKey(*Definition),
-					FMath::Max(1, Definition->HarvestQuantity),
-					AddedSlotIndex))
+				!AddHarvestToInventory(*QuickBar, *Definition,
+					GetQualityHarvestItemKey(*Definition), 0, AddedSlotIndex))
 			{
 				SendInteractorMessage(
 					Character,
@@ -1257,6 +1281,7 @@ bool ABotanicusPlantPotActor::UpdatePrimaryUse(float DeltaSeconds)
 			UBotanicusAudioWorldSubsystem::Emit(this, TEXT("Harvest"), GetActorLocation());
 			UBotanicusJuiceWorldSubsystem::HarvestSucceeded(this, FoliageMesh);
 			PlantKey = NAME_None;
+			CarnivoreState = {};
 			PlantingStartServerTime = 0.0f;
 			bInspectionVisible = false;
 			WaterLevel = 0.0f;
@@ -1376,7 +1401,8 @@ void ABotanicusPlantPotActor::RestoreGrowingState(
 	float InGrowthProgress,
 	float InCareScore,
 	bool bInElementalDead,
-	const FBotanicusPlantDiseaseState& InDiseaseState)
+	const FBotanicusPlantDiseaseState& InDiseaseState,
+	const FBotanicusCarnivoreState& InCarnivoreState)
 {
 	if (!HasAuthority())
 	{
@@ -1384,6 +1410,9 @@ void ABotanicusPlantPotActor::RestoreGrowingState(
 	}
 	bHasSoil = bInHasSoil;
 	SoilFillProgress = 0.0f;
+	const auto PreviousCarnivore = PlantKey == InPlantKey ? CarnivoreState : FBotanicusCarnivoreState();
+	if (InCarnivoreState.IsSet() || PlantKey != InPlantKey)
+		CarnivoreState = InCarnivoreState;
 	PlantKey = InPlantKey;
 	WaterLevel = FMath::Clamp(InWaterLevel, 0.0f, 1.0f);
 	GrowthProgress = FMath::Clamp(InGrowthProgress, 0.0f, 1.0f);
@@ -1392,6 +1421,8 @@ void ABotanicusPlantPotActor::RestoreGrowingState(
 		? FBotanicusPlantDiseaseState()
 		: InDiseaseState;
 	bElementalDead = bInElementalDead && !PlantKey.IsNone();
+	RestoreCarnivore(CarnivoreState, GetPlantDefinition(), GrowthProgress);
+	NotifyCarnivoreChange(0, PreviousCarnivore, CarnivoreState);
 	if (PlantKey.IsNone())
 	{
 		PlantingStartServerTime = 0.0f;
@@ -1641,7 +1672,7 @@ void ABotanicusPlantPotActor::ApplyElementalInfluence(
 	const FVector& SourceLocation)
 {
 	if (!HasAuthority() ||
-		bElementalDead ||
+		bElementalDead || CarnivoreState.bOutside ||
 		PlantKey.IsNone())
 	{
 		return;
@@ -1805,7 +1836,7 @@ FText ABotanicusPlantPotActor::GetEnvironmentDiagnostic() const
 bool ABotanicusPlantPotActor::ProcessElementalInteractions(
 	const FBotanicusPlantDefinition& Definition)
 {
-	if (bElementalDead ||
+	if (bElementalDead || CarnivoreState.bOutside ||
 		(Definition.Element != EBotanicusPlantElement::Fire &&
 		 Definition.Element != EBotanicusPlantElement::Water))
 	{
@@ -1896,6 +1927,8 @@ FString ABotanicusPlantPotActor::GetPlantQualityLabel() const
 FName ABotanicusPlantPotActor::GetQualityHarvestItemKey(
 	const FBotanicusPlantDefinition& Definition) const
 {
+	if (Definition.bIsCarnivorous)
+		return Definition.HarvestItemKey;
 	FString Key = Definition.HarvestItemKey.ToString();
 	const FName Quality = GetPlantQualityTag();
 	if (Quality == TEXT("Beautiful"))
@@ -1912,7 +1945,7 @@ FName ABotanicusPlantPotActor::GetQualityHarvestItemKey(
 bool ABotanicusPlantPotActor::CanHarvestWithInteractor(
 	AActor* Interactor) const
 {
-	if (!IsMature())
+	if (!IsMature() || CarnivoreState.bOutside || !CanHarvestCarnivore(0))
 	{
 		return false;
 	}
@@ -1998,13 +2031,14 @@ bool ABotanicusPlantPotActor::IsSoilFull() const
 void ABotanicusPlantPotActor::RefreshVisuals()
 {
 	RefreshSoilVisual();
-	const bool bHasPlant = !PlantKey.IsNone();
+	const bool bHasPlant = !PlantKey.IsNone() && !CarnivoreState.bOutside;
 	const FBotanicusPlantDefinition* Definition =
 		GetPlantDefinition();
 	float HeightMultiplier = 1.0f;
 	FVector FoliageShape(1.0f, 1.0f, 0.7f);
 	const float VisualGrowth =
 		FMath::Clamp(GrowthProgress, 0.02f, 1.0f);
+	const bool bBlockout = UpdateCarnivoreVisual(0, Definition, VisualGrowth, bHasPlant && !bElementalDead);
 	const float LegacyStemHeight =
 		FMath::Lerp(8.0f, 80.0f, VisualGrowth) *
 		HeightMultiplier;
@@ -2163,6 +2197,13 @@ void ABotanicusPlantPotActor::RefreshVisuals()
 			}
 		}
 	}
+	if (bBlockout)
+	{
+		StemMesh->SetVisibility(false);
+		FoliageMesh->SetVisibility(false);
+		const auto* Canopy = GetCarnivoreVisual(0)->GetCanopy();
+		FoliageTop = GetActorTransform().InverseTransformPosition(Canopy->Bounds.GetBox().GetCenter()).Z + Canopy->Bounds.BoxExtent.Z;
+	}
 	// Keep the panel close to a seedling without letting it sink into the pot.
 	const float PotRimHeight = Mesh && Mesh->IsRegistered()
 		? GetActorTransform().InverseTransformPosition(
@@ -2269,7 +2310,7 @@ void ABotanicusPlantPotActor::RefreshVisuals()
 			const FText PlantName = Definition && !Definition->DisplayName.IsEmpty()
 				? Definition->DisplayName
 				: FText::FromName(PlantKey);
-			Widget->SetPlantState(PlantName, WaterLevel, GrowthProgress);
+			Widget->SetPlantStatus(PlantName, WaterLevel, GrowthProgress, GetSatietyRatio());
 		}
 	}
 }
@@ -2335,7 +2376,7 @@ void ABotanicusPlantPotActor::OnRep_GrowingState()
 
 bool ABotanicusPlantPotActor::GetAutomaticWateringNeed(int32 Slot,float Ratio,FBotanicusAutomaticWateringNeed& Out) const
 {
-    if(IsAutomaticWateringMature(Slot) || Slot!=0 || !GetIsReplicated() || IsActorBeingDestroyed() || !HasSoil() || PlantKey.IsNone() || bElementalDead ||
+    if(CarnivoreState.bOutside || IsAutomaticWateringMature(Slot) || Slot!=0 || !GetIsReplicated() || IsActorBeingDestroyed() || !HasSoil() || PlantKey.IsNone() || bElementalDead ||
         !IsPlantElementCompatible() || IsHidden() || ActorHasTag(TEXT("BotanicusPlacementPreview")) || ActorHasTag(TEXT("BotanicusEquippedPreview")) || ActorHasTag(TEXT("BotanicusInspectionPreview")))return false;
     for(const AActor* Parent=GetAttachParentActor();Parent;Parent=Parent->GetAttachParentActor())if(Parent->IsA<APawn>())return false;
     if(!FBotanicusAutomaticWateringNeed::Read(GetPlantDefinition(),WaterLevel,Ratio,Out))return false;
@@ -2354,7 +2395,7 @@ float ABotanicusPlantPotActor::ApplyAutomaticWater(int32 Slot,float Ratio,float 
 bool ABotanicusPlantPotActor::ResolveHarvestTool(const AActor* Interactor,FName& OutTool,int32& OutSlot) const
 {
     OutTool=NAME_None;OutSlot=0;const auto* D=GetPlantDefinition();
-    if(!IsMature() || bElementalDead || !IsSoilFull() || (ActivePrimaryUser.IsValid() && ActivePrimaryUser.Get()!=Interactor) || !D || D->HarvestItemKey.IsNone() || D->HarvestToolItemKey.IsNone())return false;
+    if(!IsMature() || !CanHarvestCarnivore(0) || bElementalDead || !IsSoilFull() || (ActivePrimaryUser.IsValid() && ActivePrimaryUser.Get()!=Interactor) || !D || D->HarvestItemKey.IsNone() || D->HarvestToolItemKey.IsNone())return false;
     OutTool=D->HarvestToolItemKey;return true;
 }
 

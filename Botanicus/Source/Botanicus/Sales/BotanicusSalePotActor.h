@@ -4,9 +4,11 @@
 
 #include "CoreMinimal.h"
 #include "Delivery/BotanicusPlaceableItemActor.h"
+#include "Growing/BotanicusCarnivore.h"
 #include "BotanicusSalePotActor.generated.h"
 
 class ABotanicusCharacter;
+class ABotanicusCommercialCarnivore;
 class UStaticMeshComponent;
 class UTextRenderComponent;
 class UMaterialInstanceDynamic;
@@ -25,6 +27,7 @@ public:
 
     virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void EndPlay(EEndPlayReason::Type Reason) override;
 	virtual void GetLifetimeReplicatedProps(
 		TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void ConfigureAsLocalPreview(bool bIsValid) override;
@@ -33,7 +36,10 @@ public:
 	void EndPrimaryUse(AActor* Interactor);
 	void RestoreSalePotState(
 		FName InSoilItemKey,
-		FName InPlantItemKey);
+		FName InPlantItemKey, const FBotanicusCarnivoreState& InCarnivore = {});
+	ABotanicusCommercialCarnivore* GetCommercialCarnivore() const { return CommercialCarnivore; }
+	FBotanicusCarnivoreState GetSaleCarnivoreState() const;
+	bool HasEscapedSaleCarnivore() const;
 
 	/** True only when there is enough soil to receive a plant. */
 	bool HasSoil() const { return IsSoilFull(); }
@@ -44,6 +50,9 @@ public:
 
 private:
     friend class UBotanicusPlantContextSubsystem;
+	UPROPERTY(Replicated, Transient)
+	TObjectPtr<ABotanicusCommercialCarnivore> CommercialCarnivore;
+	FBotanicusCarnivoreState StoredCarnivore;
 	float GetSoilLevel() const;
 	bool IsSoilFull() const;
 	bool IsOnPreparationWorkbench() const;

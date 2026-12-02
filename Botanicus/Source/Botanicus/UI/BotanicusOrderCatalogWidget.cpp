@@ -22,6 +22,8 @@
 #include "Components/Slider.h"
 #include "Components/Spacer.h"
 #include "Components/TextBlock.h"
+#include "Components/SpinBox.h"
+#include "Growing/BotanicusPlantSubsystem.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Engine/GameInstance.h"
@@ -497,11 +499,42 @@ void UBotanicusWorkbenchUpgradeRowWidget::HandleUpgradeClicked()
 void UBotanicusOrderItemRowWidget::InitializeRow(
 	ABotanicusPlayerController* InController,
 	const FBotanicusItemDefinition& InDefinition,
-	bool bInShowSeedElement)
+	bool bInShowSeedElement, UBotanicusOrderCatalogWidget* InCatalogWidget)
 {
 	BotanicusController = InController;
+	CatalogWidget = InCatalogWidget;
 	ItemKey = InDefinition.ItemKey;
 	Price = FMath::Max(0, InDefinition.Price);
+	if ((InDefinition.CatalogTabs & static_cast<int32>(EBotanicusCatalogTab::CarnivoreSeeds)) && DescriptionColumn)
+	{
+		MaxCarnivoreQuantity = FMath::Clamp(InDefinition.MaximumStack, 1, 20);
+		CarnivoreCartRow = WidgetTree->ConstructWidget<UHorizontalBox>();
+		CarnivoreQuantity = WidgetTree->ConstructWidget<USpinBox>();
+		CarnivoreQuantity->SetMinValue(1.f);
+		CarnivoreQuantity->SetMaxValue(MaxCarnivoreQuantity);
+		CarnivoreQuantity->SetMinSliderValue(1.f);
+		CarnivoreQuantity->SetMaxSliderValue(MaxCarnivoreQuantity);
+		CarnivoreQuantity->SetMaxFractionalDigits(0);
+		CarnivoreQuantity->SetDelta(1.f);
+		CarnivoreQuantity->SetValue(1.f);
+		CarnivoreQuantity->SetToolTipText(NSLOCTEXT("BotanicusOrders", "SeedQuantity", "Quantité à ajouter au panier"));
+		CarnivoreCartRow->AddChildToHorizontalBox(CarnivoreQuantity)->SetPadding(FMargin(4.f, 0.f));
+		CarnivoreConfirm = WidgetTree->ConstructWidget<UButton>();
+		CarnivoreTotal = WidgetTree->ConstructWidget<UTextBlock>();
+		CarnivoreConfirm->AddChild(CarnivoreTotal);
+		CarnivoreConfirm->OnClicked.AddDynamic(this, &UBotanicusOrderItemRowWidget::ConfirmCarnivoreOrder);
+		CarnivoreCartRow->AddChildToHorizontalBox(CarnivoreConfirm)->SetPadding(FMargin(4.f, 0.f));
+		CarnivoreClear = WidgetTree->ConstructWidget<UButton>();
+		auto* ClearLabel = WidgetTree->ConstructWidget<UTextBlock>();
+		ClearLabel->SetText(NSLOCTEXT("BotanicusOrders", "ClearSeedCart", "Vider"));
+		CarnivoreClear->AddChild(ClearLabel);
+		CarnivoreClear->OnClicked.AddDynamic(this, &UBotanicusOrderItemRowWidget::ClearCarnivoreCart);
+		CarnivoreCartRow->AddChildToHorizontalBox(CarnivoreClear);
+		DescriptionColumn->AddChildToVerticalBox(CarnivoreCartRow)->SetPadding(FMargin(0.f, 4.f, 0.f, 0.f));
+		OrderButton->ClearChildren();
+		AddIconAndText(WidgetTree, OrderButton, TEXT("T_Command_Cart"),
+			NSLOCTEXT("BotanicusOrders", "AddCarnivoreCart", "AU PANIER"), 22.0f, 12);
+	}
 
 	if (NameLabel)
 	{
@@ -610,7 +643,20 @@ void UBotanicusOrderItemRowWidget::RefreshAvailability(
 						Count,
 						Limit)));
 	}
-	if (OrderButton)
+	if (CarnivoreQuantity && CatalogWidget)
+	{
+		const int32 InCart = CatalogWidget->GetCartQuantity(ItemKey);
+		const bool bUnlocked = BotanicusController && BotanicusController->CanOrderCatalogItem(ItemKey);
+		const int64 Total = static_cast<int64>(InCart) * Price;
+		const int32 SelectedQuantity = FMath::RoundToInt(CarnivoreQuantity->GetValue());
+		OrderButton->SetIsEnabled(bUnlocked && InCart + SelectedQuantity <= MaxCarnivoreQuantity);
+		CarnivoreTotal->SetText(InCart > 0
+			? FText::Format(NSLOCTEXT("BotanicusOrders", "ConfirmSeedCart", "Valider {0} · {1} cr."), FText::AsNumber(InCart), FText::AsNumber(Total))
+			: NSLOCTEXT("BotanicusOrders", "EmptySeedCart", "Panier vide"));
+		CarnivoreConfirm->SetIsEnabled(bUnlocked && InCart > 0 && Total <= AvailableFunds);
+		CarnivoreClear->SetIsEnabled(InCart > 0);
+	}
+	else if (OrderButton)
 	{
 		OrderButton->SetIsEnabled(
 			BotanicusController &&
@@ -749,6 +795,7 @@ void UBotanicusOrderItemRowWidget::BuildLayout()
 		TEXT("T_Command_OrderNormal"),
 		TEXT("T_Command_OrderPressed"),
 		Layout->OrderButton.Size);
+	DescriptionColumn = Description;
 	ApplyLayoutOffset(OrderButton, Layout->OrderButton.Offset);
 	AddIconAndText(
 		WidgetTree,
@@ -777,8 +824,44 @@ void UBotanicusOrderItemRowWidget::HandleOrderClicked()
 	if (BotanicusController && !ItemKey.IsNone())
 	{
 		BotanicusController->NotifyOrderCatalogButtonPressed();
+		if (CarnivoreQuantity && CatalogWidget)
+		{
+			const int32 NewQuantity = CatalogWidget->GetCartQuantity(ItemKey) + FMath::RoundToInt(CarnivoreQuantity->GetValue());
+			if (NewQuantity <= MaxCarnivoreQuantity)
+				CatalogWidget->SetCartQuantity(ItemKey, NewQuantity);
+			RefreshAvailability(BotanicusController->GetAvailableFunds());
+			return;
+		}
 		BotanicusController->PlaceCatalogOrder(ItemKey);
 	}
+}
+
+void UBotanicusOrderItemRowWidget::ConfirmCarnivoreOrder()
+{
+	const int32 Count = CatalogWidget ? CatalogWidget->GetCartQuantity(ItemKey) : 0;
+	if (!BotanicusController || Count <= 0 ||
+		static_cast<int64>(Count) * Price > BotanicusController->GetAvailableFunds())
+		return;
+	BotanicusController->NotifyOrderCatalogButtonPressed();
+	BotanicusController->OrderCatalogLots(ItemKey, Count);
+	ClearCarnivoreCart();
+}
+
+void UBotanicusOrderItemRowWidget::ClearCarnivoreCart()
+{
+	if (CatalogWidget && BotanicusController)
+	{
+		CatalogWidget->SetCartQuantity(ItemKey, 0);
+		RefreshAvailability(BotanicusController->GetAvailableFunds());
+	}
+}
+
+void UBotanicusOrderCatalogWidget::SetCartQuantity(FName Item, int32 Count)
+{
+	if (Count > 0)
+		CartQuantities.Add(Item, Count);
+	else
+		CartQuantities.Remove(Item);
 }
 
 void UBotanicusOrderCatalogWidget::InitializeWithController(
@@ -1666,13 +1749,23 @@ void UBotanicusOrderCatalogWidget::RebuildItemRows()
 			return A.DisplayName.ToString() < B.DisplayName.ToString();
 		});
 
+	bCarnivoreSectionUnlocked = UBotanicusPlantSubsystem::AreCarnivoresUnlocked(GetWorld());
+	bool bAddedCarnivoreSection = false;
+	Definitions.StableSort([](const FBotanicusItemDefinition& A, const FBotanicusItemDefinition& B)
+	{
+		const int32 Mask = static_cast<int32>(EBotanicusCatalogTab::CarnivoreSeeds);
+		return (A.CatalogTabs & Mask) == 0 && (B.CatalogTabs & Mask) != 0;
+	});
 	for (const FBotanicusItemDefinition& Definition : Definitions)
 	{
+		const bool bCarnivore = (Definition.CatalogTabs & static_cast<int32>(EBotanicusCatalogTab::CarnivoreSeeds)) != 0;
+		if (bCarnivore && !BotanicusController->CanOrderCatalogItem(Definition.ItemKey))
+			continue;
 		EBotanicusCatalogTab CatalogTab = EBotanicusCatalogTab::Sales;
 		switch (ActiveTab)
 		{
 		case EBotanicusCommandPanelTab::Seeds:
-			CatalogTab = EBotanicusCatalogTab::Seeds;
+			CatalogTab = bCarnivore ? EBotanicusCatalogTab::CarnivoreSeeds : EBotanicusCatalogTab::Seeds;
 			break;
 		case EBotanicusCommandPanelTab::GardeningTools:
 			CatalogTab = EBotanicusCatalogTab::GardeningTools;
@@ -1701,10 +1794,17 @@ void UBotanicusOrderCatalogWidget::RebuildItemRows()
 		{
 			continue;
 		}
+		if (bCarnivore && !bAddedCarnivoreSection)
+		{
+			auto* Heading = WidgetTree->ConstructWidget<UTextBlock>();
+			Heading->SetText(NSLOCTEXT("BotanicusOrders", "CarnivoreSeeds", "Graines carnivores"));
+			ItemsBox->AddChildToVerticalBox(Heading)->SetPadding(FMargin(0.f, 12.f, 0.f, 6.f));
+			bAddedCarnivoreSection = true;
+		}
 		Row->InitializeRow(
 			BotanicusController,
 			Definition,
-			ActiveTab == EBotanicusCommandPanelTab::Seeds);
+			ActiveTab == EBotanicusCommandPanelTab::Seeds, this);
 		UVerticalBoxSlot* RowSlot = ItemsBox->AddChildToVerticalBox(Row);
 		RowSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 7.0f));
 		ItemRows.Add(Row);
@@ -1720,6 +1820,9 @@ void UBotanicusOrderCatalogWidget::Refresh()
 		return;
 	}
 
+	if (ActiveTab == EBotanicusCommandPanelTab::Seeds &&
+		bCarnivoreSectionUnlocked != UBotanicusPlantSubsystem::AreCarnivoresUnlocked(GetWorld()))
+		RebuildItemRows();
 	const int32 Funds = BotanicusController->GetAvailableFunds();
 	const int32 DevelopmentLevel =
 		BotanicusController->GetBuildingProgressionLevel();

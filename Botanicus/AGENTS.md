@@ -88,6 +88,15 @@ Choisis le niveau de vérification **le moins coûteux qui permet d'obtenir une 
 - Si l'éditeur Unreal, les assets binaires ou l'environnement d'exécution ne sont pas accessibles, **dis-le clairement**. Ne prétends pas avoir validé un Blueprint ou un test PIE.
 - Ne corrige pas des problèmes anciens ou hors périmètre sans accord de l'utilisateur ; signale-les brièvement s'ils bloquent la tâche.
 
+### Règle permanente de validation en arrière-plan
+
+Cette règle s’applique à toutes les branches et à tous les futurs chantiers de Botanicus. L’utilisateur doit pouvoir continuer à utiliser librement son ordinateur pendant le développement et les tests.
+
+- N’utilise jamais Computer Use sans l’autorisation explicite de l’utilisateur. Ne prends jamais le contrôle de sa souris ou de son clavier. Ne monopolise jamais son bureau Windows, ne déplace aucune de ses fenêtres et ne change jamais leur focus pour effectuer des tests.
+- Réutilise les méthodes de validation en arrière-plan déjà employées sur Botanicus. Privilégie les tests automatisés Unreal Engine, les scripts Python, les commandes en ligne de commande, les compilations en arrière-plan, les sessions de validation multijoueur automatisées, les captures d’écran générées programmatiquement et l’analyse des logs.
+- Si une vérification nécessite Computer Use, ne l’utilise pas. Indique qu’elle reste à effectuer et fournis la procédure de validation manuelle à l’utilisateur.
+- Exécute uniquement les tests directement liés au chantier actuel. Ne répète pas les tests de fonctionnalités déjà validées sans raison technique. Aucun audit général, aucun benchmark inutile et aucune régression historique complète.
+
 ## 7. Débogage
 
 1. Partir du **symptôme décrit** et des étapes de reproduction fournies.

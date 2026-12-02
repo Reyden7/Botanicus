@@ -1,6 +1,9 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Catalog/BotanicusItemCatalogSubsystem.h"
+#include "Growing/BotanicusPlantSubsystem.h"
+#include "Growing/BotanicusCarnivorePrototype.h"
+#include "Hunting/BotanicusHuntingRifle.h"
 #include "Delivery/BotanicusBotanistBookActor.h"
 
 #include "Decoration/BotanicusBrokenFlowerPotActor.h"
@@ -89,6 +92,8 @@ void UBotanicusItemCatalogSubsystem::Initialize(
 	FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+	const auto* Plants = Collection.InitializeDependency<UBotanicusPlantSubsystem>();
+	const auto* Carnivore = Plants->FindPlant(UBotanicusPlantSubsystem::CommercialCarnivoreKey());
 
 	const UBotanicusItemCatalogSettings* Settings =
 		GetDefault<UBotanicusItemCatalogSettings>();
@@ -574,6 +579,14 @@ void UBotanicusItemCatalogSubsystem::Initialize(
 			5);
 	}
 
+	if (Carnivore)
+	{
+		AddSeedDefinition(Carnivore->SeedItemKey, NSLOCTEXT("BotanicusCatalog", "DioneaSeeds", "Graine de Dionée"),
+			Carnivore->CarnivoreSeedPrice, 1);
+		NativeFallbackItems.Last().CatalogTabs = static_cast<int32>(EBotanicusCatalogTab::CarnivoreSeeds);
+		NativeFallbackItems.Last().PlantTypeTag = TEXT("Carnivore");
+	}
+
 	FBotanicusItemDefinition& WateringCan =
 		NativeFallbackItems.AddDefaulted_GetRef();
 	WateringCan.ItemKey = TEXT("WateringCan");
@@ -708,6 +721,26 @@ void UBotanicusItemCatalogSubsystem::Initialize(
 			FName(Entry.ColorTag),
 			FName(Entry.TypeTag),
 			Entry.Appeal);
+	}
+
+	const auto AddCarnivoreProduct = [&](const FBotanicusPlantDefinition& Species)
+	{
+		AddHarvestDefinition(Species.HarvestItemKey, Species.DisplayName, Species.CarnivoreSalePrice,
+			TEXT("Green"), TEXT("Carnivore"), 89);
+		auto& Product = NativeFallbackItems.Last();
+		Product.WorldMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Engine/BasicShapes/Sphere.Sphere")));
+		Product.WorldScale = FVector(.21f);
+		Product.Icon = Species.CarnivoreIllustration;
+	};
+	if (Carnivore && !Carnivore->HarvestItemKey.IsNone())
+		AddCarnivoreProduct(*Carnivore);
+	if (const auto* Test = Plants->GetValidationCarnivoreDefinition();
+		Test && !Test->HarvestItemKey.IsNone() && !NativeFallbackItems.ContainsByPredicate(
+			[Test](const auto& Item) { return Item.ItemKey == Test->HarvestItemKey; }))
+	{
+		ValidationHarvestKey = Test->HarvestItemKey;
+		AddCarnivoreProduct(*Test);
+		NativeFallbackItems.Last().CatalogTabs = 0;
 	}
 
 	const auto AddQualityVariants =
@@ -1179,6 +1212,14 @@ void UBotanicusItemCatalogSubsystem::Initialize(
 const FBotanicusItemDefinition*
 UBotanicusItemCatalogSubsystem::FindItem(FName ItemKey) const
 {
+	if (!ValidationHarvestKey.IsNone() && ItemKey == ValidationHarvestKey &&
+		!BotanicusCarnivorePrototype::IsValidationWorld(GetWorld()))
+		return nullptr;
+	if (const auto* Prototype = BotanicusCarnivorePrototype::FindItem(GetWorld(), ItemKey))
+		return Prototype;
+	if (const auto* Rifle = ABotanicusHuntingRifle::FindItem(ItemKey))
+		return Rifle;
+
 	// Shelf definitions are designer-authored. Their actor class can be a
 	// Blueprint child with a custom mesh and any number of StorageSlot
 	// components, so the Data Asset must win over the native fallback.
@@ -1255,6 +1296,8 @@ UBotanicusItemCatalogSubsystem::GetAllItems() const
 
 	for (const FBotanicusItemDefinition& Fallback : NativeFallbackItems)
 	{
+		if (Fallback.ItemKey == ValidationHarvestKey)
+			continue;
 		if (!Result.ContainsByPredicate(
 				[&Fallback](const FBotanicusItemDefinition& Existing)
 				{

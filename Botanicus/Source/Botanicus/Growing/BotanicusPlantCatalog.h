@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Growing/BotanicusCarnivore.h"
 #include "Engine/DataAsset.h"
 #include "Engine/DeveloperSettings.h"
 #include "BotanicusPlantCatalog.generated.h"
@@ -244,6 +245,9 @@ EvaluateBotanicusPlantEnvironment(
 	float AirHumidityPercent,
 	float LuminosityPercent);
 
+class ABotanicusCarnivoreBlockout;
+class ABotanicusCarnivoreMobile;
+
 USTRUCT(BlueprintType)
 struct BOTANICUS_API FBotanicusPlantDefinition
 {
@@ -257,6 +261,29 @@ struct BOTANICUS_API FBotanicusPlantDefinition
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Identity")
 	FText DisplayName;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Carnivorous")
+	bool bIsCarnivorous = false;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Carnivorous", meta=(EditCondition="bIsCarnivorous"))
+	FBotanicusCarnivoreSettings Carnivorous;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Carnivorous|Visual", meta=(EditCondition="bIsCarnivorous"))
+	TSoftClassPtr<ABotanicusCarnivoreBlockout> CarnivoreVisual;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Carnivorous|Escape", meta=(EditCondition="bIsCarnivorous"))
+	TSoftClassPtr<ABotanicusCarnivoreMobile> MobileCarnivore;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Carnivorous|Escape", meta=(EditCondition="bIsCarnivorous"))
+	FBotanicusCarnivoreAISettings CarnivoreAI;
+
+	UPROPERTY(EditAnywhere, Category="Carnivorous|Commerce", meta=(MultiLine=true))
+	FText CarnivoreDescription;
+	UPROPERTY(EditAnywhere, Category="Carnivorous|Commerce")
+	TSoftObjectPtr<UTexture2D> CarnivoreIllustration;
+	UPROPERTY(EditAnywhere, Category="Carnivorous|Commerce", meta=(ClampMin="0"))
+	int32 CarnivoreSeedPrice = 19;
+	UPROPERTY(EditAnywhere, Category="Carnivorous|Commerce", meta=(ClampMin="1"))
+	int32 CarnivoreSalePrice = 215;
+	/** Zero leaves the release level unset. The test level can still order the species. */
+	UPROPERTY(EditAnywhere, Category="Carnivorous|Commerce", meta=(ClampMin="0"))
+	int32 CarnivoreUnlockShopLevel = 0;
 
 	/** Botanical family; it no longer selects or restricts a greenhouse type. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Element")

@@ -32,6 +32,7 @@ public:
 private:
 	UPROPERTY(Transient)
 	TObjectPtr<UBotanicusItemCatalog> LoadedCatalog;
+	FName ValidationHarvestKey;
 
 	UPROPERTY(Transient)
 	TArray<FBotanicusItemDefinition> NativeFallbackItems;

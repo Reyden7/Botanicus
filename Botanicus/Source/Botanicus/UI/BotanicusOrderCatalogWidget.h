@@ -16,6 +16,7 @@ class USlider;
 class USizeBox;
 class UTextBlock;
 class UVerticalBox;
+class UHorizontalBox;
 
 enum class EBotanicusCommandPanelTab : uint8
 {
@@ -111,7 +112,7 @@ public:
 	void InitializeRow(
 		ABotanicusPlayerController* InController,
 		const FBotanicusItemDefinition& InDefinition,
-		bool bInShowSeedElement);
+		bool bInShowSeedElement, class UBotanicusOrderCatalogWidget* InCatalogWidget);
 	void RefreshAvailability(int32 AvailableFunds);
 
 protected:
@@ -122,6 +123,26 @@ private:
 
 	UFUNCTION()
 	void HandleOrderClicked();
+	UFUNCTION()
+	void ConfirmCarnivoreOrder();
+	UFUNCTION()
+	void ClearCarnivoreCart();
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UBotanicusOrderCatalogWidget> CatalogWidget;
+	UPROPERTY(Transient)
+	TObjectPtr<class USpinBox> CarnivoreQuantity;
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> CarnivoreConfirm;
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> CarnivoreClear;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> CarnivoreTotal;
+	UPROPERTY(Transient)
+	TObjectPtr<UHorizontalBox> CarnivoreCartRow;
+	UPROPERTY(Transient)
+	TObjectPtr<UVerticalBox> DescriptionColumn;
+	int32 MaxCarnivoreQuantity = 0;
 
 	UPROPERTY(Transient)
 	TObjectPtr<ABotanicusPlayerController> BotanicusController;
@@ -171,6 +192,12 @@ public:
 		ABotanicusPlayerController* InController);
 	void Refresh();
 	void ShowBuildingTab();
+	int32 GetCartQuantity(FName Item) const { return CartQuantities.FindRef(Item); }
+	void SetCartQuantity(FName Item, int32 Count);
+
+private:
+	TMap<FName, int32> CartQuantities;
+	bool bCarnivoreSectionUnlocked = false;
 
 protected:
 	virtual void NativeOnInitialized() override;

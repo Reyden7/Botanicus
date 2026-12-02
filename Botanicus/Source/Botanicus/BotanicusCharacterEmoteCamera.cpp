@@ -1,4 +1,5 @@
 #include "BotanicusCharacter.h"
+#include "BotanicusPlayerController.h"
 
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -104,7 +105,10 @@ void ABotanicusCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResul
 		return;
 
 	const bool bEmoteActive = IsRobotEmotePlaying();
-	if (!bEmoteActive && !SavedEmoteCameraVisibility.IsSet())
+	const bool bFirstPerson = !bEmoteActive && !SavedEmoteCameraVisibility.IsSet();
+	if (auto* PlayerController = Cast<ABotanicusPlayerController>(GetController()))
+		PlayerController->UpdateHuntingRifleView(OutResult, DeltaTime, bFirstPerson);
+	if (bFirstPerson)
 		return;
 
 	const bool bEnter = !SavedEmoteCameraVisibility.IsSet();
