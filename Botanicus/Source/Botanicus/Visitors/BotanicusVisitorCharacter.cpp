@@ -22,6 +22,7 @@
 #include "EngineUtils.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
+#include "Sales/BotanicusCommercialCarnivore.h"
 #include "Sales/BotanicusSalesDisplayActor.h"
 #include "Sales/BotanicusSelfCheckoutActor.h"
 #include "UI/BotanicusVisitorSpeechBubbleWidget.h"
@@ -782,7 +783,8 @@ bool ABotanicusVisitorCharacter::TryFindAvailableDisplay()
 				TraceEnd,
 				ECC_Visibility,
 				QueryParams) &&
-			VisibilityHit.GetActor() != Candidate)
+			VisibilityHit.GetActor() != Candidate &&
+			VisibilityHit.GetActor() != Candidate->GetCommercialCarnivore())
 		{
 			continue;
 		}

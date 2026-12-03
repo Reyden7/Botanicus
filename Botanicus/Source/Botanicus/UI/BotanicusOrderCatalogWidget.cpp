@@ -4,15 +4,19 @@
 
 #include "BotanicusPlayerController.h"
 #include "Blueprint/WidgetTree.h"
+#include "Brushes/SlateNoResource.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
 #include "Catalog/BotanicusItemCatalogSubsystem.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/ButtonSlot.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
+#include "Components/ExpandableArea.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
+#include "Components/NativeWidgetHost.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 #include "Components/ProgressBar.h"
@@ -22,7 +26,6 @@
 #include "Components/Slider.h"
 #include "Components/Spacer.h"
 #include "Components/TextBlock.h"
-#include "Components/SpinBox.h"
 #include "Growing/BotanicusPlantSubsystem.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
@@ -31,6 +34,15 @@
 #include "GameFramework/GameStateBase.h"
 #include "Styling/CoreStyle.h"
 #include "UI/BotanicusCommandPanelSettings.h"
+#include "Widgets/Images/SImage.h"
+#include "Widgets/Input/SButton.h"
+#include "Widgets/Input/SEditableTextBox.h"
+#include "Widgets/Input/SMenuAnchor.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SScrollBox.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/Text/STextBlock.h"
 
 namespace
 {
@@ -194,38 +206,28 @@ struct FCommandElementStyle
 	FText Label;
 };
 
-FCommandElementStyle ElementStyleForDefinition(
-	const FBotanicusItemDefinition& Definition)
+FCommandElementStyle ElementStyleForSeed(TOptional<EBotanicusPlantElement> Element)
 {
-	const FString Search =
-		(Definition.ItemKey.ToString() + TEXT(" ") +
-		 Definition.DisplayName.ToString()).ToLower();
-	if (Search.Contains(TEXT("feu")) || Search.Contains(TEXT("braise")) ||
-		Search.Contains(TEXT("flamme")))
+	// Noctiflore uses the separate clandestine plant data, without a botanical
+	// element. Keep its original rare badge while leaving it ungrouped.
+	switch (Element.Get(EBotanicusPlantElement::Shadow))
 	{
+	case EBotanicusPlantElement::Fire:
 		return {TEXT("T_Command_BadgeFire"), TEXT("T_Command_Fire"),
 			NSLOCTEXT("BotanicusOrders", "FireBadge", "FEU")};
-	}
-	if (Search.Contains(TEXT("glace")) || Search.Contains(TEXT("givre")) ||
-		Search.Contains(TEXT("cristal")))
-	{
+	case EBotanicusPlantElement::Ice:
 		return {TEXT("T_Command_BadgeIce"), TEXT("T_Command_Ice"),
 			NSLOCTEXT("BotanicusOrders", "IceBadge", "GLACE")};
-	}
-	if (Search.Contains(TEXT("eau")) || Search.Contains(TEXT("hyd")) ||
-		Search.Contains(TEXT("onde")))
-	{
+	case EBotanicusPlantElement::Water:
 		return {TEXT("T_Command_BadgeWater"), TEXT("T_Command_Water"),
 			NSLOCTEXT("BotanicusOrders", "WaterBadge", "EAU")};
-	}
-	if (Search.Contains(TEXT("tenebre")) || Search.Contains(TEXT("ténèbre")) ||
-		Search.Contains(TEXT("ombra")) || Search.Contains(TEXT("noct")))
-	{
+	case EBotanicusPlantElement::Shadow:
 		return {TEXT("T_Command_BadgeShadow"), TEXT("T_Command_Level"),
 			NSLOCTEXT("BotanicusOrders", "ShadowBadge", "RARE")};
+	default:
+		return {TEXT("T_Command_BadgeNature"), TEXT("T_Command_Nature"),
+			NSLOCTEXT("BotanicusOrders", "NatureBadge", "NATURE")};
 	}
-	return {TEXT("T_Command_BadgeNature"), TEXT("T_Command_Nature"),
-		NSLOCTEXT("BotanicusOrders", "NatureBadge", "NATURE")};
 }
 
 FText WeightClassText(EBotanicusItemWeightClass WeightClass)
@@ -261,50 +263,46 @@ void UBotanicusMainShopUpgradeRowWidget::NativeOnInitialized()
 
 void UBotanicusMainShopUpgradeRowWidget::BuildLayout()
 {
-	UBorder* Root = WidgetTree->ConstructWidget<UBorder>();
-	Root->SetBrushColor(FLinearColor(0.035f, 0.16f, 0.34f, 0.99f));
-	Root->SetPadding(FMargin(16.0f, 13.0f));
-	WidgetTree->RootWidget = Root;
+	UBorder* Outline = WidgetTree->ConstructWidget<UBorder>();
+	Outline->SetBrushColor(CommandGold);
+	Outline->SetPadding(FMargin(1.0f));
+	WidgetTree->RootWidget = Outline;
+
+	UBorder* Surface = WidgetTree->ConstructWidget<UBorder>();
+	Surface->SetBrushColor(CommandRowGreen);
+	Surface->SetPadding(FMargin(16.0f, 13.0f));
+	Outline->AddChild(Surface);
 
 	UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>();
-	Root->AddChild(Row);
-
-	UVerticalBox* Details = WidgetTree->ConstructWidget<UVerticalBox>();
-	UHorizontalBoxSlot* DetailsSlot =
-		Row->AddChildToHorizontalBox(Details);
-	DetailsSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-	DetailsSlot->SetVerticalAlignment(VAlign_Center);
+	Surface->AddChild(Row);
 
 	NameLabel = WidgetTree->ConstructWidget<UTextBlock>();
-	NameLabel->SetColorAndOpacity(FSlateColor(FLinearColor::White));
-	SetTextSize(NameLabel, 20);
-	Details->AddChildToVerticalBox(NameLabel);
+	NameLabel->SetColorAndOpacity(FSlateColor(CommandCream));
+	NameLabel->SetAutoWrapText(true);
+	SetTextSize(NameLabel, 18);
+	UHorizontalBoxSlot* NameSlot = Row->AddChildToHorizontalBox(NameLabel);
+	NameSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	NameSlot->SetVerticalAlignment(VAlign_Center);
 
 	CostLabel = WidgetTree->ConstructWidget<UTextBlock>();
-	CostLabel->SetColorAndOpacity(
-		FSlateColor(FLinearColor(0.96f, 0.82f, 0.28f, 1.0f)));
+	CostLabel->SetColorAndOpacity(FSlateColor(CommandGold));
 	CostLabel->SetMargin(FMargin(14.0f));
 	SetTextSize(CostLabel, 16);
-	UHorizontalBoxSlot* CostSlot =
-		Row->AddChildToHorizontalBox(CostLabel);
-	CostSlot->SetVerticalAlignment(VAlign_Center);
+	Row->AddChildToHorizontalBox(CostLabel)->SetVerticalAlignment(VAlign_Center);
 
 	UpgradeButton = WidgetTree->ConstructWidget<UButton>();
-	UpgradeButton->SetBackgroundColor(
-		FLinearColor(0.08f, 0.42f, 0.88f, 1.0f));
+	const FVector2D ButtonSize(212.0f, 44.0f);
+	ApplyTextureButtonStyle(UpgradeButton, TEXT("T_Command_OrderNormal"),
+		TEXT("T_Command_OrderPressed"), ButtonSize);
 	UpgradeButtonLabel = WidgetTree->ConstructWidget<UTextBlock>();
-	UpgradeButtonLabel->SetColorAndOpacity(
-		FSlateColor(FLinearColor::White));
-	UpgradeButtonLabel->SetMargin(FMargin(14.0f, 9.0f));
+	UpgradeButtonLabel->SetColorAndOpacity(FSlateColor(CommandCream));
 	SetTextSize(UpgradeButtonLabel, 13);
-	UpgradeButton->AddChild(UpgradeButtonLabel);
-	UHorizontalBoxSlot* ButtonSlot =
-		Row->AddChildToHorizontalBox(UpgradeButton);
-	ButtonSlot->SetVerticalAlignment(VAlign_Center);
-	ButtonSlot->SetPadding(FMargin(8.0f, 0.0f, 0.0f, 0.0f));
-	UpgradeButton->OnClicked.AddDynamic(
-		this,
-		&UBotanicusMainShopUpgradeRowWidget::HandleUpgradeClicked);
+	UPanelSlot* LabelSlot = UpgradeButton->AddChild(UpgradeButtonLabel);
+	CastChecked<UButtonSlot>(LabelSlot)->SetHorizontalAlignment(HAlign_Center);
+	CastChecked<UButtonSlot>(LabelSlot)->SetVerticalAlignment(VAlign_Center);
+	Row->AddChildToHorizontalBox(WrapAtSize(WidgetTree, UpgradeButton, ButtonSize.X, ButtonSize.Y))
+		->SetVerticalAlignment(VAlign_Center);
+	UpgradeButton->OnClicked.AddDynamic(this, &UBotanicusMainShopUpgradeRowWidget::HandleUpgradeClicked);
 }
 
 void UBotanicusMainShopUpgradeRowWidget::RefreshProgress()
@@ -499,43 +497,12 @@ void UBotanicusWorkbenchUpgradeRowWidget::HandleUpgradeClicked()
 void UBotanicusOrderItemRowWidget::InitializeRow(
 	ABotanicusPlayerController* InController,
 	const FBotanicusItemDefinition& InDefinition,
-	bool bInShowSeedElement, UBotanicusOrderCatalogWidget* InCatalogWidget)
+	bool bInShowSeedElement,
+	TOptional<EBotanicusPlantElement> Element)
 {
 	BotanicusController = InController;
-	CatalogWidget = InCatalogWidget;
 	ItemKey = InDefinition.ItemKey;
 	Price = FMath::Max(0, InDefinition.Price);
-	if ((InDefinition.CatalogTabs & static_cast<int32>(EBotanicusCatalogTab::CarnivoreSeeds)) && DescriptionColumn)
-	{
-		MaxCarnivoreQuantity = FMath::Clamp(InDefinition.MaximumStack, 1, 20);
-		CarnivoreCartRow = WidgetTree->ConstructWidget<UHorizontalBox>();
-		CarnivoreQuantity = WidgetTree->ConstructWidget<USpinBox>();
-		CarnivoreQuantity->SetMinValue(1.f);
-		CarnivoreQuantity->SetMaxValue(MaxCarnivoreQuantity);
-		CarnivoreQuantity->SetMinSliderValue(1.f);
-		CarnivoreQuantity->SetMaxSliderValue(MaxCarnivoreQuantity);
-		CarnivoreQuantity->SetMaxFractionalDigits(0);
-		CarnivoreQuantity->SetDelta(1.f);
-		CarnivoreQuantity->SetValue(1.f);
-		CarnivoreQuantity->SetToolTipText(NSLOCTEXT("BotanicusOrders", "SeedQuantity", "Quantité à ajouter au panier"));
-		CarnivoreCartRow->AddChildToHorizontalBox(CarnivoreQuantity)->SetPadding(FMargin(4.f, 0.f));
-		CarnivoreConfirm = WidgetTree->ConstructWidget<UButton>();
-		CarnivoreTotal = WidgetTree->ConstructWidget<UTextBlock>();
-		CarnivoreConfirm->AddChild(CarnivoreTotal);
-		CarnivoreConfirm->OnClicked.AddDynamic(this, &UBotanicusOrderItemRowWidget::ConfirmCarnivoreOrder);
-		CarnivoreCartRow->AddChildToHorizontalBox(CarnivoreConfirm)->SetPadding(FMargin(4.f, 0.f));
-		CarnivoreClear = WidgetTree->ConstructWidget<UButton>();
-		auto* ClearLabel = WidgetTree->ConstructWidget<UTextBlock>();
-		ClearLabel->SetText(NSLOCTEXT("BotanicusOrders", "ClearSeedCart", "Vider"));
-		CarnivoreClear->AddChild(ClearLabel);
-		CarnivoreClear->OnClicked.AddDynamic(this, &UBotanicusOrderItemRowWidget::ClearCarnivoreCart);
-		CarnivoreCartRow->AddChildToHorizontalBox(CarnivoreClear);
-		DescriptionColumn->AddChildToVerticalBox(CarnivoreCartRow)->SetPadding(FMargin(0.f, 4.f, 0.f, 0.f));
-		OrderButton->ClearChildren();
-		AddIconAndText(WidgetTree, OrderButton, TEXT("T_Command_Cart"),
-			NSLOCTEXT("BotanicusOrders", "AddCarnivoreCart", "AU PANIER"), 22.0f, 12);
-	}
-
 	if (NameLabel)
 	{
 		NameLabel->SetText(
@@ -590,7 +557,7 @@ void UBotanicusOrderItemRowWidget::InitializeRow(
 							   : ESlateVisibility::Collapsed);
 	}
 	const FCommandElementStyle ElementStyle =
-		ElementStyleForDefinition(InDefinition);
+		ElementStyleForSeed(Element);
 	if (bInShowSeedElement && ElementBadgeBackground)
 	{
 		if (UTexture2D* Texture =
@@ -643,20 +610,7 @@ void UBotanicusOrderItemRowWidget::RefreshAvailability(
 						Count,
 						Limit)));
 	}
-	if (CarnivoreQuantity && CatalogWidget)
-	{
-		const int32 InCart = CatalogWidget->GetCartQuantity(ItemKey);
-		const bool bUnlocked = BotanicusController && BotanicusController->CanOrderCatalogItem(ItemKey);
-		const int64 Total = static_cast<int64>(InCart) * Price;
-		const int32 SelectedQuantity = FMath::RoundToInt(CarnivoreQuantity->GetValue());
-		OrderButton->SetIsEnabled(bUnlocked && InCart + SelectedQuantity <= MaxCarnivoreQuantity);
-		CarnivoreTotal->SetText(InCart > 0
-			? FText::Format(NSLOCTEXT("BotanicusOrders", "ConfirmSeedCart", "Valider {0} · {1} cr."), FText::AsNumber(InCart), FText::AsNumber(Total))
-			: NSLOCTEXT("BotanicusOrders", "EmptySeedCart", "Panier vide"));
-		CarnivoreConfirm->SetIsEnabled(bUnlocked && InCart > 0 && Total <= AvailableFunds);
-		CarnivoreClear->SetIsEnabled(InCart > 0);
-	}
-	else if (OrderButton)
+	if (OrderButton)
 	{
 		OrderButton->SetIsEnabled(
 			BotanicusController &&
@@ -680,6 +634,7 @@ void UBotanicusOrderItemRowWidget::BuildLayout()
 	UBorder* Root = WidgetTree->ConstructWidget<UBorder>(
 		UBorder::StaticClass(),
 		TEXT("OrderItemBorder"));
+	RowBorder = Root;
 	Root->SetBrushColor(FLinearColor::White);
 	if (UTexture2D* ItemBackground =
 		LoadCommandTexture(TEXT("T_Command_ItemBackground")))
@@ -795,7 +750,6 @@ void UBotanicusOrderItemRowWidget::BuildLayout()
 		TEXT("T_Command_OrderNormal"),
 		TEXT("T_Command_OrderPressed"),
 		Layout->OrderButton.Size);
-	DescriptionColumn = Description;
 	ApplyLayoutOffset(OrderButton, Layout->OrderButton.Offset);
 	AddIconAndText(
 		WidgetTree,
@@ -819,63 +773,55 @@ void UBotanicusOrderItemRowWidget::BuildLayout()
 		&UBotanicusOrderItemRowWidget::HandleOrderClicked);
 }
 
+void UBotanicusOrderItemRowWidget::SetSearchHighlight(bool bHighlighted)
+{
+	RowBorder->SetBrushColor(bHighlighted ? FLinearColor(1.65f, 1.33f, 0.68f) : FLinearColor::White);
+	NameLabel->SetColorAndOpacity(FSlateColor(bHighlighted ? CommandGold : CommandCream));
+}
+
 void UBotanicusOrderItemRowWidget::HandleOrderClicked()
 {
 	if (BotanicusController && !ItemKey.IsNone())
 	{
 		BotanicusController->NotifyOrderCatalogButtonPressed();
-		if (CarnivoreQuantity && CatalogWidget)
-		{
-			const int32 NewQuantity = CatalogWidget->GetCartQuantity(ItemKey) + FMath::RoundToInt(CarnivoreQuantity->GetValue());
-			if (NewQuantity <= MaxCarnivoreQuantity)
-				CatalogWidget->SetCartQuantity(ItemKey, NewQuantity);
-			RefreshAvailability(BotanicusController->GetAvailableFunds());
-			return;
-		}
 		BotanicusController->PlaceCatalogOrder(ItemKey);
 	}
-}
-
-void UBotanicusOrderItemRowWidget::ConfirmCarnivoreOrder()
-{
-	const int32 Count = CatalogWidget ? CatalogWidget->GetCartQuantity(ItemKey) : 0;
-	if (!BotanicusController || Count <= 0 ||
-		static_cast<int64>(Count) * Price > BotanicusController->GetAvailableFunds())
-		return;
-	BotanicusController->NotifyOrderCatalogButtonPressed();
-	BotanicusController->OrderCatalogLots(ItemKey, Count);
-	ClearCarnivoreCart();
-}
-
-void UBotanicusOrderItemRowWidget::ClearCarnivoreCart()
-{
-	if (CatalogWidget && BotanicusController)
-	{
-		CatalogWidget->SetCartQuantity(ItemKey, 0);
-		RefreshAvailability(BotanicusController->GetAvailableFunds());
-	}
-}
-
-void UBotanicusOrderCatalogWidget::SetCartQuantity(FName Item, int32 Count)
-{
-	if (Count > 0)
-		CartQuantities.Add(Item, Count);
-	else
-		CartQuantities.Remove(Item);
 }
 
 void UBotanicusOrderCatalogWidget::InitializeWithController(
 	ABotanicusPlayerController* InController)
 {
 	BotanicusController = InController;
-	RebuildItemRows();
+	RefreshCatalog();
 	Refresh();
+}
+
+void UBotanicusOrderCatalogWidget::RefreshCatalog()
+{
+	const UGameInstance* GameInstance = BotanicusController ? BotanicusController->GetGameInstance() : nullptr;
+	if (!GameInstance)
+	{
+		return;
+	}
+	const auto* Items = GameInstance->GetSubsystem<UBotanicusItemCatalogSubsystem>();
+	const auto* Plants = GameInstance->GetSubsystem<UBotanicusPlantSubsystem>();
+	if (Items && Plants)
+	{
+		CatalogIndex.Build(*Items, *Plants, *GetDefault<UBotanicusCommandPanelSettings>());
+		bCarnivoreSectionUnlocked = UBotanicusPlantSubsystem::AreCarnivoresUnlocked(GetWorld());
+		RebuildItemRows();
+		if (SearchInput && SearchAnchor->IsOpen())
+		{
+			HandleSearchTextChanged(SearchInput->GetText());
+		}
+	}
 }
 
 void UBotanicusOrderCatalogWidget::NativeOnInitialized()
 {
 	Super::NativeOnInitialized();
 	SetIsFocusable(true);
+	OnVisibilityChanged.AddUniqueDynamic(this, &UBotanicusOrderCatalogWidget::HandleCatalogVisibilityChanged);
 	const bool bDesignerLayoutBound = BindDesignerLayout();
 	if (!bDesignerLayoutBound && GetClass() == StaticClass())
 	{
@@ -898,6 +844,22 @@ void UBotanicusOrderCatalogWidget::NativeOnInitialized()
 	}
 }
 
+void UBotanicusOrderCatalogWidget::NativeConstruct()
+{
+	// UNativeWidgetHost drops its content when UMG releases Slate resources.
+	if (SearchHost && SearchAnchor)
+	{
+		SearchHost->SetContent(SearchAnchor.ToSharedRef());
+	}
+	Super::NativeConstruct();
+}
+
+void UBotanicusOrderCatalogWidget::NativeDestruct()
+{
+	CloseSearchSuggestions();
+	Super::NativeDestruct();
+}
+
 bool UBotanicusOrderCatalogWidget::BindDesignerLayout()
 {
 	auto FindDesignerWidget = [this](const TCHAR* BaseName) -> UWidget*
@@ -916,55 +878,16 @@ bool UBotanicusOrderCatalogWidget::BindDesignerLayout()
 	ItemsScroll = Cast<UScrollBox>(FindDesignerWidget(TEXT("ItemsScroll")));
 	ItemsBox = Cast<UVerticalBox>(FindDesignerWidget(TEXT("ItemsBox")));
 	CatalogScrollSlider = Cast<USlider>(FindDesignerWidget(TEXT("CatalogScrollSlider")));
-	ShopOpenButton = Cast<UButton>(FindDesignerWidget(TEXT("ShopOpenButton")));
-	ShopOpenButtonLabel = Cast<UTextBlock>(FindDesignerWidget(TEXT("ShopOpenButtonLabel")));
-	ShopStateIcon = Cast<UImage>(FindDesignerWidget(TEXT("ShopStateIcon")));
-	ShopStateBackground = Cast<UImage>(FindDesignerWidget(TEXT("ShopStateBackground")));
-
-	// The editable Blueprint uses three independent visual layers for the shop
-	// state. If no Button was kept in the asset, place a transparent functional
-	// button over the background while preserving the Designer geometry.
-	if (!ShopOpenButton && ShopStateBackground)
+	UWidget* OldShopState = FindDesignerWidget(TEXT("ShopStateBackground"));
+	const bool bHasSearch = UpdateDesignerHeader(
+		Cast<UCanvasPanel>(WidgetTree->RootWidget), FindDesignerWidget(TEXT("TitleLabel")),
+		FindDesignerWidget(TEXT("LevelCard")), OldShopState);
+	for (const TCHAR* Name : {TEXT("ShopOpenButton"), TEXT("ShopOpenButtonLabel"),
+		TEXT("ShopStateIcon"), TEXT("ShopStateBackground")})
 	{
-		if (UCanvasPanel* ShopCanvas =
-			Cast<UCanvasPanel>(ShopStateBackground->GetParent()))
+		if (UWidget* OldWidget = FindDesignerWidget(Name))
 		{
-			ShopOpenButton = WidgetTree->ConstructWidget<UButton>(
-				UButton::StaticClass(), TEXT("RuntimeShopOpenButton"));
-			MakeButtonChromeInvisible(ShopOpenButton);
-			if (UCanvasPanelSlot* RuntimeSlot =
-				ShopCanvas->AddChildToCanvas(ShopOpenButton))
-			{
-				if (const UCanvasPanelSlot* VisualSlot =
-					Cast<UCanvasPanelSlot>(ShopStateBackground->Slot))
-				{
-					RuntimeSlot->SetLayout(VisualSlot->GetLayout());
-					RuntimeSlot->SetAutoSize(VisualSlot->GetAutoSize());
-					RuntimeSlot->SetZOrder(VisualSlot->GetZOrder() + 10);
-				}
-			}
-		}
-	}
-	if (ShopStateBackground)
-	{
-		ShopStateBackground->SetVisibility(ESlateVisibility::HitTestInvisible);
-	}
-	if (ShopStateIcon)
-	{
-		ShopStateIcon->SetVisibility(ESlateVisibility::HitTestInvisible);
-	}
-	if (ShopOpenButtonLabel)
-	{
-		ShopOpenButtonLabel->SetVisibility(ESlateVisibility::HitTestInvisible);
-	}
-	if (ShopOpenButton &&
-		(!ShopOpenButtonLabel ||
-		 ShopOpenButtonLabel->GetVisibility() == ESlateVisibility::Collapsed))
-	{
-		if (UTextBlock* VisibleButtonLabel =
-			Cast<UTextBlock>(ShopOpenButton->GetContent()))
-		{
-			ShopOpenButtonLabel = VisibleButtonLabel;
+			OldWidget->RemoveFromParent();
 		}
 	}
 
@@ -980,46 +903,33 @@ bool UBotanicusOrderCatalogWidget::BindDesignerLayout()
 		CatalogScrollSlider->OnMouseCaptureBegin.AddUniqueDynamic(
 			this, &UBotanicusOrderCatalogWidget::HandleCatalogSliderPressed);
 	}
-	if (ShopOpenButton)
-	{
-		ShopOpenButton->SetVisibility(ESlateVisibility::Visible);
-		ShopOpenButton->OnClicked.AddUniqueDynamic(
-			this, &UBotanicusOrderCatalogWidget::HandleShopOpenClicked);
-	}
 
 	if (UButton* Button = Cast<UButton>(FindDesignerWidget(TEXT("CloseButton"))))
 	{
 		Button->OnClicked.AddUniqueDynamic(this, &UBotanicusOrderCatalogWidget::HandleCloseClicked);
 	}
-	if (UButton* Button = Cast<UButton>(FindDesignerWidget(TEXT("SeedsTab"))))
+	const TCHAR* TabNames[] = {TEXT("SeedsTab"), TEXT("ToolsTab"), TEXT("CareTab"),
+		TEXT("PreparationTab"), TEXT("SalesTab"), TEXT("BuildingsTab")};
+	const FName HandlerNames[] = {
+		GET_FUNCTION_NAME_CHECKED(UBotanicusOrderCatalogWidget, HandleSeedsTabClicked),
+		GET_FUNCTION_NAME_CHECKED(UBotanicusOrderCatalogWidget, HandleToolsTabClicked),
+		GET_FUNCTION_NAME_CHECKED(UBotanicusOrderCatalogWidget, HandleCareAndMaintenanceTabClicked),
+		GET_FUNCTION_NAME_CHECKED(UBotanicusOrderCatalogWidget, HandlePreparationTabClicked),
+		GET_FUNCTION_NAME_CHECKED(UBotanicusOrderCatalogWidget, HandleSalesTabClicked),
+		GET_FUNCTION_NAME_CHECKED(UBotanicusOrderCatalogWidget, HandleBuildingsTabClicked)
+	};
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(TabNames); ++Index)
 	{
-		Button->OnClicked.AddUniqueDynamic(this, &UBotanicusOrderCatalogWidget::HandleSeedsTabClicked);
+		UButton* Button = Cast<UButton>(FindDesignerWidget(TabNames[Index]));
 		TabButtons.Add(Button);
-	}
-	if (UButton* Button = Cast<UButton>(FindDesignerWidget(TEXT("ToolsTab"))))
-	{
-		Button->OnClicked.AddUniqueDynamic(this, &UBotanicusOrderCatalogWidget::HandleToolsTabClicked);
-		TabButtons.Add(Button);
-	}
-	if (UButton* Button = Cast<UButton>(FindDesignerWidget(TEXT("CareTab"))))
-	{
-		Button->OnClicked.AddUniqueDynamic(this, &UBotanicusOrderCatalogWidget::HandleCareAndMaintenanceTabClicked);
-		TabButtons.Add(Button);
-	}
-	if (UButton* Button = Cast<UButton>(FindDesignerWidget(TEXT("PreparationTab"))))
-	{
-		Button->OnClicked.AddUniqueDynamic(this, &UBotanicusOrderCatalogWidget::HandlePreparationTabClicked);
-		TabButtons.Add(Button);
-	}
-	if (UButton* Button = Cast<UButton>(FindDesignerWidget(TEXT("SalesTab"))))
-	{
-		Button->OnClicked.AddUniqueDynamic(this, &UBotanicusOrderCatalogWidget::HandleSalesTabClicked);
-		TabButtons.Add(Button);
-	}
-	if (UButton* Button = Cast<UButton>(FindDesignerWidget(TEXT("BuildingsTab"))))
-	{
-		Button->OnClicked.AddUniqueDynamic(this, &UBotanicusOrderCatalogWidget::HandleBuildingsTabClicked);
-		TabButtons.Add(Button);
+		if (Button)
+		{
+			FScriptDelegate Clicked;
+			Clicked.BindUFunction(this, HandlerNames[Index]);
+			Button->OnClicked.AddUnique(Clicked);
+			SetDesignerTabLabel(*Button, FBotanicusOrderCatalogIndex::GetTabLabel(
+				static_cast<EBotanicusCommandPanelTab>(Index)));
+		}
 	}
 	if (UButton* Button = Cast<UButton>(FindDesignerWidget(TEXT("ScrollUpButton"))))
 	{
@@ -1030,20 +940,348 @@ bool UBotanicusOrderCatalogWidget::BindDesignerLayout()
 		Button->OnClicked.AddUniqueDynamic(this, &UBotanicusOrderCatalogWidget::HandleCatalogScrollDownClicked);
 	}
 	const bool bHasCoreDesignerLayout =
-		FundsLabel && LevelLabel && ItemsScroll && ItemsBox && PendingOrdersBox;
+		FundsLabel && LevelLabel && ItemsScroll && ItemsBox && PendingOrdersBox && bHasSearch;
+	RefreshTabButtons();
 	UE_LOG(
 		LogTemp,
 		Display,
-		TEXT("Command Designer binding: Funds=%d Level=%d ItemsScroll=%d ItemsBox=%d PendingBox=%d ShopButton=%d Tabs=%d Close=%d"),
+		TEXT("Command Designer binding: Funds=%d Level=%d ItemsScroll=%d ItemsBox=%d PendingBox=%d Search=%d Tabs=%d Close=%d"),
 		FundsLabel != nullptr,
 		LevelLabel != nullptr,
 		ItemsScroll != nullptr,
 		ItemsBox != nullptr,
 		PendingOrdersBox != nullptr,
-		ShopOpenButton != nullptr,
+		bHasSearch,
 		TabButtons.Num(),
 		FindDesignerWidget(TEXT("CloseButton")) != nullptr);
 	return bHasCoreDesignerLayout;
+}
+
+bool UBotanicusOrderCatalogWidget::UpdateDesignerHeader(
+	UCanvasPanel* Canvas, UWidget* Title, UWidget* LevelCard, UWidget* OldShopState)
+{
+	const auto* TitleSlot = Title ? Cast<UCanvasPanelSlot>(Title->Slot) : nullptr;
+	auto* LevelSlot = LevelCard ? Cast<UCanvasPanelSlot>(LevelCard->Slot) : nullptr;
+	auto* LevelLabelSlot = LevelLabel ? Cast<UCanvasPanelSlot>(LevelLabel->Slot) : nullptr;
+	const auto* ShopSlot = OldShopState ? Cast<UCanvasPanelSlot>(OldShopState->Slot) : nullptr;
+	if (!Canvas || !TitleSlot || !LevelSlot || !LevelLabelSlot || !ShopSlot)
+	{
+		return false;
+	}
+	const FVector2D LevelPosition = ShopSlot->GetPosition() + (ShopSlot->GetSize() - LevelSlot->GetSize()) * 0.5;
+	const FVector2D Translation = LevelPosition - LevelSlot->GetPosition();
+	LevelSlot->SetPosition(LevelPosition);
+	LevelLabelSlot->SetPosition(LevelLabelSlot->GetPosition() + Translation);
+
+	const auto& Layout = GetDefault<UBotanicusCommandPanelSettings>()->Search;
+	const double Left = TitleSlot->GetPosition().X + TitleSlot->GetSize().X + 16.0;
+	const double Width = FMath::Clamp(Layout.Size.X, 1.0, FMath::Max(1.0, LevelPosition.X - Left - 16.0));
+	auto* SearchSlot = Canvas->AddChildToCanvas(BuildSearchBar());
+	SearchSlot->SetAnchors(TitleSlot->GetAnchors());
+	SearchSlot->SetSize(FVector2D(Width, Layout.Size.Y));
+	SearchSlot->SetPosition(FVector2D(
+		(Left + LevelPosition.X - Width) * 0.5,
+		LevelPosition.Y + (LevelSlot->GetSize().Y - Layout.Size.Y) * 0.5) + Layout.Offset);
+	SearchSlot->SetZOrder(5);
+	return true;
+}
+
+void UBotanicusOrderCatalogWidget::SetDesignerTabLabel(UButton& Button, const FText& Label)
+{
+	Button.SetToolTipText(Label);
+	UWidget* Icon = Button.GetContent();
+	if (Icon)
+	{
+		Icon->RemoveFromParent();
+		Icon->SetVisibility(ESlateVisibility::HitTestInvisible);
+	}
+	auto* Column = WidgetTree->ConstructWidget<UVerticalBox>();
+	Column->SetVisibility(ESlateVisibility::HitTestInvisible);
+	if (Icon)
+	{
+		Column->AddChildToVerticalBox(WrapAtSize(WidgetTree, Icon, 49.0f, 43.0f))
+			->SetHorizontalAlignment(HAlign_Center);
+	}
+	auto* Text = WidgetTree->ConstructWidget<UTextBlock>();
+	Text->SetText(Label);
+	Text->SetColorAndOpacity(FSlateColor(CommandCream));
+	Text->SetJustification(ETextJustify::Center);
+	Text->SetWrapTextAt(113.0f);
+	SetTextSize(Text, 11);
+	Column->AddChildToVerticalBox(Text)->SetHorizontalAlignment(HAlign_Center);
+	auto* ContentSlot = CastChecked<UButtonSlot>(Button.AddChild(Column));
+	ContentSlot->SetHorizontalAlignment(HAlign_Center);
+	ContentSlot->SetVerticalAlignment(VAlign_Center);
+}
+
+UNativeWidgetHost* UBotanicusOrderCatalogWidget::BuildSearchBar()
+{
+	static const FSlateRoundedBoxBrush Surface(CommandGreen, 5.0f, CommandGold, 1.0f);
+	static const FSlateRoundedBoxBrush MenuSurface(CommandPanelGreen, 5.0f, CommandGold, 1.0f);
+	static const FEditableTextBoxStyle InputStyle = FEditableTextBoxStyle()
+		.SetBackgroundImageNormal(FSlateNoResource())
+		.SetBackgroundImageHovered(FSlateNoResource())
+		.SetBackgroundImageFocused(FSlateNoResource())
+		.SetForegroundColor(FSlateColor(CommandCream))
+		.SetFocusedForegroundColor(FSlateColor(CommandCream))
+		.SetFont(FCoreStyle::GetDefaultFontStyle("Regular", 16))
+		.SetPadding(FMargin(0.0f));
+	static const FButtonStyle ClearStyle = FButtonStyle()
+		.SetNormal(FSlateNoResource())
+		.SetHovered(FSlateRoundedBoxBrush(CommandRowGreen, 4.0f))
+		.SetPressed(FSlateRoundedBoxBrush(CommandPanelGreen, 4.0f));
+	const auto& SearchStyle = FCoreStyle::Get().GetWidgetStyle<FSearchBoxStyle>("SearchBox");
+
+	const int32 MaxSuggestions = FMath::Clamp(GetDefault<UBotanicusCommandPanelSettings>()->MaxSearchSuggestions, 1, 12);
+	const TSharedRef<SWidget> Menu =
+		SNew(SBorder)
+		.BorderImage(&MenuSurface)
+		.Padding(3.0f)
+		[
+			SNew(SBox)
+			.MaxDesiredHeight(MaxSuggestions * 44.0f)
+			[
+				SAssignNew(SearchResults, SScrollBox)
+			]
+		];
+
+	SAssignNew(SearchAnchor, SMenuAnchor)
+		.Placement(MenuPlacement_ComboBox)
+		.Method(EPopupMethod::UseCurrentWindow)
+		.UseApplicationMenuStack(false)
+		.OnGetMenuContent_Lambda([Menu]() { return Menu; })
+		[
+			SNew(SBorder)
+			.BorderImage(&Surface)
+			.Padding(FMargin(10.0f, 3.0f))
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.0f, 0.0f, 9.0f, 0.0f)
+				[
+					SNew(SImage).Image(&SearchStyle.GlassImage).ColorAndOpacity(CommandCream)
+				]
+				+ SHorizontalBox::Slot().FillWidth(1.0f).VAlign(VAlign_Center)
+				[
+					SAssignNew(SearchInput, SEditableTextBox)
+					.Style(&InputStyle)
+					.HintText(NSLOCTEXT("BotanicusOrders", "SearchHint", "Rechercher un article..."))
+					.ClearKeyboardFocusOnCommit(false)
+					.OnTextChanged_UObject(this, &UBotanicusOrderCatalogWidget::HandleSearchTextChanged)
+					.OnKeyDownHandler_UObject(this, &UBotanicusOrderCatalogWidget::HandleSearchKeyDown)
+				]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+				[
+					SNew(SButton)
+					.ButtonStyle(&ClearStyle)
+					.ContentPadding(FMargin(5.0f, 1.0f))
+					.IsFocusable(false)
+					.ToolTipText(NSLOCTEXT("BotanicusOrders", "ClearSearch", "Effacer la recherche"))
+					.Visibility_Lambda([this]() { return SearchInput->GetText().IsEmpty() ? EVisibility::Hidden : EVisibility::Visible; })
+					.OnClicked_UObject(this, &UBotanicusOrderCatalogWidget::HandleClearSearch)
+					[
+						SNew(STextBlock).Text(FText::FromString(TEXT("×"))).ColorAndOpacity(CommandCream)
+						.Font(FCoreStyle::GetDefaultFontStyle("Bold", 18))
+					]
+				]
+			]
+		];
+
+	SearchHost = WidgetTree->ConstructWidget<UNativeWidgetHost>(UNativeWidgetHost::StaticClass(), TEXT("CatalogSearch"));
+	SearchHost->SetContent(SearchAnchor.ToSharedRef());
+	return SearchHost;
+}
+
+void UBotanicusOrderCatalogWidget::RebuildSearchSuggestions()
+{
+	SearchResults->ClearChildren();
+	SearchResultButtons.Reset();
+	SearchResults->ScrollToStart();
+	if (SearchMatches.IsEmpty())
+	{
+		SearchResults->AddSlot().Padding(10.0f, 8.0f)
+		[
+			SNew(STextBlock)
+			.Text(NSLOCTEXT("BotanicusOrders", "SearchNoResults", "Aucun article trouvé"))
+			.ColorAndOpacity(CommandCream)
+		];
+		return;
+	}
+
+	static const FButtonStyle ResultStyle = FButtonStyle()
+		.SetNormal(FSlateNoResource())
+		.SetHovered(FSlateRoundedBoxBrush(CommandRowGreen, 4.0f))
+		.SetPressed(FSlateRoundedBoxBrush(CommandGreen, 4.0f));
+	static const FSlateRoundedBoxBrush SelectedStyle(CommandRowGreen, 4.0f, CommandGold, 1.0f);
+	const int32 Limit = FMath::Clamp(GetDefault<UBotanicusCommandPanelSettings>()->MaxSearchSuggestions, 1, 12);
+	const int32 Count = bShowingAllSearchResults ? SearchMatches.Num() : FMath::Min(SearchMatches.Num(), Limit);
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		const FBotanicusCommandItem& Item = CatalogIndex.Items[SearchMatches[Index]];
+		const auto Button =
+			SNew(SButton)
+			.ButtonStyle(&ResultStyle)
+			.IsFocusable(false)
+			.ContentPadding(FMargin(0.0f))
+			.OnClicked_UObject(this, &UBotanicusOrderCatalogWidget::NavigateToSearchResult, Index)
+			[
+				SNew(SBorder)
+				.BorderImage_Lambda([this, Index]() -> const FSlateBrush*
+				{
+					return SelectedSearchResult == Index ? &SelectedStyle : FStyleDefaults::GetNoBrush();
+				})
+				.Padding(FMargin(9.0f, 4.0f))
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(STextBlock).Text(Item.Name).ColorAndOpacity(CommandCream)
+						.Font(FCoreStyle::GetDefaultFontStyle("Bold", 13))
+						.OverflowPolicy(ETextOverflowPolicy::Ellipsis)
+					]
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(STextBlock).Text(Item.Path).ColorAndOpacity(CommandGold)
+						.Font(FCoreStyle::GetDefaultFontStyle("Regular", 10))
+						.OverflowPolicy(ETextOverflowPolicy::Ellipsis)
+					]
+				]
+			];
+		SearchResults->AddSlot()[Button];
+		SearchResultButtons.Add(Button);
+	}
+}
+
+void UBotanicusOrderCatalogWidget::ShowSearchSuggestions()
+{
+	RebuildSearchSuggestions();
+	if (!SearchAnchor->IsOpen())
+	{
+		SearchAnchor->SetIsOpen(true, false);
+	}
+}
+
+void UBotanicusOrderCatalogWidget::CloseSearchSuggestions()
+{
+	SelectedSearchResult = INDEX_NONE;
+	bShowingAllSearchResults = false;
+	if (SearchAnchor && SearchAnchor->IsOpen())
+	{
+		SearchAnchor->SetIsOpen(false, false);
+	}
+}
+
+void UBotanicusOrderCatalogWidget::HandleSearchTextChanged(const FText& Text)
+{
+	SelectedSearchResult = INDEX_NONE;
+	bShowingAllSearchResults = false;
+	const FString Query = Text.ToString().TrimStartAndEnd();
+	if (Query.IsEmpty() || GetVisibility() != ESlateVisibility::Visible)
+	{
+		SearchMatches.Reset();
+		CloseSearchSuggestions();
+		return;
+	}
+	SearchMatches = CatalogIndex.Search(Text, bCarnivoreSectionUnlocked);
+	ShowSearchSuggestions();
+}
+
+FReply UBotanicusOrderCatalogWidget::HandleSearchKeyDown(const FGeometry&, const FKeyEvent& Event)
+{
+	const FKey Key = Event.GetKey();
+	if (Key == EKeys::Escape)
+	{
+		if (SearchAnchor->IsOpen())
+		{
+			CloseSearchSuggestions();
+		}
+		else
+		{
+			HandleCloseClicked();
+		}
+		return FReply::Handled();
+	}
+	if (SearchInput->GetText().ToString().TrimStartAndEnd().IsEmpty())
+	{
+		return FReply::Unhandled();
+	}
+	if (Key == EKeys::Enter)
+	{
+		if (SearchAnchor->IsOpen() && SearchResultButtons.IsValidIndex(SelectedSearchResult))
+		{
+			return NavigateToSearchResult(SelectedSearchResult);
+		}
+		bShowingAllSearchResults = true;
+		ShowSearchSuggestions();
+		return FReply::Handled();
+	}
+	if (Key == EKeys::Up || Key == EKeys::Down)
+	{
+		if (!SearchAnchor->IsOpen())
+		{
+			ShowSearchSuggestions();
+		}
+		const int32 Count = SearchResultButtons.Num();
+		if (Count > 0)
+		{
+			const int32 Direction = Key == EKeys::Up ? -1 : 1;
+			SelectedSearchResult = SelectedSearchResult == INDEX_NONE
+				? (Direction > 0 ? 0 : Count - 1)
+				: (SelectedSearchResult + Direction + Count) % Count;
+			SearchResults->ScrollDescendantIntoView(SearchResultButtons[SelectedSearchResult], false);
+		}
+		return FReply::Handled();
+	}
+	return FReply::Unhandled();
+}
+
+FReply UBotanicusOrderCatalogWidget::HandleClearSearch()
+{
+	SearchInput->SetText(FText::GetEmpty());
+	CloseSearchSuggestions();
+	return FReply::Handled().SetUserFocus(SearchInput.ToSharedRef(), EFocusCause::SetDirectly);
+}
+
+FReply UBotanicusOrderCatalogWidget::NavigateToSearchResult(int32 ResultIndex)
+{
+	if (!SearchMatches.IsValidIndex(ResultIndex))
+	{
+		return FReply::Handled();
+	}
+	const FBotanicusCommandItem& Item = CatalogIndex.Items[SearchMatches[ResultIndex]];
+	if (!CatalogIndex.IsVisible(Item, UBotanicusPlantSubsystem::AreCarnivoresUnlocked(GetWorld())))
+	{
+		Refresh();
+		return FReply::Handled();
+	}
+	if (!Item.Section.IsNone())
+	{
+		ExpandedSections.Add(Item.Section);
+	}
+	const FName ItemKey = Item.Definition.ItemKey;
+	BotanicusController->NotifyOrderCatalogButtonPressed();
+	SelectTab(Item.Tab);
+	if (auto* Row = RowsByItem.FindRef(ItemKey).Get(); Row && ItemsScroll)
+	{
+		Row->SetSearchHighlight(true);
+		HighlightedRow = Row;
+		HighlightTimeRemaining = 2.5f;
+		ItemsScroll->ScrollWidgetIntoView(Row, true, EDescendantScrollDestination::Center, 8.0f);
+	}
+	return FReply::Handled();
+}
+
+void UBotanicusOrderCatalogWidget::HandleCatalogVisibilityChanged(ESlateVisibility InVisibility)
+{
+	if (InVisibility != ESlateVisibility::Visible && SearchInput)
+	{
+		SearchInput->SetText(FText::GetEmpty());
+		CloseSearchSuggestions();
+		if (HighlightedRow.IsValid())
+		{
+			HighlightedRow->SetSearchHighlight(false);
+			HighlightedRow.Reset();
+		}
+	}
 }
 
 void UBotanicusOrderCatalogWidget::NativeTick(
@@ -1056,6 +1294,15 @@ void UBotanicusOrderCatalogWidget::NativeTick(
 	{
 		RefreshAccumulator = 0.0f;
 		Refresh();
+	}
+	if (HighlightTimeRemaining > 0.0f)
+	{
+		HighlightTimeRemaining -= InDeltaTime;
+		if (HighlightTimeRemaining <= 0.0f && HighlightedRow.IsValid())
+		{
+			HighlightedRow->SetSearchHighlight(false);
+			HighlightedRow.Reset();
+		}
 	}
 	SyncCatalogScrollbar();
 }
@@ -1196,56 +1443,17 @@ void UBotanicusOrderCatalogWidget::BuildLayout()
 		FundsLabel,
 		NSLOCTEXT("BotanicusOrders", "CreditsCaption", "CREDITS"),
 		Layout->Credits);
+	UHorizontalBoxSlot* SearchSlot = StyledHeader->AddChildToHorizontalBox(
+		WrapAtSize(WidgetTree, BuildSearchBar(), Layout->Search.Size.X, Layout->Search.Size.Y));
+	SearchSlot->SetVerticalAlignment(VAlign_Center);
+	SearchSlot->SetPadding(FMargin(8.0f, 0.0f));
+
 	MakeHeaderCard(
 		TEXT("T_Command_Level"),
 		TEXT("T_Command_LevelBackground"),
 		LevelLabel,
 		NSLOCTEXT("BotanicusOrders", "LevelCaption", "BOUTIQUE"),
 		Layout->Level);
-
-	ShopOpenButton = WidgetTree->ConstructWidget<UButton>();
-	MakeButtonChromeInvisible(ShopOpenButton);
-	UOverlay* ShopOverlay = WidgetTree->ConstructWidget<UOverlay>();
-	ShopStateBackground = MakeCommandImage(
-		WidgetTree,
-		TEXT("T_Command_ShopClosedBackground"),
-		Layout->ShopState.Size);
-	ShopStateBackground->SetColorAndOpacity(FLinearColor::White);
-	ShopOverlay->AddChildToOverlay(ShopStateBackground);
-	UHorizontalBox* ShopContent = WidgetTree->ConstructWidget<UHorizontalBox>();
-	ShopContent->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-	ShopStateIcon = MakeCommandImage(
-		WidgetTree,
-		TEXT("T_Command_ShopClosedIcon"),
-		FVector2D(24.0f, 24.0f));
-	UHorizontalBoxSlot* ShopIconSlot =
-		ShopContent->AddChildToHorizontalBox(
-			WrapAtSize(WidgetTree, ShopStateIcon, 24.0f, 24.0f));
-	ShopIconSlot->SetVerticalAlignment(VAlign_Center);
-	ShopIconSlot->SetPadding(FMargin(10.0f, 0.0f, 7.0f, 0.0f));
-	UVerticalBox* ShopCopy = WidgetTree->ConstructWidget<UVerticalBox>();
-	ShopOpenButtonLabel = WidgetTree->ConstructWidget<UTextBlock>();
-	ShopOpenButtonLabel->SetColorAndOpacity(FSlateColor(CommandCream));
-	ShopOpenButtonLabel->SetJustification(ETextJustify::Center);
-	SetTextSize(ShopOpenButtonLabel, 10);
-	ShopCopy->AddChildToVerticalBox(ShopOpenButtonLabel);
-	ShopContent->AddChildToHorizontalBox(ShopCopy)->SetVerticalAlignment(VAlign_Center);
-	UOverlaySlot* ShopContentSlot = ShopOverlay->AddChildToOverlay(ShopContent);
-	ShopContentSlot->SetHorizontalAlignment(HAlign_Center);
-	ShopContentSlot->SetVerticalAlignment(VAlign_Center);
-	ShopOpenButton->AddChild(ShopOverlay);
-	ApplyLayoutOffset(ShopOpenButton, Layout->ShopState.Offset);
-	UHorizontalBoxSlot* StyledShopSlot =
-		StyledHeader->AddChildToHorizontalBox(
-			WrapAtSize(
-				WidgetTree,
-				ShopOpenButton,
-				Layout->ShopState.Size.X,
-				Layout->ShopState.Size.Y));
-	StyledShopSlot->SetVerticalAlignment(VAlign_Center);
-	StyledShopSlot->SetPadding(FMargin(5.0f, 0.0f));
-	ShopOpenButton->OnClicked.AddDynamic(
-		this, &UBotanicusOrderCatalogWidget::HandleShopOpenClicked);
 
 	UButton* StyledCloseButton = WidgetTree->ConstructWidget<UButton>();
 	ApplyTextureButtonStyle(
@@ -1324,32 +1532,32 @@ void UBotanicusOrderCatalogWidget::BuildLayout()
 
 	UButton* StyledSeedsButton = AddStyledTab(
 		TEXT("T_Command_TabSeeds"),
-		NSLOCTEXT("BotanicusOrders", "SeedsTab", "GRAINES"));
+		FBotanicusOrderCatalogIndex::GetTabLabel(EBotanicusCommandPanelTab::Seeds));
 	StyledSeedsButton->OnClicked.AddDynamic(
 		this, &UBotanicusOrderCatalogWidget::HandleSeedsTabClicked);
 	UButton* StyledToolsButton = AddStyledTab(
 		TEXT("T_Command_TabTools"),
-		NSLOCTEXT("BotanicusOrders", "ToolsTab", "OUTILS DE JARDINAGE"));
+		FBotanicusOrderCatalogIndex::GetTabLabel(EBotanicusCommandPanelTab::GardeningTools));
 	StyledToolsButton->OnClicked.AddDynamic(
 		this, &UBotanicusOrderCatalogWidget::HandleToolsTabClicked);
 	UButton* StyledCareButton = AddStyledTab(
 		TEXT("T_Command_TabCare"),
-		NSLOCTEXT("BotanicusOrders", "CareTab", "SOIN ET ENTRETIEN"));
+		FBotanicusOrderCatalogIndex::GetTabLabel(EBotanicusCommandPanelTab::CareAndMaintenance));
 	StyledCareButton->OnClicked.AddDynamic(
 		this, &UBotanicusOrderCatalogWidget::HandleCareAndMaintenanceTabClicked);
 	UButton* StyledPreparationButton = AddStyledTab(
 		TEXT("T_Command_Preparation"),
-		NSLOCTEXT("BotanicusOrders", "PreparationTab", "PREPARATION"));
+		FBotanicusOrderCatalogIndex::GetTabLabel(EBotanicusCommandPanelTab::Preparation));
 	StyledPreparationButton->OnClicked.AddDynamic(
 		this, &UBotanicusOrderCatalogWidget::HandlePreparationTabClicked);
 	UButton* StyledSalesButton = AddStyledTab(
 		TEXT("T_Command_TabSales"),
-		NSLOCTEXT("BotanicusOrders", "SalesTab", "VENTE"));
+		FBotanicusOrderCatalogIndex::GetTabLabel(EBotanicusCommandPanelTab::Sales));
 	StyledSalesButton->OnClicked.AddDynamic(
 		this, &UBotanicusOrderCatalogWidget::HandleSalesTabClicked);
 	UButton* StyledBuildingsButton = AddStyledTab(
 		TEXT("T_Command_TabBuildings"),
-		NSLOCTEXT("BotanicusOrders", "BuildingsTab", "AMELIORATIONS"));
+		FBotanicusOrderCatalogIndex::GetTabLabel(EBotanicusCommandPanelTab::Buildings));
 	StyledBuildingsButton->OnClicked.AddDynamic(
 		this, &UBotanicusOrderCatalogWidget::HandleBuildingsTabClicked);
 
@@ -1503,197 +1711,6 @@ void UBotanicusOrderCatalogWidget::BuildLayout()
 	DeliveryScroll->AddChild(PendingOrdersBox);
 
 	RefreshTabButtons();
-	if (StyledRoot)
-	{
-		return;
-	}
-
-	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(
-		UCanvasPanel::StaticClass(),
-		TEXT("OrderCatalogRoot"));
-	WidgetTree->RootWidget = Root;
-
-	UBorder* Backdrop = WidgetTree->ConstructWidget<UBorder>();
-	Backdrop->SetBrushColor(FLinearColor(0.0f, 0.0f, 0.0f, 0.58f));
-	UCanvasPanelSlot* BackdropSlot = Root->AddChildToCanvas(Backdrop);
-	BackdropSlot->SetAnchors(FAnchors(0.0f, 0.0f, 1.0f, 1.0f));
-	BackdropSlot->SetOffsets(FMargin(0.0f));
-
-	UBorder* Panel = WidgetTree->ConstructWidget<UBorder>();
-	Panel->SetBrushColor(FLinearColor(0.018f, 0.028f, 0.02f, 0.99f));
-	Panel->SetPadding(FMargin(22.0f));
-	UCanvasPanelSlot* PanelSlot = Root->AddChildToCanvas(Panel);
-	PanelSlot->SetAnchors(FAnchors(0.025f, 0.035f, 0.975f, 0.965f));
-	PanelSlot->SetOffsets(FMargin(0.0f));
-
-	UVerticalBox* Column =
-		WidgetTree->ConstructWidget<UVerticalBox>();
-	Panel->AddChild(Column);
-
-	UHorizontalBox* Header =
-		WidgetTree->ConstructWidget<UHorizontalBox>();
-	Column->AddChildToVerticalBox(Header);
-
-	UTextBlock* Title = WidgetTree->ConstructWidget<UTextBlock>();
-	Title->SetText(
-		NSLOCTEXT("BotanicusOrders", "CatalogTitle", "PANNEAU DE COMMANDE"));
-	Title->SetColorAndOpacity(FSlateColor(FLinearColor::White));
-	SetTextSize(Title, 27);
-	UHorizontalBoxSlot* TitleSlot = Header->AddChildToHorizontalBox(Title);
-	TitleSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-	TitleSlot->SetVerticalAlignment(VAlign_Center);
-
-	UVerticalBox* FundsColumn =
-		WidgetTree->ConstructWidget<UVerticalBox>();
-	UHorizontalBoxSlot* FundsColumnSlot =
-		Header->AddChildToHorizontalBox(FundsColumn);
-	FundsColumnSlot->SetVerticalAlignment(VAlign_Center);
-
-	FundsLabel = WidgetTree->ConstructWidget<UTextBlock>();
-	FundsLabel->SetColorAndOpacity(
-		FSlateColor(FLinearColor(0.96f, 0.78f, 0.25f, 1.0f)));
-	FundsLabel->SetMargin(FMargin(10.0f, 0.0f, 10.0f, 2.0f));
-	FundsLabel->SetJustification(ETextJustify::Center);
-	SetTextSize(FundsLabel, 20);
-	FundsColumn->AddChildToVerticalBox(FundsLabel);
-
-	ShopOpenButton = WidgetTree->ConstructWidget<UButton>();
-	ShopOpenButtonLabel = WidgetTree->ConstructWidget<UTextBlock>();
-	ShopOpenButtonLabel->SetColorAndOpacity(
-		FSlateColor(FLinearColor::White));
-	ShopOpenButtonLabel->SetMargin(FMargin(13.0f, 8.0f));
-	ShopOpenButtonLabel->SetJustification(ETextJustify::Center);
-	SetTextSize(ShopOpenButtonLabel, 13);
-	ShopOpenButton->AddChild(ShopOpenButtonLabel);
-	UHorizontalBoxSlot* ShopOpenSlot =
-		Header->AddChildToHorizontalBox(ShopOpenButton);
-	ShopOpenSlot->SetVerticalAlignment(VAlign_Center);
-	ShopOpenSlot->SetPadding(FMargin(10.0f, 0.0f));
-	ShopOpenButton->OnClicked.AddDynamic(
-		this,
-		&UBotanicusOrderCatalogWidget::HandleShopOpenClicked);
-
-	LevelLabel = WidgetTree->ConstructWidget<UTextBlock>();
-	LevelLabel->SetColorAndOpacity(
-		FSlateColor(FLinearColor(0.4f, 0.78f, 0.96f, 1.0f)));
-	LevelLabel->SetMargin(FMargin(10.0f));
-	SetTextSize(LevelLabel, 16);
-	Header->AddChildToHorizontalBox(LevelLabel);
-
-	UButton* CloseButton = WidgetTree->ConstructWidget<UButton>();
-	CloseButton->SetBackgroundColor(
-		FLinearColor(0.36f, 0.08f, 0.06f, 1.0f));
-	UTextBlock* CloseText = WidgetTree->ConstructWidget<UTextBlock>();
-	CloseText->SetText(FText::FromString(TEXT("FERMER")));
-	CloseText->SetColorAndOpacity(FSlateColor(FLinearColor::White));
-	CloseText->SetMargin(FMargin(12.0f, 7.0f));
-	CloseButton->AddChild(CloseText);
-	Header->AddChildToHorizontalBox(CloseButton);
-	CloseButton->OnClicked.AddDynamic(
-		this,
-		&UBotanicusOrderCatalogWidget::HandleCloseClicked);
-
-	UHorizontalBox* Tabs =
-		WidgetTree->ConstructWidget<UHorizontalBox>();
-	UVerticalBoxSlot* TabsSlot =
-		Column->AddChildToVerticalBox(Tabs);
-	TabsSlot->SetPadding(FMargin(0.0f, 16.0f, 0.0f, 4.0f));
-
-	auto AddTabButton =
-		[this, Tabs](const TCHAR* IconAsset, const FText& Tooltip) -> UButton*
-		{
-			UButton* Button =
-				WidgetTree->ConstructWidget<UButton>();
-			Button->SetToolTipText(Tooltip);
-			UImage* Icon = MakeCommandImage(
-				WidgetTree, IconAsset, FVector2D(44.0f, 44.0f));
-			if (UButtonSlot* ButtonSlot = Cast<UButtonSlot>(
-				Button->AddChild(WrapAtSize(
-					WidgetTree, Icon, 44.0f, 44.0f))))
-			{
-				ButtonSlot->SetHorizontalAlignment(HAlign_Center);
-				ButtonSlot->SetVerticalAlignment(VAlign_Center);
-			}
-			UHorizontalBoxSlot* Slot =
-				Tabs->AddChildToHorizontalBox(Button);
-			Slot->SetSize(
-				FSlateChildSize(ESlateSizeRule::Fill));
-			Slot->SetPadding(FMargin(2.0f));
-			TabButtons.Add(Button);
-			return Button;
-		};
-
-	UButton* SeedsButton = AddTabButton(
-		TEXT("T_Command_TabSeeds"),
-		NSLOCTEXT("BotanicusOrders", "SeedsTab", "GRAINES"));
-	SeedsButton->OnClicked.AddDynamic(
-		this,
-		&UBotanicusOrderCatalogWidget::HandleSeedsTabClicked);
-	UButton* ToolsButton = AddTabButton(
-		TEXT("T_Command_TabTools"),
-		NSLOCTEXT(
-			"BotanicusOrders",
-			"ToolsTab",
-			"OUTILS DE JARDINAGE"));
-	ToolsButton->OnClicked.AddDynamic(
-		this,
-		&UBotanicusOrderCatalogWidget::HandleToolsTabClicked);
-	UButton* CareButton = AddTabButton(
-		TEXT("T_Command_TabCare"),
-		NSLOCTEXT(
-			"BotanicusOrders",
-			"CareTab",
-			"SOIN ET ENTRETIEN"));
-	CareButton->OnClicked.AddDynamic(
-		this,
-		&UBotanicusOrderCatalogWidget::HandleCareAndMaintenanceTabClicked);
-	UButton* PreparationButton = AddTabButton(
-		TEXT("T_Command_Preparation"),
-		NSLOCTEXT(
-			"BotanicusOrders",
-			"PreparationTab",
-			"PREPARATION"));
-	PreparationButton->OnClicked.AddDynamic(
-		this,
-		&UBotanicusOrderCatalogWidget::HandlePreparationTabClicked);
-	UButton* SalesButton = AddTabButton(
-		TEXT("T_Command_TabSales"),
-		NSLOCTEXT("BotanicusOrders", "SalesTab", "VENTE"));
-	SalesButton->OnClicked.AddDynamic(
-		this,
-		&UBotanicusOrderCatalogWidget::HandleSalesTabClicked);
-	UButton* BuildingsButton = AddTabButton(
-		TEXT("T_Command_TabBuildings"),
-		NSLOCTEXT(
-			"BotanicusOrders",
-			"BuildingsTab",
-			"AMELIORATIONS"));
-	BuildingsButton->OnClicked.AddDynamic(
-		this,
-		&UBotanicusOrderCatalogWidget::HandleBuildingsTabClicked);
-
-	PendingOrdersLabel = WidgetTree->ConstructWidget<UTextBlock>();
-	PendingOrdersLabel->SetColorAndOpacity(
-		FSlateColor(FLinearColor(0.66f, 0.82f, 0.68f, 1.0f)));
-	PendingOrdersLabel->SetMargin(FMargin(0.0f, 12.0f, 0.0f, 10.0f));
-	PendingOrdersLabel->SetAutoWrapText(true);
-	SetTextSize(PendingOrdersLabel, 14);
-	UScrollBox* PendingOrdersScroll =
-		WidgetTree->ConstructWidget<UScrollBox>();
-	PendingOrdersScroll->SetOrientation(Orient_Vertical);
-	PendingOrdersScroll->AddChild(PendingOrdersLabel);
-	USizeBox* PendingOrdersArea =
-		WidgetTree->ConstructWidget<USizeBox>();
-	PendingOrdersArea->SetHeightOverride(105.0f);
-	PendingOrdersArea->AddChild(PendingOrdersScroll);
-	Column->AddChildToVerticalBox(PendingOrdersArea);
-
-	UScrollBox* Scroll = WidgetTree->ConstructWidget<UScrollBox>();
-	UVerticalBoxSlot* ScrollSlot = Column->AddChildToVerticalBox(Scroll);
-	ScrollSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-	ItemsBox = WidgetTree->ConstructWidget<UVerticalBox>();
-	Scroll->AddChild(ItemsBox);
-	RefreshTabButtons();
 }
 
 void UBotanicusOrderCatalogWidget::RebuildItemRows()
@@ -1705,10 +1722,10 @@ void UBotanicusOrderCatalogWidget::RebuildItemRows()
 
 	ItemsBox->ClearChildren();
 	ItemRows.Reset();
+	RowsByItem.Reset();
+	VisibleSections.Reset();
 	MainShopUpgradeRow = nullptr;
 	WorkbenchUpgradeRow = nullptr;
-	const UGameInstance* GameInstance =
-		BotanicusController->GetGameInstance();
 	if (ActiveTab == EBotanicusCommandPanelTab::Buildings)
 	{
 		MainShopUpgradeRow =
@@ -1726,88 +1743,102 @@ void UBotanicusOrderCatalogWidget::RebuildItemRows()
 		return;
 	}
 
-	const UBotanicusItemCatalogSubsystem* Catalog =
-		GameInstance
-			? GameInstance->GetSubsystem<UBotanicusItemCatalogSubsystem>()
-			: nullptr;
-	if (!Catalog)
+	const auto AddItemRow = [this](UVerticalBox* Container, const FBotanicusCommandItem& Item)
 	{
-		return;
+		auto* Row = CreateWidget<UBotanicusOrderItemRowWidget>(GetOwningPlayer());
+		if (Row)
+		{
+			Row->InitializeRow(BotanicusController, Item.Definition,
+				Item.Tab == EBotanicusCommandPanelTab::Seeds, Item.Element);
+			Container->AddChildToVerticalBox(Row)->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 7.0f));
+			ItemRows.Add(Row);
+			RowsByItem.Add(Item.Definition.ItemKey, Row);
+		}
+	};
+
+	TMap<FName, TArray<const FBotanicusCommandItem*>> ItemsBySection;
+	for (const FBotanicusCommandItem& Item : CatalogIndex.Items)
+	{
+		if (Item.Tab == ActiveTab && CatalogIndex.IsVisible(Item, bCarnivoreSectionUnlocked))
+		{
+			ItemsBySection.FindOrAdd(Item.Section).Add(&Item);
+		}
 	}
-
-	TArray<FBotanicusItemDefinition> Definitions =
-		Catalog->GetAllItems();
-	Definitions.Sort(
-		[](const FBotanicusItemDefinition& A,
-		   const FBotanicusItemDefinition& B)
+	for (const FBotanicusCommandSection& Section : CatalogIndex.Sections)
+	{
+		if (Section.Tab != ActiveTab)
 		{
-			if (A.Category != B.Category)
+			continue;
+		}
+		const auto* Items = ItemsBySection.Find(Section.Key);
+		if (!Items && Section.Key == TEXT("SeedCarnivores") && !bCarnivoreSectionUnlocked)
+		{
+			continue;
+		}
+		UVerticalBox* Body = AddSection(Section, Items ? Items->Num() : 0);
+		if (Items)
+		{
+			for (const FBotanicusCommandItem* Item : *Items)
 			{
-				return static_cast<uint8>(A.Category) <
-					static_cast<uint8>(B.Category);
+				AddItemRow(Body, *Item);
 			}
-			return A.DisplayName.ToString() < B.DisplayName.ToString();
-		});
+		}
+	}
+	if (const auto* StandaloneItems = ItemsBySection.Find(NAME_None))
+	{
+		for (const FBotanicusCommandItem* Item : *StandaloneItems)
+		{
+			AddItemRow(ItemsBox, *Item);
+		}
+	}
+}
 
-	bCarnivoreSectionUnlocked = UBotanicusPlantSubsystem::AreCarnivoresUnlocked(GetWorld());
-	bool bAddedCarnivoreSection = false;
-	Definitions.StableSort([](const FBotanicusItemDefinition& A, const FBotanicusItemDefinition& B)
+UVerticalBox* UBotanicusOrderCatalogWidget::AddSection(const FBotanicusCommandSection& Section, int32 Count)
+{
+	auto* Area = WidgetTree->ConstructWidget<UExpandableArea>();
+	Area->SetBorderBrush(FSlateRoundedBoxBrush(CommandGreen, 5.0f, CommandGold, 1.0f));
+	Area->SetHeaderPadding(FMargin(12.0f, 7.0f));
+	Area->SetAreaPadding(FMargin(4.0f, 5.0f, 4.0f, 0.0f));
+
+	auto* Header = WidgetTree->ConstructWidget<UHorizontalBox>();
+	Header->SetVisibility(ESlateVisibility::HitTestInvisible);
+	if (UTexture2D* Icon = Section.Icon.LoadSynchronous())
 	{
-		const int32 Mask = static_cast<int32>(EBotanicusCatalogTab::CarnivoreSeeds);
-		return (A.CatalogTabs & Mask) == 0 && (B.CatalogTabs & Mask) != 0;
-	});
-	for (const FBotanicusItemDefinition& Definition : Definitions)
+		auto* Image = WidgetTree->ConstructWidget<UImage>();
+		Image->SetBrushFromTexture(Icon);
+		Header->AddChildToHorizontalBox(WrapAtSize(WidgetTree, Image, 20.0f, 20.0f))
+			->SetPadding(FMargin(0.0f, 0.0f, 8.0f, 0.0f));
+	}
+	auto* Label = WidgetTree->ConstructWidget<UTextBlock>();
+	Label->SetText(FText::Format(NSLOCTEXT("BotanicusOrders", "SectionCount", "{0}  ({1})"),
+		Section.Label, FText::AsNumber(Count)));
+	Label->SetColorAndOpacity(FSlateColor(CommandCream));
+	SetTextSize(Label, 15);
+	Header->AddChildToHorizontalBox(Label)->SetVerticalAlignment(VAlign_Center);
+
+	auto* Body = WidgetTree->ConstructWidget<UVerticalBox>();
+	Area->SetContentForSlot(TEXT("Header"), Header);
+	Area->SetContentForSlot(TEXT("Body"), Body);
+	Area->SetIsExpanded(ExpandedSections.Contains(Section.Key));
+	VisibleSections.Add(Area, Section.Key);
+	Area->OnExpansionChanged.AddDynamic(this, &UBotanicusOrderCatalogWidget::HandleSectionExpansionChanged);
+	ItemsBox->AddChildToVerticalBox(Area)->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 7.0f));
+	return Body;
+}
+
+void UBotanicusOrderCatalogWidget::HandleSectionExpansionChanged(UExpandableArea* Area, bool bExpanded)
+{
+	if (const FName* Key = VisibleSections.Find(Area))
 	{
-		const bool bCarnivore = (Definition.CatalogTabs & static_cast<int32>(EBotanicusCatalogTab::CarnivoreSeeds)) != 0;
-		if (bCarnivore && !BotanicusController->CanOrderCatalogItem(Definition.ItemKey))
-			continue;
-		EBotanicusCatalogTab CatalogTab = EBotanicusCatalogTab::Sales;
-		switch (ActiveTab)
+		if (bExpanded)
 		{
-		case EBotanicusCommandPanelTab::Seeds:
-			CatalogTab = bCarnivore ? EBotanicusCatalogTab::CarnivoreSeeds : EBotanicusCatalogTab::Seeds;
-			break;
-		case EBotanicusCommandPanelTab::GardeningTools:
-			CatalogTab = EBotanicusCatalogTab::GardeningTools;
-			break;
-		case EBotanicusCommandPanelTab::CareAndMaintenance:
-			CatalogTab = EBotanicusCatalogTab::CareAndMaintenance;
-			break;
-		case EBotanicusCommandPanelTab::Preparation:
-			CatalogTab = EBotanicusCatalogTab::Preparation;
-			break;
-		default:
-			break;
+			ExpandedSections.Add(*Key);
 		}
-		if (Definition.ItemKey.IsNone() ||
-			!Definition.bPurchasable ||
-			(Definition.CatalogTabs &
-			 static_cast<int32>(CatalogTab)) == 0)
+		else
 		{
-			continue;
+			ExpandedSections.Remove(*Key);
 		}
-		UBotanicusOrderItemRowWidget* Row =
-			CreateWidget<UBotanicusOrderItemRowWidget>(
-				GetOwningPlayer(),
-				UBotanicusOrderItemRowWidget::StaticClass());
-		if (!Row)
-		{
-			continue;
-		}
-		if (bCarnivore && !bAddedCarnivoreSection)
-		{
-			auto* Heading = WidgetTree->ConstructWidget<UTextBlock>();
-			Heading->SetText(NSLOCTEXT("BotanicusOrders", "CarnivoreSeeds", "Graines carnivores"));
-			ItemsBox->AddChildToVerticalBox(Heading)->SetPadding(FMargin(0.f, 12.f, 0.f, 6.f));
-			bAddedCarnivoreSection = true;
-		}
-		Row->InitializeRow(
-			BotanicusController,
-			Definition,
-			ActiveTab == EBotanicusCommandPanelTab::Seeds, this);
-		UVerticalBoxSlot* RowSlot = ItemsBox->AddChildToVerticalBox(Row);
-		RowSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 7.0f));
-		ItemRows.Add(Row);
+		BotanicusController->NotifyOrderCatalogButtonPressed();
 	}
 }
 
@@ -1820,71 +1851,28 @@ void UBotanicusOrderCatalogWidget::Refresh()
 		return;
 	}
 
-	if (ActiveTab == EBotanicusCommandPanelTab::Seeds &&
-		bCarnivoreSectionUnlocked != UBotanicusPlantSubsystem::AreCarnivoresUnlocked(GetWorld()))
-		RebuildItemRows();
+	const bool bUnlocked = UBotanicusPlantSubsystem::AreCarnivoresUnlocked(GetWorld());
+	if (bCarnivoreSectionUnlocked != bUnlocked)
+	{
+		bCarnivoreSectionUnlocked = bUnlocked;
+		if (ActiveTab == EBotanicusCommandPanelTab::Seeds)
+		{
+			RebuildItemRows();
+		}
+		if (SearchInput && SearchAnchor->IsOpen())
+		{
+			HandleSearchTextChanged(SearchInput->GetText());
+		}
+	}
 	const int32 Funds = BotanicusController->GetAvailableFunds();
 	const int32 DevelopmentLevel =
-		BotanicusController->GetBuildingProgressionLevel();
+		BotanicusController->GetMainShopLevel();
 	if (FundsLabel)
 	{
 		FundsLabel->SetText(
 			FText::Format(
 				NSLOCTEXT("BotanicusOrders", "Funds", "{0} crédits"),
 				FText::AsNumber(Funds)));
-	}
-	if (ShopOpenButton && ShopOpenButtonLabel)
-	{
-		const bool bShopOpen =
-			BotanicusController->IsMainShopOpen();
-		ShopOpenButton->SetBackgroundColor(FLinearColor::White);
-		ShopOpenButton->SetVisibility(ESlateVisibility::Visible);
-		if (!ShopStateBackground ||
-			ShopStateBackground->GetVisibility() == ESlateVisibility::Collapsed)
-		{
-			FButtonStyle ShopStyle = ShopOpenButton->GetStyle();
-			const TCHAR* ShopTexture = bShopOpen
-				? TEXT("T_Command_ShopOpenBackground")
-				: TEXT("T_Command_ShopClosedBackground");
-			const FVector2D ButtonSize = ShopOpenButton->GetDesiredSize().IsNearlyZero()
-				? FVector2D(190.0f, 60.0f)
-				: ShopOpenButton->GetDesiredSize();
-			const FSlateBrush ShopBrush = MakeTextureBrush(ShopTexture, ButtonSize);
-			ShopStyle.SetNormal(ShopBrush);
-			ShopStyle.SetHovered(ShopBrush);
-			ShopStyle.SetPressed(ShopBrush);
-			ShopOpenButton->SetStyle(ShopStyle);
-		}
-		if (ShopStateBackground)
-		{
-			if (UTexture2D* Background = LoadCommandTexture(
-				bShopOpen
-					? TEXT("T_Command_ShopOpenBackground")
-					: TEXT("T_Command_ShopClosedBackground")))
-			{
-				ShopStateBackground->SetBrushFromTexture(Background, true);
-			}
-		}
-		if (ShopStateIcon)
-		{
-			if (UTexture2D* Icon = LoadCommandTexture(
-				bShopOpen
-					? TEXT("T_Command_ShopOpenIcon")
-					: TEXT("T_Command_ShopClosedIcon")))
-			{
-				ShopStateIcon->SetBrushFromTexture(Icon, true);
-			}
-		}
-		ShopOpenButtonLabel->SetText(
-			bShopOpen
-				? NSLOCTEXT(
-					"BotanicusOrders",
-					"ShopCurrentlyOpen",
-					"MAGASIN OUVERT")
-				: NSLOCTEXT(
-					"BotanicusOrders",
-					"ShopCurrentlyClosed",
-					"MAGASIN FERME"));
 	}
 	for (UBotanicusOrderItemRowWidget* Row : ItemRows)
 	{
@@ -1907,7 +1895,7 @@ void UBotanicusOrderCatalogWidget::Refresh()
 			FText::Format(
 				NSLOCTEXT(
 					"BotanicusOrders",
-					"UnifiedDevelopmentLevel",
+					"ShopLevel",
 					"NIVEAU {0}"),
 				FText::AsNumber(DevelopmentLevel)));
 		LevelLabel->SetVisibility(ESlateVisibility::HitTestInvisible);
@@ -2104,9 +2092,15 @@ void UBotanicusOrderCatalogWidget::ShowBuildingTab()
 void UBotanicusOrderCatalogWidget::SelectTab(
 	EBotanicusCommandPanelTab NewTab)
 {
+	CloseSearchSuggestions();
+	const bool bTabChanged = ActiveTab != NewTab;
 	ActiveTab = NewTab;
 	RefreshTabButtons();
 	RebuildItemRows();
+	if (bTabChanged && ItemsScroll)
+	{
+		ItemsScroll->ScrollToStart();
+	}
 	Refresh();
 }
 
@@ -2230,15 +2224,6 @@ void UBotanicusOrderCatalogWidget::
 	if (BotanicusController)
 		BotanicusController->NotifyOrderCatalogButtonPressed();
 	SelectTab(EBotanicusCommandPanelTab::Buildings);
-}
-
-void UBotanicusOrderCatalogWidget::HandleShopOpenClicked()
-{
-	if (BotanicusController)
-	{
-		BotanicusController->NotifyOrderCatalogButtonPressed();
-		BotanicusController->ToggleMainShopOpen();
-	}
 }
 
 void UBotanicusOrderCatalogWidget::HandleCloseClicked()

@@ -4,31 +4,27 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
-#include "Catalog/BotanicusItemCatalog.h"
+#include "UI/BotanicusOrderCatalogIndex.h"
 #include "BotanicusOrderCatalogWidget.generated.h"
 
 class ABotanicusPlayerController;
+class SEditableTextBox;
+class SMenuAnchor;
+class SScrollBox;
+class UCanvasPanel;
+class UExpandableArea;
+class UBorder;
 class UButton;
 class UImage;
+class UNativeWidgetHost;
 class UProgressBar;
 class UScrollBox;
 class USlider;
 class USizeBox;
 class UTextBlock;
 class UVerticalBox;
-class UHorizontalBox;
 
-enum class EBotanicusCommandPanelTab : uint8
-{
-	Seeds,
-	GardeningTools,
-	CareAndMaintenance,
-	Preparation,
-	Sales,
-	Buildings
-};
-
-/** Blue progression row for the shared main nursery shop. */
+/** Progression row for the shared main nursery shop. */
 UCLASS()
 class BOTANICUS_API UBotanicusMainShopUpgradeRowWidget
 	: public UUserWidget
@@ -112,8 +108,10 @@ public:
 	void InitializeRow(
 		ABotanicusPlayerController* InController,
 		const FBotanicusItemDefinition& InDefinition,
-		bool bInShowSeedElement, class UBotanicusOrderCatalogWidget* InCatalogWidget);
+		bool bInShowSeedElement,
+		TOptional<EBotanicusPlantElement> Element);
 	void RefreshAvailability(int32 AvailableFunds);
+	void SetSearchHighlight(bool bHighlighted);
 
 protected:
 	virtual void NativeOnInitialized() override;
@@ -123,27 +121,6 @@ private:
 
 	UFUNCTION()
 	void HandleOrderClicked();
-	UFUNCTION()
-	void ConfirmCarnivoreOrder();
-	UFUNCTION()
-	void ClearCarnivoreCart();
-
-	UPROPERTY(Transient)
-	TObjectPtr<class UBotanicusOrderCatalogWidget> CatalogWidget;
-	UPROPERTY(Transient)
-	TObjectPtr<class USpinBox> CarnivoreQuantity;
-	UPROPERTY(Transient)
-	TObjectPtr<UButton> CarnivoreConfirm;
-	UPROPERTY(Transient)
-	TObjectPtr<UButton> CarnivoreClear;
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> CarnivoreTotal;
-	UPROPERTY(Transient)
-	TObjectPtr<UHorizontalBox> CarnivoreCartRow;
-	UPROPERTY(Transient)
-	TObjectPtr<UVerticalBox> DescriptionColumn;
-	int32 MaxCarnivoreQuantity = 0;
-
 	UPROPERTY(Transient)
 	TObjectPtr<ABotanicusPlayerController> BotanicusController;
 
@@ -177,6 +154,9 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UButton> OrderButton;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> RowBorder;
+
 	FName ItemKey = NAME_None;
 	int32 Price = 0;
 };
@@ -187,20 +167,21 @@ class BOTANICUS_API UBotanicusOrderCatalogWidget : public UUserWidget
 {
 	GENERATED_BODY()
 
+#if WITH_DEV_AUTOMATION_TESTS
+	friend class FBotanicusOrderCatalogTest;
+#endif
+
 public:
 	void InitializeWithController(
 		ABotanicusPlayerController* InController);
 	void Refresh();
 	void ShowBuildingTab();
-	int32 GetCartQuantity(FName Item) const { return CartQuantities.FindRef(Item); }
-	void SetCartQuantity(FName Item, int32 Count);
-
-private:
-	TMap<FName, int32> CartQuantities;
-	bool bCarnivoreSectionUnlocked = false;
+	void RefreshCatalog();
 
 protected:
 	virtual void NativeOnInitialized() override;
+	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
 	virtual void NativeTick(
 		const FGeometry& MyGeometry,
 		float InDeltaTime) override;
@@ -208,7 +189,19 @@ protected:
 private:
 	void BuildLayout();
 	bool BindDesignerLayout();
+	bool UpdateDesignerHeader(UCanvasPanel* Canvas, UWidget* Title,
+		UWidget* LevelCard, UWidget* OldShopState);
+	void SetDesignerTabLabel(UButton& Button, const FText& Label);
+	UNativeWidgetHost* BuildSearchBar();
+	void RebuildSearchSuggestions();
+	void CloseSearchSuggestions();
+	void ShowSearchSuggestions();
+	void HandleSearchTextChanged(const FText& Text);
+	FReply HandleSearchKeyDown(const FGeometry& Geometry, const FKeyEvent& Event);
+	FReply HandleClearSearch();
+	FReply NavigateToSearchResult(int32 ResultIndex);
 	void RebuildItemRows();
+	UVerticalBox* AddSection(const FBotanicusCommandSection& Section, int32 Count);
 	void SelectTab(EBotanicusCommandPanelTab NewTab);
 	void RefreshTabButtons();
 	void SyncCatalogScrollbar();
@@ -250,7 +243,10 @@ private:
 	void HandleBuildingsTabClicked();
 
 	UFUNCTION()
-	void HandleShopOpenClicked();
+	void HandleSectionExpansionChanged(UExpandableArea* Area, bool bExpanded);
+
+	UFUNCTION()
+	void HandleCatalogVisibilityChanged(ESlateVisibility InVisibility);
 
 	UPROPERTY(Transient)
 	TObjectPtr<ABotanicusPlayerController> BotanicusController;
@@ -276,18 +272,6 @@ private:
 	TObjectPtr<UTextBlock> LevelLabel;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UButton> ShopOpenButton;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> ShopOpenButtonLabel;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UImage> ShopStateIcon;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UImage> ShopStateBackground;
-
-	UPROPERTY(Transient)
 	TObjectPtr<UVerticalBox> ItemsBox;
 
 	UPROPERTY(Transient)
@@ -295,6 +279,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<USlider> CatalogScrollSlider;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UNativeWidgetHost> SearchHost;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UBotanicusOrderItemRowWidget>> ItemRows;
@@ -308,6 +295,25 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UButton>> TabButtons;
+
+	UPROPERTY(Transient)
+	TMap<FName, TObjectPtr<UBotanicusOrderItemRowWidget>> RowsByItem;
+
+	UPROPERTY(Transient)
+	TMap<TObjectPtr<UExpandableArea>, FName> VisibleSections;
+
+	TSet<FName> ExpandedSections;
+	FBotanicusOrderCatalogIndex CatalogIndex;
+	TSharedPtr<SEditableTextBox> SearchInput;
+	TSharedPtr<SMenuAnchor> SearchAnchor;
+	TSharedPtr<SScrollBox> SearchResults;
+	TArray<TSharedPtr<SWidget>> SearchResultButtons;
+	TArray<int32> SearchMatches;
+	int32 SelectedSearchResult = INDEX_NONE;
+	bool bShowingAllSearchResults = false;
+	bool bCarnivoreSectionUnlocked = false;
+	TWeakObjectPtr<UBotanicusOrderItemRowWidget> HighlightedRow;
+	float HighlightTimeRemaining = 0.0f;
 
 	EBotanicusCommandPanelTab ActiveTab =
 		EBotanicusCommandPanelTab::Seeds;
