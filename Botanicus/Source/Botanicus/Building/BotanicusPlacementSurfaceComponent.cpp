@@ -43,8 +43,16 @@ bool UBotanicusPlacementSurfaceComponent::Accepts(FName Key, EBotanicusItemCateg
 
 bool UBotanicusPlacementSurfaceComponent::HasSupportedItems(const AActor* Furniture)
 {
+	TArray<AActor*> Items;
+	GetSupportedItems(Furniture, Items);
+	return !Items.IsEmpty();
+}
+
+void UBotanicusPlacementSurfaceComponent::GetSupportedItems(
+	const AActor* Furniture, TArray<AActor*>& OutItems)
+{
 	if (!IsValid(Furniture))
-		return false;
+		return;
 
 	TInlineComponentArray<UBotanicusPlacementSurfaceComponent*> Surfaces(Furniture);
 	FCollisionObjectQueryParams Objects;
@@ -67,9 +75,8 @@ bool UBotanicusPlacementSurfaceComponent::HasSupportedItems(const AActor* Furnit
 				!Item->ActorHasTag(TEXT("BotanicusEquippedPreview")) &&
 				!Item->ActorHasTag(TEXT("BotanicusJuiceRemotePreview"))) || (IsValid(Parcel) && !Parcel->GetCarrier()))
 			{
-				return true;
+				OutItems.AddUnique(Hit.GetActor());
 			}
 		}
 	}
-	return false;
 }

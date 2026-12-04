@@ -15,8 +15,6 @@ namespace BotanicusCarnivorePrototype
 	bool IsValidationWorld(const UWorld* World);
 	APlayerStart* FindValidationStart(UWorld& World);
 	const FBotanicusItemDefinition* FindItem(const UWorld* World, FName ItemKey);
-	bool IsValidationContainer(const AActor& Actor);
-	void InitializeValidationContainers(UWorld& World);
 }
 
 /** Physical inventory item. The ordinary hotbar owns its pickup, placement and persistence. */

@@ -27,6 +27,7 @@ public:
 	bool bSupportPhysics = true;
 
 	static bool HasSupportedItems(const AActor* Furniture);
+	static void GetSupportedItems(const AActor* Furniture, TArray<AActor*>& OutItems);
 	bool Accepts(FName Key, EBotanicusItemCategory Category) const;
 
 protected:

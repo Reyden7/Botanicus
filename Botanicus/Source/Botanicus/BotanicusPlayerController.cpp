@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "BotanicusPlayerController.h"
+#include "Economy/BotanicusRefundZoneActor.h"
 #include "Growing/BotanicusCarnivoreMobile.h"
 #include "Growing/BotanicusCarnivorePrototype.h"
 #include "Hunting/BotanicusHuntingRifle.h"
@@ -6837,6 +6838,24 @@ bool ABotanicusPlayerController::
 		OutSlotIndex != INDEX_NONE;
 }
 
+bool ABotanicusPlayerController::ResolveRefundShelfPlacement(FName ItemKey,
+	const FVector& Location, float Yaw, FTransform& OutTransform, const ABotanicusPlaceableItemActor* Item) const
+{
+	if (!GetPawn() || !ABotanicusSalesShelfActor::CapacityForKey(ItemKey))
+		return false;
+
+	const auto* Definition = FindItemDefinition(this, ItemKey);
+	if (!Definition || !Definition->bPurchasable || Definition->Price <= 0)
+		return false;
+
+	const int32 Capacity = ABotanicusSalesShelfActor::CapacityForKey(ItemKey);
+	const FVector Extent = Item ? Item->GetPlacementBoxExtent().GetAbs()
+		: FVector(30., ABotanicusSalesShelfActor::LengthForCapacity(Capacity) * .5, 40.);
+	const FVector Scale = Item ? Item->GetActorScale3D() : FVector::OneVector;
+	return ABotanicusRefundZoneActor::FindDepositZone(
+		*GetPawn(), Location, Yaw, Extent, Scale, OutTransform) != nullptr;
+}
+
 bool ABotanicusPlayerController::ResolveQuickBarItemPlacement(
 	FName ItemKey,
 	const FVector& RequestedLocation,
@@ -6853,14 +6872,25 @@ bool ABotanicusPlayerController::ResolveQuickBarItemPlacement(
 	APawn* ControlledPawn = GetPawn();
 	const FBotanicusItemDefinition* Definition =
 		FindItemDefinition(this, ItemKey);
+	if (!IgnoredWorldItem && ControlledPawn && Definition && ABotanicusRefundZoneActor::IsHarvestProduct(*Definition) &&
+		ABotanicusRefundZoneActor::FindDepositZone(*ControlledPawn, RequestedLocation, RequestedYaw,
+			FVector(15.), FVector::OneVector, OutTransform))
+		return true;
+
 	if (!IgnoredWorldItem && Definition && ItemKey == TEXT("PottingSoil"))
 	{
 		FSoilBagPlacement Plan;
 		return ResolveSoilBagPlacement(*Definition, RequestedLocation, RequestedYaw, RequestedQuantity,
 			OutTransform, Plan);
 	}
-    if(ABotanicusSalesShelfActor::CapacityForKey(ItemKey))
-        return ABotanicusSalesShelfActor::ResolveWallPlacement(const_cast<ABotanicusPlayerController*>(this),ItemKey,OutTransform,IsValid(IgnoredWorldItem) ? IgnoredWorldItem:LocalQuickBarItemPreview.Get());
+	if (ABotanicusSalesShelfActor::CapacityForKey(ItemKey))
+	{
+		const auto* Item = IsValid(IgnoredWorldItem)
+			? Cast<ABotanicusPlaceableItemActor>(IgnoredWorldItem) : LocalQuickBarItemPreview.Get();
+		return ResolveRefundShelfPlacement(ItemKey, RequestedLocation, RequestedYaw, OutTransform, Item) ||
+			ABotanicusSalesShelfActor::ResolveWallPlacement(
+				const_cast<ABotanicusPlayerController*>(this), ItemKey, OutTransform, Item);
+	}
 
 	FVector BoxExtent(20.0f);
 	float PlacementBottomOffset = BoxExtent.Z;
@@ -10230,6 +10260,15 @@ void ABotanicusPlayerController::
 	}
 
 	FTransform PlacementTransform;
+	if (Quantity == 1 && ABotanicusRefundZoneActor::IsHarvestProduct(*Definition))
+	{
+		if (auto* Zone = ABotanicusRefundZoneActor::FindDepositZone(
+			*BotanicusCharacter, RequestedLocation, RequestedYaw, FVector(15.), FVector::OneVector, PlacementTransform))
+		{
+			Zone->TryRefundHarvest(*QuickBar, SlotIndex, ItemKey, InstanceId);
+			return;
+		}
+	}
 	if (ItemKey == TEXT("PottingSoil"))
 	{
 		FSoilBagPlacement Plan;
@@ -10244,7 +10283,10 @@ void ABotanicusPlayerController::
 	}
 
 	const FTransform RequestedShelfPose(FRotator(0,RequestedYaw,0),FVector(RequestedLocation));
-	if (!(ABotanicusSalesShelfActor::CapacityForKey(ItemKey) ? ABotanicusSalesShelfActor::ResolveWallPlacement(this,ItemKey,PlacementTransform,nullptr,&RequestedShelfPose):ResolveQuickBarItemPlacement(
+	const bool bRefundShelf = ResolveRefundShelfPlacement(ItemKey, RequestedLocation, RequestedYaw, PlacementTransform);
+	if (!bRefundShelf && !(ABotanicusSalesShelfActor::CapacityForKey(ItemKey)
+		? ABotanicusSalesShelfActor::ResolveWallPlacement(this, ItemKey, PlacementTransform, nullptr, &RequestedShelfPose)
+		: ResolveQuickBarItemPlacement(
 			ItemKey,
 			FVector(RequestedLocation),
 			RequestedYaw,
@@ -10930,7 +10972,18 @@ void ABotanicusPlayerController::
 		return;
 	}
 	const FTransform RequestedShelfPose(FRotator(0,RequestedYaw,0),FVector(RequestedLocation));
-	if (!(ABotanicusSalesShelfActor::CapacityForKey(WorldItem->GetItemKey()) ? ABotanicusSalesShelfActor::ResolveWallPlacement(this,WorldItem->GetItemKey(),PlacementTransform,WorldItem,&RequestedShelfPose):ResolveQuickBarItemPlacement(
+	const bool bRefundShelf = ResolveRefundShelfPlacement(
+		WorldItem->GetItemKey(), RequestedLocation, RequestedYaw, PlacementTransform, WorldItem);
+	if (const auto* Shelf = Cast<ABotanicusSalesShelfActor>(WorldItem);
+		bRefundShelf && Shelf && Shelf->HasContents())
+	{
+		ClientMessage(NSLOCTEXT("BotanicusRefund", "EmptyContainer", "Videz ce contenant avant de le rembourser.").ToString());
+		ReleaseServerMovedPlaceableItem();
+		return;
+	}
+	if (!bRefundShelf && !(ABotanicusSalesShelfActor::CapacityForKey(WorldItem->GetItemKey())
+		? ABotanicusSalesShelfActor::ResolveWallPlacement(this, WorldItem->GetItemKey(), PlacementTransform, WorldItem, &RequestedShelfPose)
+		: ResolveQuickBarItemPlacement(
 			WorldItem->GetItemKey(),
 			FVector(RequestedLocation),
 			RequestedYaw,

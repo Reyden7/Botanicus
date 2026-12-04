@@ -51,6 +51,47 @@
 namespace
 {
 	const FName PurchasedBuildingTag(TEXT("BotanicusPurchasedBuilding"));
+	const FName CarnivoreValidationContainerTag(TEXT("CarnivoreValidationContainer"));
+
+	// Legacy saves contain the class and pose, but no tag identifying these
+	// level props. Match only the untouched fixtures at either authored station.
+	bool IsLegacyCarnivoreValidationFixture(const FBotanicusSavedWorldItem& Item)
+	{
+		if (Item.Quantity != 1 || !Item.Transform.GetScale3D().Equals(FVector::OneVector, .001))
+			return false;
+
+		const auto IsAtStation = [&Item](const FVector& Location, double Yaw)
+		{
+			return Item.Transform.GetLocation().Equals(Location, .02) &&
+				Item.Transform.Rotator().Equals(FRotator(0., Yaw, 0.), .001);
+		};
+		const FString ClassPath = Item.ActorClass.ToString();
+		if (Item.ItemKey == TEXT("PlantPot") &&
+			ClassPath == TEXT("/Game/Botanicus/blueprints/BP_Item_PlantPot.BP_Item_PlantPot_C"))
+		{
+			return Item.bPlantPotHasSoil && Item.SoilFillLevels == TArray<float>{1.f} &&
+				Item.PlantKey.IsNone() && !Item.PlantCarnivore.IsSet() &&
+				Item.PlantWaterLevel == .5f && Item.PlantGrowthProgress == 0.f &&
+				Item.PlantCareScore == 0.f && Item.PlantWateringCount == 0 &&
+				(IsAtStation(FVector(-7881.721358, -4208.252506, 102.07), -8.335808) ||
+				 IsAtStation(FVector(-7961.721358, -7238.252506, 172.07), -88.335808));
+		}
+		if (Item.ItemKey == TEXT("PreparationPlanter2") &&
+			ClassPath == TEXT("/Game/Botanicus/blueprints/Planters/BP_Item_PreparationPlanter2.BP_Item_PreparationPlanter2_C"))
+		{
+			return Item.MultiPlanterSoilUnits == 2 &&
+				Item.SoilFillLevels == TArray<float>{1.f, 1.f, 0.f, 0.f} &&
+				Item.MultiPlanterWaterLevels == TArray<float>{.5f, .5f, 0.f, 0.f} &&
+				Item.MultiPlanterCarnivores.IsEmpty() &&
+				!Item.MultiPlanterPlantKeys.ContainsByPredicate([](FName Key) { return !Key.IsNone(); }) &&
+				!Item.MultiPlanterGrowthProgress.ContainsByPredicate([](float Value) { return Value != 0.f; }) &&
+				!Item.MultiPlanterWateringCounts.ContainsByPredicate([](int32 Count) { return Count != 0; }) &&
+				!Item.MultiPlanterCareScores.ContainsByPredicate([](float Value) { return Value != 0.f; }) &&
+				(IsAtStation(FVector(-7902.742673, -4351.720636, 102.07), -8.335808) ||
+				 IsAtStation(FVector(-8106.660198, -7242.463532, 172.07), -88.335808));
+		}
+		return false;
+	}
 
 }
 
@@ -78,7 +119,6 @@ void ABotanicusGameMode::BeginPlay()
 	{
 		LoadAutosave();
 		InitializeSharedEconomy();
-		BotanicusCarnivorePrototype::InitializeValidationContainers(*GetWorld());
 		RestoreWorldState();
 		if (UWorld* World = GetWorld())
 		{
@@ -465,7 +505,6 @@ void ABotanicusGameMode::TryGrantCarnivoreRifle(APlayerController* EligiblePlaye
 	auto* Hunter = EligiblePlayer ? Cast<ABotanicusCharacter>(EligiblePlayer->GetPawn()) : nullptr;
 	auto* Inventory = Hunter ? Hunter->GetQuickBarComponent() : nullptr;
 	if (!HasAuthority() || !bAutosaveReady || !Shop || !Inventory || Shop->HasGrantedCarnivoreRifle() ||
-		BotanicusCarnivorePrototype::IsValidationWorld(GetWorld()) ||
 		!UBotanicusPlantSubsystem::AreCarnivoresUnlocked(GetWorld(), false))
 		return;
 
@@ -783,7 +822,8 @@ bool ABotanicusGameMode::BotanicusSaveNow()
             (Cast<ABotanicusSalesDisplayActor>(*ItemIt) &&
                 (Cast<ABotanicusSalesDisplayActor>(*ItemIt)->IsShelfSlot() ||
                  !Cast<ABotanicusSalesDisplayActor>(*ItemIt)->IsDurableSaleDestination())) ||
-			ItemIt->ActorHasTag(TEXT("BotanicusPlacementPreview")))
+			ItemIt->ActorHasTag(TEXT("BotanicusPlacementPreview")) ||
+			ItemIt->ActorHasTag(CarnivoreValidationContainerTag))
 		{
 			continue;
 		}
@@ -1218,7 +1258,6 @@ void ABotanicusGameMode::RestoreWorldState()
         if(Match) Match->RestoreCheckout(SavedCash);
     }
 	TArray<AActor*> ExistingWorldItems;
-	TArray<ABotanicusPlantPotActor*> ValidationContainers;
 	for (TActorIterator<ABotanicusDeliveryParcelActor> ParcelIt(World);
 		 ParcelIt;
 		 ++ParcelIt)
@@ -1237,12 +1276,6 @@ void ABotanicusGameMode::RestoreWorldState()
 	{
 		if (const auto* Rifle = Cast<ABotanicusHuntingRifle>(*ItemIt); Rifle && Rifle->IsValidationPickup())
 			continue;
-		if (auto* Pot = Cast<ABotanicusPlantPotActor>(*ItemIt);
-			Pot && BotanicusCarnivorePrototype::IsValidationContainer(*Pot))
-		{
-			ValidationContainers.Add(Pot);
-			continue;
-		}
 		ExistingWorldItems.Add(*ItemIt);
 	}
 	for (AActor* ExistingWorldItem : ExistingWorldItems)
@@ -1255,11 +1288,13 @@ void ABotanicusGameMode::RestoreWorldState()
 		}
 	}
 
+	const bool bBuildingTest = UGameplayStatics::GetCurrentLevelName(World) == TEXT("Lvl_BuildingTest");
 	int32 RestoredWorldItemCount = 0;
 	for (const FBotanicusSavedWorldItem& SavedItem :
 		 CurrentSaveGame->WorldItems)
 	{
-		if (IsSavedBotanistBook(SavedItem) || SavedItem.ActorClass.IsNull())
+		if (IsSavedBotanistBook(SavedItem) || SavedItem.ActorClass.IsNull() ||
+			(bBuildingTest && IsLegacyCarnivoreValidationFixture(SavedItem)))
 		{
 			continue;
 		}
@@ -1393,24 +1428,7 @@ void ABotanicusGameMode::RestoreWorldState()
 		if (ItemClass == ABotanicusDeliveryParcelActor::StaticClass())
 			ItemClass = ABotanicusDeliveryParcelActor::ResolveParcelClass(*World, SavedItem.ItemKey,
 				SavedItem.Quantity, SavedItem.ParcelPackaging);
-		AActor* RestoredItem = nullptr;
-		if (ItemClass->IsChildOf(ABotanicusPlantPotActor::StaticClass()))
-		{
-			// Older test saves can already contain the former runtime container
-			// at the same station. Restore its plant into the authored fixture.
-			const int32 Match = ValidationContainers.IndexOfByPredicate([&](const ABotanicusPlantPotActor* Pot)
-			{
-				return Pot->GetItemKey() == RestoredItemKey &&
-					Pot->GetActorLocation().Equals(SavedItem.Transform.GetLocation(), 30.);
-			});
-			if (Match != INDEX_NONE)
-			{
-				RestoredItem = ValidationContainers[Match];
-				ValidationContainers.RemoveAtSwap(Match);
-			}
-		}
-		if (!RestoredItem)
-			RestoredItem = World->SpawnActor<AActor>(ItemClass, SavedItem.Transform, SpawnParameters);
+		AActor* RestoredItem = World->SpawnActor<AActor>(ItemClass, SavedItem.Transform, SpawnParameters);
 		if (!RestoredItem)
 		{
 			continue;

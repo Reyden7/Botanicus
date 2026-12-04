@@ -12,7 +12,6 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
-#include "Growing/BotanicusMultiPlantPotActor.h"
 #include "Hunting/BotanicusPigeon.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInterface.h"
@@ -293,38 +292,4 @@ APlayerStart* BotanicusCarnivorePrototype::FindValidationStart(UWorld& World)
 			Start = *It;
 	}
 	return Start;
-}
-
-bool BotanicusCarnivorePrototype::IsValidationContainer(const AActor& Actor)
-{
-	return IsValidationWorld(Actor.GetWorld()) && Actor.ActorHasTag(TEXT("CarnivoreValidationContainer"));
-}
-
-void BotanicusCarnivorePrototype::InitializeValidationContainers(UWorld& World)
-{
-	if (!IsValidationWorld(&World))
-		return;
-
-	for (TActorIterator<ABotanicusPlantPotActor> It(&World); It; ++It)
-	{
-		auto& Pot = **It;
-		if (!IsValidationContainer(Pot))
-			continue;
-
-		if (auto* Planter = Cast<ABotanicusMultiPlantPotActor>(&Pot))
-		{
-			Planter->InitializePlacedItem(TEXT("PreparationPlanter2"));
-			TArray<FBotanicusMultiPlantSlotState> Slots;
-			const int32 Capacity = Planter->GetPlantCapacity();
-			Slots.SetNum(Capacity);
-			for (auto& Slot : Slots)
-				Slot.WaterLevel = .5f;
-			Planter->RestoreMultiPlantState(Capacity, Slots);
-		}
-		else
-		{
-			Pot.InitializePlacedItem(TEXT("PlantPot"));
-			Pot.RestoreGrowingState(true, NAME_None, .5f, 0.f, 0.f);
-		}
-	}
 }

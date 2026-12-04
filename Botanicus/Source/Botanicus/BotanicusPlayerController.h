@@ -281,6 +281,7 @@ public:
 
 	UFUNCTION(BlueprintPure, Category="Botanicus|Delivery")
 	bool CanOrderCatalogItem(FName ItemKey) const;
+	const ABotanicusPlaceableItemActor* GetServerMovedPlaceableItem() const { return ServerMovedPlaceableItem.Get(); }
 
 	UFUNCTION(BlueprintPure, Category="Botanicus|Shop")
 	bool IsMainShopOpen() const;
@@ -689,6 +690,8 @@ protected:
 		const FBotanicusItemDefinition& Definition, const FTransform& FirstTransform,
 		const FSoilBagPlacement& Plan, int32 RequestedQuantity);
 
+	bool ResolveRefundShelfPlacement(FName ItemKey, const FVector& Location, float Yaw,
+		FTransform& OutTransform, const ABotanicusPlaceableItemActor* Item = nullptr) const;
 	bool ResolveQuickBarItemPlacement(
 		FName ItemKey,
 		const FVector& RequestedLocation,

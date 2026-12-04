@@ -4,6 +4,23 @@
 
 #include "BotanicusGameMode.h"
 #include "BotanicusGameState.h"
+#include "BotanicusPlayerController.h"
+#include "Building/BotanicusPlacementSurfaceComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Gardening/BotanicusGardeningRobot.h"
+#include "Gardening/BotanicusGardeningRobotBase.h"
+#include "Growing/BotanicusMultiPlantPotActor.h"
+#include "Growing/BotanicusWaterReserveActor.h"
+#include "Growing/BotanicusWateringCanActor.h"
+#include "IllegalTrade/BotanicusIllegalPlanterActor.h"
+#include "Preparation/BotanicusPreparationWorkbenchActor.h"
+#include "QuickBar/BotanicusQuickBarComponent.h"
+#include "Sales/BotanicusCommercialCarnivore.h"
+#include "Sales/BotanicusSalePotActor.h"
+#include "Sales/BotanicusSalesDisplayActor.h"
+#include "Sales/BotanicusSalesShelfActor.h"
+#include "Sales/BotanicusSelfCheckoutActor.h"
+#include "Storage/BotanicusStorageShelfActor.h"
 #include "Catalog/BotanicusItemCatalogSubsystem.h"
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -23,12 +40,104 @@ namespace
 	constexpr int32 RefundPercent = 80;
 	constexpr float RefundContainmentTolerance = 12.0f;
 
-	bool IsProtectedGameplayItem(
-		const FBotanicusItemDefinition& Definition)
+	const FText EmptyContainer = NSLOCTEXT("BotanicusRefund", "EmptyContainer",
+		"Videz ce contenant avant de le rembourser.");
+	const FText ReservedCarnivore = NSLOCTEXT("BotanicusRefund", "ReservedCarnivore",
+		"Attendez le retour de la plante carnivore avant de rembourser son contenant.");
+
+	int64 RefundAmount(int32 Price, int32 Quantity, int32 UnitsPerLot)
 	{
-		return Definition.Category == EBotanicusItemCategory::Tool ||
-			Definition.ItemKey == TEXT("CashRegister") ||
-			Definition.ItemKey == TEXT("CommandComputer");
+		const int64 Total = static_cast<int64>(Price) * Quantity;
+		const int64 Divisor = 100LL * FMath::Max(1, UnitsPerLot);
+		return Total / Divisor * RefundPercent + Total % Divisor * RefundPercent / Divisor;
+	}
+
+	void GatherContents(AActor& Actor, TArray<AActor*>& Contents)
+	{
+		UBotanicusPlacementSurfaceComponent::GetSupportedItems(&Actor, Contents);
+		if (const auto* Shelf = Cast<ABotanicusStorageShelfActor>(&Actor))
+		{
+			TArray<ABotanicusPlaceableItemActor*> Stored;
+			Shelf->GetStoredItems(Stored);
+			for (auto* Item : Stored)
+				Contents.AddUnique(Item);
+		}
+		if (const auto* Workbench = Cast<ABotanicusPreparationWorkbenchActor>(&Actor))
+		{
+			TArray<ABotanicusSalePotActor*> Pots;
+			Workbench->GetPreparedPots(Pots);
+			for (auto* Pot : Pots)
+				Contents.AddUnique(Pot);
+		}
+		if (const auto* Station = Cast<ABotanicusWaterReserveActor>(&Actor))
+			if (auto* Can = Station->GetDockedCan())
+				Contents.AddUnique(Can);
+	}
+
+	FText ContainerBlockReason(const AActor& Actor)
+	{
+		if (const auto* Plant = Cast<ABotanicusPlantPotActor>(&Actor))
+		{
+			if (Plant->HasReservedCarnivore() || Plant->GetCarnivoreState().bOutside)
+				return ReservedCarnivore;
+			if (!Plant->GetPlantKey().IsNone())
+				return EmptyContainer;
+		}
+		if (const auto* Planter = Cast<ABotanicusMultiPlantPotActor>(&Actor))
+			if (Planter->GetPlantSlots().ContainsByPredicate([](const auto& Slot)
+				{ return !Slot.PlantKey.IsNone() || Slot.Carnivore.IsSet(); }))
+				return EmptyContainer;
+		if (const auto* Planter = Cast<ABotanicusIllegalPlanterActor>(&Actor))
+			if (Planter->GetPlantSlots().ContainsByPredicate([](const auto& Slot)
+				{ return !Slot.PlantId.IsNone(); }))
+				return EmptyContainer;
+		if (const auto* Pot = Cast<ABotanicusSalePotActor>(&Actor))
+		{
+			const auto* Plant = Pot->GetCommercialCarnivore();
+			if (Pot->HasEscapedSaleCarnivore() || (Plant && Plant->HasReservedCarnivore()))
+				return ReservedCarnivore;
+		}
+		if (const auto* Display = Cast<ABotanicusSalesDisplayActor>(&Actor); Display && !Display->IsEmpty())
+			return EmptyContainer;
+		if (const auto* Shelf = Cast<ABotanicusSalesShelfActor>(&Actor); Shelf && Shelf->HasContents())
+			return EmptyContainer;
+		if (const auto* Checkout = Cast<ABotanicusSelfCheckoutActor>(&Actor); Checkout && Checkout->GetAssignedVisitor())
+			return NSLOCTEXT("BotanicusRefund", "CheckoutBusy", "Attendez que la caisse automatique soit libre.");
+		if (const auto* Station = Cast<ABotanicusGardeningRobotBase>(&Actor);
+			Station && IsValid(Station->Robot) && Station->Robot->GetAttachParentActor() &&
+			Station->Robot->GetAttachParentActor() != Station)
+			return NSLOCTEXT("BotanicusRefund", "RobotHeld", "Reposez le robot avant de rembourser son kit.");
+		return FText();
+	}
+
+	int64 EvaluateRefund(const UBotanicusItemCatalogSubsystem& Catalog, const ABotanicusGameState& GameState,
+		const AActor& Actor, FName Key, int32 Quantity, FText& Reason)
+	{
+		const auto* Item = Catalog.FindItem(Key);
+		if (!Item || Quantity <= 0)
+			return 0;
+
+		if (Key == TEXT("BrokenFlowerPot"))
+			return 5LL * Quantity;
+
+		if (ABotanicusRefundZoneActor::IsHarvestProduct(*Item) && Quantity == 1)
+			return RefundAmount(GameState.GetTrendAdjustedSalePrice(*Item), 1, 1);
+
+		if (!Item->bPurchasable || Item->Price <= 0)
+			return 0;
+
+		int64 Amount = RefundAmount(Item->Price, Quantity, Item->DeliveryQuantity);
+		if (const auto* Pot = Cast<ABotanicusSalePotActor>(&Actor); Pot && Pot->IsReadyForSale())
+		{
+			const auto* Plant = Catalog.FindItem(Pot->GetPlantItemKey());
+			if (!Plant || !Plant->bWholePlant || Plant->SalePrice <= 0 || Quantity != 1)
+			{
+				Reason = NSLOCTEXT("BotanicusRefund", "UnknownSalePlant", "Retirez la plante du pot avant de le rembourser.");
+				return 0;
+			}
+			Amount += RefundAmount(GameState.GetTrendAdjustedSalePrice(*Plant), 1, 1);
+		}
+		return Amount;
 	}
 }
 
@@ -205,180 +314,248 @@ void ABotanicusRefundZoneActor::SnapToUnderlyingGround()
 	}
 }
 
-bool ABotanicusRefundZoneActor::IsObjectFullyInside(
-	const AActor* Actor,
-	const FVector& ObjectExtent) const
+bool ABotanicusRefundZoneActor::IsFootprintInside(
+	const FTransform& Pose, const FVector& Extent, float Padding) const
 {
-	if (!IsValid(Actor))
-	{
+	if (FMath::Abs(Pose.GetLocation().Z - GetActorLocation().Z) >
+		FMath::Max(80.0f, Extent.Z + BoxExtent.Z + 35.0f))
 		return false;
+
+	const double AvailableX = BoxExtent.X + RefundContainmentTolerance;
+	const double AvailableY = BoxExtent.Y + RefundContainmentTolerance;
+	const FVector Forward = GetActorTransform().InverseTransformVector(Pose.GetUnitAxis(EAxis::X));
+	const FVector Right = GetActorTransform().InverseTransformVector(Pose.GetUnitAxis(EAxis::Y));
+	const FVector LocalExtent = Forward.GetAbs() * Extent.X + Right.GetAbs() * Extent.Y;
+	if (Padding == 0.f && (LocalExtent.X > AvailableX || LocalExtent.Y > AvailableY))
+	{
+		// Furniture and harvested meshes larger than the markings must be
+		// centred on the zone. Smaller objects still have to fit completely.
+		const FVector Center = GetActorTransform().InverseTransformPosition(Pose.GetLocation());
+		return FMath::Abs(Center.X) <= BoxExtent.X * .5f && FMath::Abs(Center.Y) <= BoxExtent.Y * .5f;
 	}
 
-	const FVector ActorLocation = Actor->GetActorLocation();
-	const float MaximumVerticalDistance =
-		FMath::Max(80.0f, ObjectExtent.Z + BoxExtent.Z + 35.0f);
-	if (FMath::Abs(ActorLocation.Z - GetActorLocation().Z) >
-		MaximumVerticalDistance)
+	for (const double X : {-Extent.X, Extent.X})
 	{
-		return false;
-	}
-
-	const FVector Forward = Actor->GetActorForwardVector();
-	const FVector Right = Actor->GetActorRightVector();
-	const FVector Corners[] = {
-		ActorLocation + Forward * ObjectExtent.X + Right * ObjectExtent.Y,
-		ActorLocation + Forward * ObjectExtent.X - Right * ObjectExtent.Y,
-		ActorLocation - Forward * ObjectExtent.X + Right * ObjectExtent.Y,
-		ActorLocation - Forward * ObjectExtent.X - Right * ObjectExtent.Y
-	};
-	for (const FVector& Corner : Corners)
-	{
-		const FVector LocalCorner =
-			GetActorTransform().InverseTransformPosition(Corner);
-		if (FMath::Abs(LocalCorner.X) >
-				BoxExtent.X + RefundContainmentTolerance ||
-			FMath::Abs(LocalCorner.Y) >
-				BoxExtent.Y + RefundContainmentTolerance)
+		for (const double Y : {-Extent.Y, Extent.Y})
 		{
-			return false;
+			const FVector Corner = GetActorTransform().InverseTransformPosition(
+				Pose.TransformPositionNoScale(FVector(X, Y, 0.)));
+			if (FMath::Abs(Corner.X) > BoxExtent.X + RefundContainmentTolerance + Padding ||
+				FMath::Abs(Corner.Y) > BoxExtent.Y + RefundContainmentTolerance + Padding)
+				return false;
 		}
 	}
 	return true;
+}
+
+bool ABotanicusRefundZoneActor::IsObjectFullyInside(const AActor* Actor, const FVector& Extent) const
+{
+	return IsValid(Actor) && IsFootprintInside(Actor->GetActorTransform(), Extent);
+}
+
+ABotanicusRefundZoneActor* ABotanicusRefundZoneActor::FindDepositZone(const AActor& Placer, const FVector& Location,
+	float Yaw, const FVector& Extent, const FVector& Scale, FTransform& OutTransform)
+{
+	if (Location.ContainsNaN() || !FMath::IsFinite(Yaw))
+		return nullptr;
+
+	for (TActorIterator<ABotanicusRefundZoneActor> Zone(Placer.GetWorld()); Zone; ++Zone)
+	{
+		const FVector Point(Location.X, Location.Y, Zone->GetActorLocation().Z);
+		if (FVector::DistSquared(Placer.GetActorLocation(), Point) > FMath::Square(300.f) ||
+			FMath::Abs(Location.Z - Point.Z) > 80.)
+			continue;
+
+		const FTransform Pose(FRotator(0., Yaw, 0.), Point, Scale);
+		if (!Zone->IsFootprintInside(Pose, Extent))
+			continue;
+
+		FCollisionQueryParams Query(SCENE_QUERY_STAT(BotanicusRefundPlacement), false, &Placer);
+		FHitResult Hit;
+		if (Placer.GetWorld()->LineTraceSingleByObjectType(Hit, Placer.GetActorLocation(),
+			Point + FVector(0., 0., 20.), FCollisionObjectQueryParams(ECC_WorldStatic), Query))
+			continue;
+
+		OutTransform = Pose;
+		return *Zone;
+	}
+	return nullptr;
+}
+
+bool ABotanicusRefundZoneActor::IsHarvestProduct(const FBotanicusItemDefinition& Item)
+{
+	return Item.bWholePlant && !Item.bPurchasable && Item.SalePrice > 0;
+}
+
+void ABotanicusRefundZoneActor::TryRefundHarvest(UBotanicusQuickBarComponent& Inventory,
+	int32 SlotIndex, FName Key, FGuid InstanceId)
+{
+	if (!HasAuthority() || Inventory.GetWorld() != GetWorld())
+		return;
+
+	const auto Slot = Inventory.GetSlot(SlotIndex);
+	const auto* Catalog = GetGameInstance()->GetSubsystem<UBotanicusItemCatalogSubsystem>();
+	const auto* Item = Catalog ? Catalog->FindItem(Key) : nullptr;
+	auto* GameState = GetWorld()->GetGameState<ABotanicusGameState>();
+	if (!GameState || !Item || !IsHarvestProduct(*Item) || Slot.IsEmpty() ||
+		Slot.ItemKey != Key || Slot.InstanceId != InstanceId || Slot.CarriedState.SaleCarnivore.bOutside)
+		return;
+
+	const int64 Amount = RefundAmount(GameState->GetTrendAdjustedSalePrice(*Item), 1, 1);
+	if (Amount <= 0 || Amount > MAX_int32 - GameState->GetSharedFunds())
+	{
+		NotifyPlayers(NSLOCTEXT("BotanicusRefund", "WalletFull", "Solde maximum atteint. Réessayez après un achat."));
+		return;
+	}
+	if (Inventory.RemoveQuantity(SlotIndex, 1))
+		CompleteRefund(*GameState, *Item, static_cast<int32>(Amount));
+}
+
+void ABotanicusRefundZoneActor::RefundDroppedRobot(
+	ABotanicusGardeningRobot& Robot, ABotanicusGardeningRobotBase& Station)
+{
+	if (!Station.HasAuthority() || Station.Robot != &Robot || !Station.IsStationAvailable())
+		return;
+
+	const auto* Capsule = Robot.GetCapsuleComponent();
+	const FVector Extent(Capsule->GetScaledCapsuleRadius(), Capsule->GetScaledCapsuleRadius(),
+		Capsule->GetScaledCapsuleHalfHeight());
+	for (TActorIterator<ABotanicusRefundZoneActor> Zone(Robot.GetWorld()); Zone; ++Zone)
+	{
+		if (!Zone->IsObjectFullyInside(&Robot, Extent))
+			continue;
+
+		TArray<AActor*> Contents;
+		GatherContents(Station, Contents);
+		Zone->TryRefundObject(Station, Station.GetItemKey(), 1, Contents.IsEmpty() ? FText() : EmptyContainer);
+		return;
+	}
 }
 
 void ABotanicusRefundZoneActor::ProcessRefundableObjects()
 {
 	UWorld* World = GetWorld();
 	if (!World)
-	{
 		return;
-	}
 
+	struct FCandidate
+	{
+		AActor* Actor;
+		FName Key;
+		int32 Quantity;
+		FText BlockReason;
+	};
+	TArray<FCandidate> Candidates;
+	TSet<AActor*> ProtectedContents;
 	TSet<TWeakObjectPtr<AActor>> ObjectsCurrentlyInside;
+
+	const auto AddCandidate = [&](AActor& Actor, FName Key, int32 Quantity, const FVector& Extent)
+	{
+		// Check nearby supports too, so a table straddling the boundary cannot
+		// refund the items overhanging the marked area.
+		if (!IsFootprintInside(Actor.GetActorTransform(), FVector(0., 0., Extent.Z), Extent.Size2D()))
+			return;
+
+		TArray<AActor*> Contents;
+		GatherContents(Actor, Contents);
+		for (auto* Item : Contents)
+			ProtectedContents.Add(Item);
+
+		if (IsObjectFullyInside(&Actor, Extent))
+		{
+			ObjectsCurrentlyInside.Add(&Actor);
+			FText Reason = Contents.IsEmpty() ? ContainerBlockReason(Actor) : EmptyContainer;
+			Candidates.Add({&Actor, Key, Quantity, MoveTemp(Reason)});
+		}
+	};
+
+	TSet<const ABotanicusPlaceableItemActor*> HeldItems;
+	for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+		if (const auto* Player = Cast<ABotanicusPlayerController>(It->Get()))
+			if (const auto* Held = Player->GetServerMovedPlaceableItem())
+				HeldItems.Add(Held);
+
 	for (TActorIterator<ABotanicusPlaceableItemActor> It(World); It; ++It)
 	{
-		ABotanicusPlaceableItemActor* Item = *It;
-		if (!IsValid(Item) ||
-			Item->IsActorBeingDestroyed() ||
-			Item->ActorHasTag(TEXT("BotanicusPlacementPreview")) ||
-			!IsObjectFullyInside(Item, Item->GetPlacementBoxExtent().GetAbs()))
-		{
-			continue;
-		}
-		ObjectsCurrentlyInside.Add(Item);
-		TryRefundObject(
-			Item,
-			Item->GetItemKey(),
-			FMath::Max(1, Item->GetQuantity()));
+		auto* Item = *It;
+		if (ABotanicusStorageShelfActor::IsStoredWorldItem(Item) && !HeldItems.Contains(Item) &&
+			!Item->GetAttachParentActor() && !Item->IsA<ABotanicusCommercialCarnivore>() &&
+			!Item->ActorHasTag(TEXT("BotanicusObservedHeldItem")))
+			AddCandidate(*Item, Item->GetItemKey(), Item->GetQuantity(), Item->GetPlacementBoxExtent().GetAbs());
 	}
 
 	for (TActorIterator<ABotanicusLargeEquipmentActor> It(World); It; ++It)
 	{
-		ABotanicusLargeEquipmentActor* Equipment = *It;
-		if (!IsValid(Equipment) ||
-			Equipment->IsActorBeingDestroyed() ||
-			Equipment->ActorHasTag(TEXT("BotanicusPlacementPreview")) ||
-			Equipment->GetCarrier() ||
-			Equipment->GetHelper() ||
-			Equipment->IsInPlacementMode() ||
-			!IsObjectFullyInside(
-				Equipment,
-				Equipment->GetPlacementBoxExtent().GetAbs()))
-		{
-			continue;
-		}
-		ObjectsCurrentlyInside.Add(Equipment);
-		TryRefundObject(Equipment, Equipment->GetItemKey(), 1);
+		auto* Equipment = *It;
+		if (IsValid(Equipment) && Equipment->GetIsReplicated() && !Equipment->IsActorBeingDestroyed() &&
+			!Equipment->ActorHasTag(TEXT("BotanicusPlacementPreview")) &&
+			!Equipment->GetCarrier() && !Equipment->GetHelper() && !Equipment->IsInPlacementMode())
+			AddCandidate(*Equipment, Equipment->GetItemKey(), 1, Equipment->GetPlacementBoxExtent().GetAbs());
 	}
+
+	for (const auto& Candidate : Candidates)
+		if (IsValid(Candidate.Actor) && !ProtectedContents.Contains(Candidate.Actor))
+			TryRefundObject(*Candidate.Actor, Candidate.Key, Candidate.Quantity, Candidate.BlockReason);
 
 	for (auto It = RejectedActors.CreateIterator(); It; ++It)
-	{
 		if (!It->IsValid() || !ObjectsCurrentlyInside.Contains(*It))
-		{
 			It.RemoveCurrent();
-		}
-	}
 }
 
-bool ABotanicusRefundZoneActor::TryRefundObject(
-	AActor* Actor,
-	FName ItemKey,
-	int32 Quantity)
+bool ABotanicusRefundZoneActor::TryRefundObject(AActor& Actor, FName ItemKey, int32 Quantity, const FText& BlockReason)
 {
-	if (!IsValid(Actor) || ItemKey.IsNone())
-	{
+	if (!HasAuthority() || !IsValid(&Actor) || Actor.IsActorBeingDestroyed() || ItemKey.IsNone())
 		return false;
-	}
 
-	UGameInstance* GameInstance = GetGameInstance();
-	const UBotanicusItemCatalogSubsystem* Catalog =
-		GameInstance
-			? GameInstance->GetSubsystem<UBotanicusItemCatalogSubsystem>()
-			: nullptr;
-	const FBotanicusItemDefinition* Definition =
-		Catalog ? Catalog->FindItem(ItemKey) : nullptr;
-	const bool bIsBrokenFlowerPot =
-		ItemKey == TEXT("BrokenFlowerPot");
-	if (!Definition ||
-		(!bIsBrokenFlowerPot && Definition->Price <= 0) ||
-		IsProtectedGameplayItem(*Definition))
+	auto* GameState = GetWorld()->GetGameState<ABotanicusGameState>();
+	const auto* Catalog = GetGameInstance()->GetSubsystem<UBotanicusItemCatalogSubsystem>();
+	if (!GameState || !Catalog)
+		return false;
+
+	FText Reason = BlockReason;
+	const int64 Amount = Reason.IsEmpty() ? EvaluateRefund(*Catalog, *GameState, Actor, ItemKey, Quantity, Reason) : 0;
+	const auto* Item = Catalog->FindItem(ItemKey);
+	if (Amount <= 0 && Reason.IsEmpty())
+		Reason = NSLOCTEXT("BotanicusRefund", "NotRefundable", "Objet protégé ou sans valeur remboursable.");
+	if (Amount > MAX_int32 - GameState->GetSharedFunds())
+		Reason = NSLOCTEXT("BotanicusRefund", "WalletFull", "Solde maximum atteint. Réessayez après un achat.");
+
+	if (!Reason.IsEmpty())
 	{
-		if (!RejectedActors.Contains(Actor))
+		if (!RejectedActors.Contains(&Actor))
 		{
-			RejectedActors.Add(Actor);
-			NotifyPlayers(
-				TEXT(
-					"Objet indispensable ou non remboursable : vente impossible."));
+			RejectedActors.Add(&Actor);
+			NotifyPlayers(Reason);
 		}
 		return false;
 	}
-
-	const int32 Refund = bIsBrokenFlowerPot
-		? 5 * FMath::Max(1, Quantity)
-		: FMath::Max(
-			1,
-			Definition->Price *
-				FMath::Max(1, Quantity) *
-				RefundPercent /
-				100);
-	ABotanicusGameState* GameState =
-		GetWorld() ? GetWorld()->GetGameState<ABotanicusGameState>() : nullptr;
-	if (!GameState)
-	{
+	if (!Actor.Destroy())
 		return false;
-	}
 
-	GameState->AddSharedFunds(Refund);
-	NotifyPlayers(
-		FString::Printf(
-			TEXT("%s rembourse : +%d credits."),
-			*Definition->DisplayName.ToString(),
-			Refund));
-	Actor->Destroy();
-
-	if (ABotanicusGameMode* GameMode =
-		GetWorld()->GetAuthGameMode<ABotanicusGameMode>())
-	{
-		GameMode->ScheduleInventoryAutosave();
-	}
+	CompleteRefund(*GameState, *Item, static_cast<int32>(Amount));
 	return true;
 }
 
-void ABotanicusRefundZoneActor::NotifyPlayers(
-	const FString& Message) const
+void ABotanicusRefundZoneActor::CompleteRefund(
+	ABotanicusGameState& GameState, const FBotanicusItemDefinition& Item, int32 Amount)
 {
-	if (!GetWorld())
+	GameState.AddSharedFunds(Amount);
+	NotifyPlayers(FText::Format(NSLOCTEXT("BotanicusRefund", "Credited", "{0} remboursé : +{1} crédits."),
+		Item.DisplayName.IsEmpty() ? FText::FromName(Item.ItemKey) : Item.DisplayName,
+		FText::AsNumber(Amount)), true);
+	if (auto* GameMode = GetWorld()->GetAuthGameMode<ABotanicusGameMode>())
+		GameMode->ScheduleInventoryAutosave();
+}
+
+void ABotanicusRefundZoneActor::NotifyPlayers(const FText& Message, bool bRefunded) const
+{
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 	{
-		return;
-	}
-	for (FConstPlayerControllerIterator It =
-			 GetWorld()->GetPlayerControllerIterator();
-		 It;
-		 ++It)
-	{
-		if (APlayerController* Controller = It->Get())
+		if (auto* Player = Cast<ABotanicusPlayerController>(It->Get()))
 		{
-			Controller->ClientMessage(Message);
+			Player->ClientMessage(Message.ToString());
+			if (bRefunded)
+				Player->ClientPlayFeedbackAudio(TEXT("Sale"));
 		}
 	}
 }
