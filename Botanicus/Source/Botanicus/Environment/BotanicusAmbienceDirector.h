@@ -10,7 +10,24 @@ class AExponentialHeightFog;
 class APostProcessVolume;
 class ALight;
 class UCurveFloat;
+class UMaterialInterface;
+class UMaterialInstanceDynamic;
 class ABotanicusClandestineDoor;
+
+USTRUCT(BlueprintType)
+struct FBotanicusSkyPalette
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Color")
+	FLinearColor Zenith = FLinearColor::Black;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Color")
+	FLinearColor Horizon = FLinearColor::Black;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Color")
+	FLinearColor Clouds = FLinearColor::White;
+};
 
 /** One placed, non-replicated presentation controller per level, on every peer. */
 UCLASS(Blueprintable)
@@ -64,6 +81,26 @@ public:
 	/** Blueprint sky material updates, real seconds, never scene recaptures. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ambience|Sky", meta=(ClampMin="0.05"))
 	float SkyMaterialUpdateInterval = 0.1f;
+
+	/** Optional visible material on the legacy sky sphere mesh. Leave empty to use the Blueprint sky. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ambience|Sky|Appearance")
+	TObjectPtr<UMaterialInterface> StylizedSkyMaterial;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ambience|Sky|Appearance")
+	FBotanicusSkyPalette DayPalette{FLinearColor(.059f, .34f, .57f), FLinearColor(.44f, .77f, .82f), FLinearColor(.95f, .94f, .87f)};
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ambience|Sky|Appearance")
+	FBotanicusSkyPalette TwilightPalette{FLinearColor(.145f, .22f, .41f), FLinearColor(.94f, .415f, .265f), FLinearColor(.94f, .58f, .49f)};
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ambience|Sky|Appearance")
+	FBotanicusSkyPalette NightPalette{FLinearColor(.013f, .019f, .056f), FLinearColor(.057f, .075f, .144f), FLinearColor(.091f, .105f, .166f)};
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ambience|Sky|Appearance", meta=(ClampMin="0.0", ClampMax="1.0"))
+	float CloudCoverage = .54f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ambience|Sky|Appearance", meta=(ClampMin="0.0", ClampMax="1.0"))
+	float CloudOpacity = .87f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ambience|Sky|Appearance", meta=(ClampMin="0.0", ClampMax="1.0"))
+	float StarVisibility = .55f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ambience|Sky|Appearance", meta=(ClampMin="0.0", ClampMax="1.0"))
+	float MoonVisibility = .72f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ambience|Sky|Appearance", meta=(ClampMin="0.0", UIMax="2.0"))
+	float SkyAppearanceIntensity = 1.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ambience|Fog", meta=(ClampMin="0.0", ClampMax="0.1"))
 	float DayFogDensity = 0.008f;
@@ -129,6 +166,8 @@ public:
 	void ApplyExposureSettings();
 private:
 	void InitializeBindings();
+	FVector GetSolarLightDirection(float SolarAngle) const;
+	bool UpdateStylizedSky(float Sunrise, float Sunset);
 	void ApplyPresentation(float Minutes, int32 DayNumber, bool bClandestine, bool bForceSky);
 	float ClandestineWeight = 0.f;
 	bool bClandestineSample = false;
@@ -140,4 +179,7 @@ private:
 	float PostProcessSunset = 1080.f;
 	double LastSkyUpdateRealSeconds = -1.0;
 	TWeakObjectPtr<UFunction> SkyUpdateFunction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> StylizedSkyInstance;
 };

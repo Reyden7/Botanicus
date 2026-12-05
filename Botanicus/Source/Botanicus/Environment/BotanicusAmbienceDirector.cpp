@@ -11,6 +11,7 @@
 #include "Components/LightComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Curves/CurveFloat.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
@@ -18,6 +19,8 @@
 #include "Engine/PostProcessVolume.h"
 #include "Engine/SkyLight.h"
 #include "Engine/World.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "UObject/ConstructorHelpers.h"
 #include "UObject/Script.h"
 #include "UObject/UnrealType.h"
 
@@ -52,6 +55,10 @@ ABotanicusAmbienceDirector::ABotanicusAmbienceDirector()
 	PrimaryActorTick.bAllowTickOnDedicatedServer = false;
 	PrimaryActorTick.TickGroup = TG_PostUpdateWork;
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("AmbienceRoot")));
+
+	static ConstructorHelpers::FObjectFinderOptional<UMaterialInterface> Sky(
+		TEXT("/Game/Botanicus/Materials/Sky/M_BotanicusStylizedSky.M_BotanicusStylizedSky"));
+	StylizedSkyMaterial = Sky.Get();
 }
 
 void ABotanicusAmbienceDirector::BeginPlay()
@@ -87,6 +94,12 @@ void ABotanicusAmbienceDirector::InitializeBindings()
 		UFunction* Function = LegacySkySphere->FindFunction(TEXT("UpdateSunDirection"));
 		if (Function && Function->ParmsSize == 0) SkyUpdateFunction = Function;
 		else UE_LOG(LogBotanicus, Warning, TEXT("Ambience: bound sky has no parameterless UpdateSunDirection; inspect its adapter."));
+
+		if (StylizedSkyMaterial && GetWorld() && GetWorld()->IsGameWorld())
+		{
+			if (auto* Mesh = LegacySkySphere->FindComponentByClass<UStaticMeshComponent>(); Mesh && Mesh->GetNumMaterials() > 0)
+				StylizedSkyInstance = Mesh->CreateDynamicMaterialInstance(0, StylizedSkyMaterial);
+		}
 	}
 	ApplyExposureSettings();
 }
@@ -152,6 +165,48 @@ void ABotanicusAmbienceDirector::PreviewAtHour(float Hour, int32 DayNumber, bool
 #endif
 }
 
+FVector ABotanicusAmbienceDirector::GetSolarLightDirection(float SolarAngle) const
+{
+	const float Tilt = FMath::DegreesToRadians(FMath::Clamp(MaximumSunElevation, 5.f, 85.f));
+	const float Height = FMath::Sin(SolarAngle);
+	return FRotator(0.f, SolarAzimuth, 0.f).RotateVector(FVector(
+		FMath::Cos(SolarAngle), FMath::Cos(Tilt) * Height, -FMath::Sin(Tilt) * Height));
+}
+
+bool ABotanicusAmbienceDirector::UpdateStylizedSky(float Sunrise, float Sunset)
+{
+	if (!StylizedSkyInstance)
+		return false;
+
+	// Use the same smoothed clock sample as the time-of-day grading.
+	const auto Phase = BotanicusDayNight::Evaluate(PostProcessMinutes, Sunrise, Sunset);
+	const float Height = FMath::Sin(Phase.SolarAngle);
+	const float Day = FMath::SmoothStep(.04f, .52f, Height);
+	const float Night = 1.f - FMath::SmoothStep(-.30f, -.06f, Height);
+	const float Twilight = 1.f - Day - Night;
+	const auto Blend = [Day, Night, Twilight](const FLinearColor& DayColor, const FLinearColor& TwilightColor,
+		const FLinearColor& NightColor)
+	{
+		return DayColor * Day + TwilightColor * Twilight + NightColor * Night;
+	};
+
+	auto& Material = *StylizedSkyInstance;
+	Material.SetVectorParameterValue(TEXT("Zenith"), Blend(DayPalette.Zenith, TwilightPalette.Zenith, NightPalette.Zenith));
+	Material.SetVectorParameterValue(TEXT("Horizon"), Blend(DayPalette.Horizon, TwilightPalette.Horizon, NightPalette.Horizon));
+	Material.SetVectorParameterValue(TEXT("HorizonHaze"), FMath::Lerp(NightFogColor, DayFogColor, Phase.SkyBlend));
+	Material.SetVectorParameterValue(TEXT("CloudTint"), Blend(DayPalette.Clouds, TwilightPalette.Clouds, NightPalette.Clouds));
+	Material.SetVectorParameterValue(TEXT("SunDirection"), FLinearColor(-GetSolarLightDirection(Phase.SolarAngle)));
+	Material.SetVectorParameterValue(TEXT("CloudOffset"), FLinearColor(FMath::Cos(Phase.SolarAngle) * .075f, Height * .075f, 0.f));
+	Material.SetScalarParameterValue(TEXT("Twilight"), Twilight);
+	Material.SetScalarParameterValue(TEXT("Night"), Night);
+	Material.SetScalarParameterValue(TEXT("CloudCoverage"), FMath::Clamp(CloudCoverage, 0.f, 1.f));
+	Material.SetScalarParameterValue(TEXT("CloudOpacity"), FMath::Clamp(CloudOpacity, 0.f, 1.f));
+	Material.SetScalarParameterValue(TEXT("Stars"), Night * FMath::Clamp(StarVisibility, 0.f, 1.f));
+	Material.SetScalarParameterValue(TEXT("Moon"), Night * FMath::Clamp(MoonVisibility, 0.f, 1.f));
+	Material.SetScalarParameterValue(TEXT("SkyIntensity"), FMath::Max(0.f, SkyAppearanceIntensity));
+	return true;
+}
+
 void ABotanicusAmbienceDirector::ApplyPresentation(float Minutes, int32 DayNumber, bool bClandestine, bool bForceSky)
 {
 	const UBotanicusSeasonSettings* Seasons = GetDefault<UBotanicusSeasonSettings>();
@@ -162,11 +217,7 @@ void ABotanicusAmbienceDirector::ApplyPresentation(float Minutes, int32 DayNumbe
 	const BotanicusDayNight::FPhase Phase = BotanicusDayNight::Evaluate(Minutes, Profile.SunriseTimeMinutes, Profile.SunsetTimeMinutes);
 	if (IsValid(Sun))
 	{
-		const float Tilt = FMath::DegreesToRadians(FMath::Clamp(MaximumSunElevation, 5.0f, 85.0f));
-		const FVector Direction = FRotator(0.0f, SolarAzimuth, 0.0f).RotateVector(FVector(
-			FMath::Cos(Phase.SolarAngle), FMath::Cos(Tilt) * FMath::Sin(Phase.SolarAngle),
-			-FMath::Sin(Tilt) * FMath::Sin(Phase.SolarAngle)));
-		Sun->SetActorRotation(Direction.Rotation());
+		Sun->SetActorRotation(GetSolarLightDirection(Phase.SolarAngle).Rotation());
 		ULightComponent* Light = Sun->GetLightComponent();
 		const float IntensityFactor = SunIntensityCurve ? FMath::Max(0.0f, SunIntensityCurve->GetFloatValue(Phase.Daylight)) : Phase.Daylight;
 		// Even an accidentally nonzero curve endpoint cannot create a nocturnal sun.
@@ -210,13 +261,15 @@ void ABotanicusAmbienceDirector::ApplyPresentation(float Minutes, int32 DayNumbe
         Actor->GetLightComponent()->SetLightColor(IsValid(ClandestineDoor) ? ClandestineDoor->NeonColor : Noct->bEnabled ? Noct->LightTint : ClandestineTint);
 	}
 	const double Now = FPlatformTime::Seconds();
-	if (IsValid(LegacySkySphere) && SkyUpdateFunction.IsValid() &&
-		(bForceSky || Now - LastSkyUpdateRealSeconds >= FMath::Max(0.05f, SkyMaterialUpdateInterval)))
+	if (IsValid(LegacySkySphere) && (bForceSky || Now - LastSkyUpdateRealSeconds >= FMath::Max(.05f, SkyMaterialUpdateInterval)))
 	{
-		SetSkyNumber(LegacySkySphere, TEXT("Sun brightness"), SkySunBrightness * Phase.Daylight);
-		SetSkyNumber(LegacySkySphere, TEXT("Stars brightness"), StarsBrightness);
-		FEditorScriptExecutionGuard ScriptGuard;
-		LegacySkySphere->ProcessEvent(SkyUpdateFunction.Get(), nullptr);
+		if (!UpdateStylizedSky(Profile.SunriseTimeMinutes, Profile.SunsetTimeMinutes) && SkyUpdateFunction.IsValid())
+		{
+			SetSkyNumber(LegacySkySphere, TEXT("Sun brightness"), SkySunBrightness * Phase.Daylight);
+			SetSkyNumber(LegacySkySphere, TEXT("Stars brightness"), StarsBrightness);
+			FEditorScriptExecutionGuard ScriptGuard;
+			LegacySkySphere->ProcessEvent(SkyUpdateFunction.Get(), nullptr);
+		}
 		LastSkyUpdateRealSeconds = Now;
 	}
 }
