@@ -1,4 +1,5 @@
 #include "Gardening/BotanicusGardeningRobot.h"
+#include "Economy/BotanicusRefundZoneActor.h"
 #include "Visuals/BotanicusReservoirVisualComponent.h"
 #include "Gardening/BotanicusRobotAudioComponent.h"
 #include "Gardening/BotanicusRobotContactSurface.h"
@@ -765,6 +766,7 @@ bool ABotanicusGardeningRobot::DropCarriedRobot()
 {
     if(!HasAuthority() || bDropping)return false;TGuardValue<bool> Guard(bDropping,true);
     auto* Nav=FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());FNavLocation At;
+    const bool bWasCarried = IsValid(Carrier);
     const bool bDockDrop=Carrier && Base && Base->IsStationAvailable() && FVector::Dist2D(Carrier->GetActorLocation(),Base->DockLocation())<150;
     FVector Desired=GetActorLocation();if(Carrier)Desired=Carrier->GetActorLocation()+Carrier->GetActorForwardVector()*95;
     if(bDockDrop)Desired=Base->DockLocation();
@@ -780,7 +782,12 @@ bool ABotanicusGardeningRobot::DropCarriedRobot()
     // A deliberate player drop within reach of the dock, never an automatic return teleport.
     Carrier=nullptr;OnRep_Carrier();SetActorLocation(Position,false,nullptr,ETeleportType::TeleportPhysics);
     if(bDockDrop){SetActorRotation(FRotator(0,Base->DockForward().Rotation().Yaw,0));SetActivity(EBotanicusRobotActivity::Docked);}else SetActivity(EBotanicusRobotActivity::None);ForceNetUpdate();
-    if(auto* GM=GetWorld()->GetAuthGameMode<ABotanicusGameMode>())GM->ScheduleInventoryAutosave();return true;
+    if (bWasCarried && !bDockDrop && IsValid(Base))
+        ABotanicusRefundZoneActor::RefundDroppedRobot(*this, *Base);
+    if (!IsActorBeingDestroyed())
+        if (auto* GM = GetWorld()->GetAuthGameMode<ABotanicusGameMode>())
+            GM->ScheduleInventoryAutosave();
+    return true;
 }
 
 bool ABotanicusGardeningRobot::HasPowerForTask() const

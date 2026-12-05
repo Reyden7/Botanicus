@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Delivery/BotanicusPlaceableItemActor.h"
+#include "Growing/BotanicusCarnivore.h"
 #include "BotanicusSalesDisplayActor.generated.h"
 
 class UBotanicusQuickBarComponent;
@@ -18,6 +19,7 @@ class UWidgetComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class ABotanicusSalePotActor;
+class ABotanicusCommercialCarnivore;
 class ABotanicusPlayerController;
 class ABotanicusVisitorCharacter;
 struct FBotanicusCheckoutReceipt;
@@ -40,6 +42,7 @@ public:
 #endif
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void EndPlay(EEndPlayReason::Type Reason) override;
 	virtual void GetLifetimeReplicatedProps(
 		TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual FBotanicusInteractionPrompt
@@ -76,6 +79,8 @@ public:
 		ABotanicusPlayerController* Seller,
 		FName SalePotItemKey = TEXT("SalePot"), FGuid InstanceId=FGuid(), bool bSuppressListed=false);
 	bool IsEmpty() const { return DisplayedPlantItemKey.IsNone(); }
+	ABotanicusCommercialCarnivore* GetCommercialCarnivore() const { return CommercialCarnivore; }
+	FBotanicusCarnivoreState GetSaleCarnivoreState() const;
 	bool CanRetrieveDisplayedSalePot() const;
 	bool IsDisplayedSalePotTargeted(const AActor* Interactor) const;
 	void SetDisplayedSalePotHighlighted(
@@ -100,7 +105,7 @@ public:
 	void RestoreDisplayedPlant(
 		FName InDisplayedPlantItemKey,
 		FName InDisplayedSoilItemKey = NAME_None,
-		FName InDisplayedPotItemKey = TEXT("SalePot"));
+		FName InDisplayedPotItemKey = TEXT("SalePot"), const FBotanicusCarnivoreState& InCarnivore = {});
 	FName GetDisplayedPlantItemKey() const
 	{
 		return DisplayedPlantItemKey;
@@ -134,7 +139,11 @@ private:
     // Game-thread reservation spans source consumption and its synchronous inventory delegates.
     bool bSalePotTransferInProgress = false;
     bool AssignSalePotState(FName SoilKey, FName PlantKey, ABotanicusPlayerController* Seller,
-        FName PotKey, FGuid InstanceId);
+        FName PotKey, FGuid InstanceId, const FBotanicusCarnivoreState& InCarnivore = {});
+	bool IsPlantAvailableToBuy() const;
+	UPROPERTY(Replicated, Transient)
+	TObjectPtr<ABotanicusCommercialCarnivore> CommercialCarnivore;
+	FBotanicusCarnivoreState StoredCarnivore;
     void FinishSalePotDeposit(ABotanicusPlayerController* Seller, bool bSuppressListed);
     void RollbackSalePotDeposit();
     friend class UBotanicusCashRegisterValidation;

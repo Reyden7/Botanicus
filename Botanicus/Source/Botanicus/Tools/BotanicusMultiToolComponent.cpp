@@ -98,19 +98,47 @@ bool UBotanicusMultiToolComponent::HasTool(const AActor* Interactor,FName Requir
         return Tool->Presentation.Mode==RequiredMode && Tool->Presentation.Target==Target && Tool->Presentation.Slot==Slot && !Tool->IsBlocked();
     return RequiredMode!=EBotanicusMultiToolMode::Neutral && Tool->GetPreparedTarget(RequiredMode)==Target && Tool->Presentation.Slot==Slot;
 }
+bool UBotanicusMultiToolComponent::HasConfirmedCarnivoreShovel(const AActor* Target, int32 Slot) const
+{
+    return IsValid(Target) && ConfirmedCarnivoreTarget.Get() == Target && ConfirmedCarnivoreSlot == Slot &&
+        Candidate.Get() == Target && CandidateSlot == Slot && LastRequested.Get() == Target && LastRequestedSlot == Slot;
+}
+
+EBotanicusMultiToolMode UBotanicusMultiToolComponent::GetMode() const
+{
+    return HasConfirmedCarnivoreShovel(ConfirmedCarnivoreTarget.Get(), ConfirmedCarnivoreSlot)
+        ? EBotanicusMultiToolMode::Shovel : Presentation.Mode;
+}
+
 AActor* UBotanicusMultiToolComponent::GetPreparedTarget(EBotanicusMultiToolMode RequiredMode) const
 {
-    const auto* C=Cast<ABotanicusCharacter>(GetOwner());const auto* Bar=C?C->GetQuickBarComponent():nullptr;
-    if(!Bar || Bar->GetSelectedSlot().ItemKey!=ItemKey() || Presentation.Mode!=RequiredMode || IsBlocked())return nullptr;
-    AActor* A;int32 S;EBotanicusMultiToolMode M;
-    return ResolveAim(A,S,M) && A==Presentation.Target && S==Presentation.Slot && M==RequiredMode?A:nullptr;
+    const auto* Character = Cast<ABotanicusCharacter>(GetOwner());
+    const auto* Inventory = Character ? Character->GetQuickBarComponent() : nullptr;
+    if (!Inventory || Inventory->GetSelectedSlot().ItemKey != ItemKey() || GetMode() != RequiredMode || IsBlocked())
+        return nullptr;
+
+    AActor* Target;
+    int32 Slot;
+    EBotanicusMultiToolMode Mode;
+    if (!ResolveAim(Target, Slot, Mode) || Mode != RequiredMode)
+        return nullptr;
+    const bool bReplicatedContext = Presentation.Mode == RequiredMode && Presentation.Target == Target && Presentation.Slot == Slot;
+    return bReplicatedContext || (RequiredMode == EBotanicusMultiToolMode::Shovel && HasConfirmedCarnivoreShovel(Target, Slot))
+        ? Target : nullptr;
 }
-void UBotanicusMultiToolComponent::NotifyManualSelection()
+void UBotanicusMultiToolComponent::NotifyManualSelection(bool bSelectingMultiTool)
 {
     const bool bHadContext=Presentation.Mode!=EBotanicusMultiToolMode::Neutral || LastRequested.IsValid() || bAutoSelected;
     AActor* A;int32 S;EBotanicusMultiToolMode M;ResolveAim(A,S,M);
-    bSuppressed=A!=nullptr;SuppressedTarget=A;SuppressedSlot=S;
+    const auto* Pot = Cast<ABotanicusPlantPotActor>(A);
+    const bool bEquippingCarnivoreShovel = bSelectingMultiTool && M == EBotanicusMultiToolMode::Shovel &&
+        Pot && Pot->GetSatietyRatio(S) >= 0.f;
+    bSuppressed = A != nullptr && !bEquippingCarnivoreShovel;
+    SuppressedTarget = bSuppressed ? A : nullptr;
+    SuppressedSlot = bSuppressed ? S : INDEX_NONE;
     Candidate.Reset();LastRequested.Reset();CandidateSlot=LastRequestedSlot=INDEX_NONE;
+    ConfirmedCarnivoreTarget.Reset();
+    ConfirmedCarnivoreSlot = INDEX_NONE;
     if(bHadContext)ServerCancelContext(true);
 }
 void UBotanicusMultiToolComponent::UpdateContext()
@@ -132,11 +160,15 @@ void UBotanicusMultiToolComponent::UpdateContext()
             else {bSuppressed=false;SuppressedTarget.Reset();}
         }
         if(Candidate.Get()!=A || CandidateSlot!=S)
-        {Candidate=A;CandidateSlot=S;CandidateSince=Now;}
+        {
+            Candidate=A;CandidateSlot=S;CandidateSince=Now;
+            ConfirmedCarnivoreTarget.Reset();
+            ConfirmedCarnivoreSlot = INDEX_NONE;
+        }
         if(Now-CandidateSince>=FMath::Max(.05f,TargetStabilization))
         {
             if(A && (LastRequested.Get()!=A || LastRequestedSlot!=S ||
-                (Presentation.Target!=A && Now-CandidateSince>=.5)))
+                (Presentation.Target!=A && !HasConfirmedCarnivoreShovel(A,S) && Now-CandidateSince>=.5)))
             {LastRequested=A;LastRequestedSlot=S;CandidateSince=Now;ServerPrepareContext(A,S);}
             else if(!A && (LastRequested.IsValid() || Presentation.Mode!=EBotanicusMultiToolMode::Neutral))
             {LastRequested.Reset();LastRequestedSlot=INDEX_NONE;ServerCancelContext(bBlocked);}
@@ -172,7 +204,20 @@ void UBotanicusMultiToolComponent::ServerPrepareContext_Implementation(AActor* T
     {PreviousSlot=Bar->GetSelectedSlotIndex();PreviousInstance=Selected.InstanceId;bAutoSelected=true;AutoInstance=Bar->GetSlot(ToolSlot).InstanceId;}
     Bar->SelectSlotAuthoritative(ToolSlot);
     Presentation.Target=Actual;Presentation.Slot=ActualSlot;Presentation.Mode=Mode;Presentation.bEquipped=true;ServerInvalidSince=-1;Publish();
+    if (const auto* Pot = Cast<ABotanicusPlantPotActor>(Actual);
+        !C->IsLocallyControlled() && Mode == EBotanicusMultiToolMode::Shovel && Pot && Pot->GetSatietyRatio(ActualSlot) >= 0.f)
+        ClientConfirmCarnivoreShovel(Actual, ActualSlot);
 }
+
+void UBotanicusMultiToolComponent::ClientConfirmCarnivoreShovel_Implementation(AActor* Target, int32 Slot)
+{
+    if (LastRequested.Get() == Target && LastRequestedSlot == Slot)
+    {
+        ConfirmedCarnivoreTarget = Target;
+        ConfirmedCarnivoreSlot = Slot;
+    }
+}
+
 void UBotanicusMultiToolComponent::ServerCancelContext_Implementation(bool bManual){ReleaseContext(!bManual);}
 void UBotanicusMultiToolComponent::ReleaseContext(bool bRestore)
 {

@@ -18,6 +18,9 @@ public:
 		FSubsystemCollectionBase& Collection) override;
 
 	const FBotanicusPlantDefinition* FindPlant(FName PlantKey) const;
+	static FName CommercialCarnivoreKey();
+	const FBotanicusPlantDefinition* GetValidationCarnivoreDefinition() const;
+	static bool AreCarnivoresUnlocked(const UWorld* World, bool bAllowValidation = true);
 	const FBotanicusPlantDefinition* FindPlantBySeed(
 		FName SeedItemKey) const;
 	const FBotanicusPlantDefinition* FindPlantByHarvestItem(
@@ -29,6 +32,11 @@ public:
 private:
 	UPROPERTY(Transient)
 	TObjectPtr<UBotanicusPlantCatalog> LoadedCatalog;
+
+#if WITH_EDITORONLY_DATA
+	UPROPERTY(Transient)
+	TObjectPtr<UBotanicusPlantCatalog> DevelopmentCarnivores;
+#endif
 
 	UPROPERTY(Transient)
 	TArray<FBotanicusPlantDefinition> NativeFallbackPlants;

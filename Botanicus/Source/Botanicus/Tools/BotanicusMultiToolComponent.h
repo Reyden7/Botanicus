@@ -28,7 +28,7 @@ public:
     static FName ItemKey(){return TEXT("MultiTool_L1");}
     /** Legacy tools continue to work; only an owned, selected multi-tool with the right context substitutes them. */
     static bool HasTool(const AActor* Interactor,FName RequiredTool,const AActor* Target,int32 Slot=0);
-    EBotanicusMultiToolMode GetMode() const {return Presentation.Mode;}
+    EBotanicusMultiToolMode GetMode() const;
     void SetActionVisualMode(EBotanicusMultiToolMode Mode);
     static bool IsRobotItem(const UObject* Context,FName Key);
     bool TryWhip();
@@ -36,7 +36,7 @@ public:
     bool ShouldShowEquippedVisual() const {return !IsBlocked();}
     AActor* GetPreparedTarget(EBotanicusMultiToolMode RequiredMode) const;
     /** Called only from explicit hotbar input, never from inventory quantity notifications. */
-    void NotifyManualSelection();
+    void NotifyManualSelection(bool bSelectingMultiTool);
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="MultiTool",meta=(ClampMin="0.05")) float TargetStabilization=.15f;
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="MultiTool",meta=(ClampMin="50",Units="cm")) float InteractionDistance=450;
     UPROPERTY(EditAnywhere,Category="MultiTool|Presentation") TSoftClassPtr<ABotanicusMultiToolActor> VisualClass;
@@ -52,12 +52,16 @@ private:
     UFUNCTION() void OnRep_Presentation();
     UFUNCTION(Server,Reliable) void ServerPrepareContext(AActor* Target,int32 Slot);
     UFUNCTION(Server,Reliable) void ServerCancelContext(bool bManual);
+    UFUNCTION(Client,Reliable) void ClientConfirmCarnivoreShovel(AActor* Target, int32 Slot);
+    bool HasConfirmedCarnivoreShovel(const AActor* Target, int32 Slot) const;
     UFUNCTION(Server,Reliable) void ServerWhip(class ABotanicusGardeningRobot* Robot);
     UFUNCTION(NetMulticast,Unreliable) void MulticastWhipSwing(FVector_NetQuantize10 Target, double StartedAt);
     UPROPERTY(ReplicatedUsing=OnRep_Presentation) FBotanicusMultiToolPresentation Presentation;
     UPROPERTY(Transient) TObjectPtr<ABotanicusMultiToolActor> RemoteVisual;
     EBotanicusMultiToolMode ActionVisualMode = EBotanicusMultiToolMode::Neutral;
     TWeakObjectPtr<AActor> Candidate,LastRequested,SuppressedTarget;
+    TWeakObjectPtr<AActor> ConfirmedCarnivoreTarget;
+    int32 ConfirmedCarnivoreSlot = INDEX_NONE;
     int32 CandidateSlot=INDEX_NONE,LastRequestedSlot=INDEX_NONE,SuppressedSlot=INDEX_NONE;
     bool bSuppressed=false,bAutoSelected=false;
     FGuid AutoInstance,PreviousInstance;

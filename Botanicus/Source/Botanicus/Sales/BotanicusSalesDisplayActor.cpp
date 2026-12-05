@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Sales/BotanicusSalesDisplayActor.h"
+#include "Sales/BotanicusCommercialCarnivore.h"
 #include "Visuals/BotanicusJuiceWorldSubsystem.h"
 #include "Sales/Checkout/BotanicusCheckoutTypes.h"
 #include "Sales/BotanicusSalesShelfActor.h"
@@ -337,6 +338,7 @@ void ABotanicusSalesDisplayActor::GetLifetimeReplicatedProps(
 	TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
     DOREPLIFETIME(ABotanicusSalesDisplayActor,ShelfSlotIndex);
+	DOREPLIFETIME(ABotanicusSalesDisplayActor, CommercialCarnivore);
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(
 		ABotanicusSalesDisplayActor,
@@ -472,7 +474,7 @@ void ABotanicusSalesDisplayActor::TraceDeposit(const ABotanicusPlayerController*
 }
 
 bool ABotanicusSalesDisplayActor::AssignSalePotState(FName SoilKey, FName PlantKey,
-    ABotanicusPlayerController* Seller, FName PotKey, FGuid InstanceId)
+    ABotanicusPlayerController* Seller, FName PotKey, FGuid InstanceId, const FBotanicusCarnivoreState& InCarnivore)
 {
     if (!HasAuthority() || !IsDurableSaleDestination() || !IsEmpty() || !IsValid(Seller) ||
         Seller->GetWorld() != GetWorld() || (PotKey != TEXT("SalePot") && PotKey != TEXT("SalePotSquare"))) return false;
@@ -483,12 +485,15 @@ bool ABotanicusSalesDisplayActor::AssignSalePotState(FName SoilKey, FName PlantK
     const auto* Plants = GetGameInstance()->GetSubsystem<UBotanicusPlantSubsystem>();
     const auto* Species = Plants ? Plants->FindPlantByHarvestItem(PlantKey) : nullptr;
     if (Species && Species->CompatibleSaleSoilItemKey != SoilKey) return false;
+	if (Species && Species->bIsCarnivorous && (!InCarnivore.IsSet() || InCarnivore.bOutside || !InCarnivore.PlantId.IsValid()))
+		return false;
     // A stable inventory instance must never be registered in two commercial slots.
     if (InstanceId.IsValid()) for (TActorIterator<ABotanicusSalesDisplayActor> It(GetWorld()); It; ++It)
         if (*It != this && !It->IsEmpty() && It->DisplayedPotInstanceId == InstanceId) return false;
     SaleLotId = FGuid::NewGuid();
     DisplayedPotInstanceId = InstanceId.IsValid() ? InstanceId : FGuid::NewGuid();
     DisplayedPlantItemKey = PlantKey; DisplayedSoilItemKey = SoilKey; DisplayedPotItemKey = PotKey;
+	StoredCarnivore = InCarnivore;
     SellerController = Seller; SaleEndServerTime = 0.f; bVisitorEnRoute = false; bPlantTakenByVisitor = false;
     return true;
 }
@@ -497,6 +502,7 @@ void ABotanicusSalesDisplayActor::RollbackSalePotDeposit()
 {
     DisplayedPlantItemKey = NAME_None; DisplayedSoilItemKey = NAME_None; DisplayedPotItemKey = TEXT("SalePot");
     DisplayedPotInstanceId.Invalidate(); SaleLotId.Invalidate(); SellerController = nullptr;
+	StoredCarnivore = {};
 }
 
 void ABotanicusSalesDisplayActor::FinishSalePotDeposit(ABotanicusPlayerController* Seller, bool bSuppressListed)
@@ -518,7 +524,7 @@ bool ABotanicusSalesDisplayActor::TryDepositQuickBarSalePot(UBotanicusQuickBarCo
         QuickBar->GetSelectedSlotIndex() != SlotIndex || !Slot.CarriedState.bHasSalePotState)
     { TraceDeposit(Seller, this, ExpectedInstanceId, Plant, TEXT("reject"), TEXT("source_changed_or_busy")); return false; }
     TGuardValue<bool> Reservation(bSalePotTransferInProgress, true);
-    if (!AssignSalePotState(Slot.CarriedState.SaleSoilItemKey, Plant, Seller, Slot.ItemKey, Slot.InstanceId))
+    if (!AssignSalePotState(Slot.CarriedState.SaleSoilItemKey, Plant, Seller, Slot.ItemKey, Slot.InstanceId, Slot.CarriedState.SaleCarnivore))
     { TraceDeposit(Seller, this, ExpectedInstanceId, Plant, TEXT("reject"), TEXT("invalid_or_occupied_destination")); return false; }
     // No callbacks, sound or cosmetic event before the association and exact source are verified.
     TraceDeposit(Seller, this, ExpectedInstanceId, Plant, TEXT("transfer"), TEXT("destination_registered"));
@@ -538,7 +544,7 @@ bool ABotanicusSalesDisplayActor::TryMountSalePot(ABotanicusSalePotActor* SalePo
         !SalePot->GetIsReplicated() || SalePot->GetWorld() != GetWorld() || SalePot->GetQuantity() != 1 ||
         SalePot->ActorHasTag(TEXT("BotanicusPlacementPreview")) || SalePot->ActorHasTag(TEXT("BotanicusEquippedPreview"))) return false;
     TGuardValue<bool> Reservation(bSalePotTransferInProgress, true);
-    if (!AssignSalePotState(SalePot->GetSoilItemKey(), SalePot->GetPlantItemKey(), Seller, SalePot->GetItemKey(), FGuid())) return false;
+    if (!AssignSalePotState(SalePot->GetSoilItemKey(), SalePot->GetPlantItemKey(), Seller, SalePot->GetItemKey(), FGuid(), SalePot->GetSaleCarnivoreState())) return false;
     const FGuid Id = DisplayedPotInstanceId; const FName Plant = DisplayedPlantItemKey;
     TraceDeposit(Seller, this, Id, Plant, TEXT("transfer"), TEXT("world_pot_registered"));
     if (!SalePot->Destroy())
@@ -607,14 +613,35 @@ bool ABotanicusSalesDisplayActor::CompleteVisitorPurchase(
 	return true;
 }
 
+FBotanicusCarnivoreState ABotanicusSalesDisplayActor::GetSaleCarnivoreState() const
+{
+	return IsValid(CommercialCarnivore) ? CommercialCarnivore->GetSavedCarnivoreState() : StoredCarnivore;
+}
+
+bool ABotanicusSalesDisplayActor::IsPlantAvailableToBuy() const
+{
+	if (DisplayedPlantItemKey.IsNone())
+		return false;
+	const auto* Item = GetDisplayedPlantDefinition();
+	return Item && (Item->PlantTypeTag != TEXT("Carnivore") ||
+		(IsValid(CommercialCarnivore) && GetSaleCarnivoreState().IsCalmAndRooted(GetWorld()->GetTimeSeconds())));
+}
+
+void ABotanicusSalesDisplayActor::EndPlay(EEndPlayReason::Type Reason)
+{
+	ABotanicusCommercialCarnivore::Remove(CommercialCarnivore);
+	Super::EndPlay(Reason);
+}
+
 bool ABotanicusSalesDisplayActor::TryReserveForVisitor(
 	ABotanicusVisitorCharacter* Visitor)
 {
-    if(HasAuthority() && IsShelfSlot() && !IsValid(SellerController))SellerController=Cast<ABotanicusPlayerController>(GetWorld()->GetFirstPlayerController());
+	if (HasAuthority() && !IsValid(SellerController) && (IsShelfSlot() || GetSaleCarnivoreState().IsSet()))
+		SellerController = Cast<ABotanicusPlayerController>(GetWorld()->GetFirstPlayerController());
 
 	if (!HasAuthority() ||
 		!IsValid(Visitor) ||
-		DisplayedPlantItemKey.IsNone() ||
+		!IsPlantAvailableToBuy() ||
 		bPlantTakenByVisitor ||
 		!IsValid(SellerController) ||
 		IsValid(ActiveVisitor))
@@ -632,8 +659,7 @@ bool ABotanicusSalesDisplayActor::TryReserveForVisitor(
 bool ABotanicusSalesDisplayActor::IsAvailableForVisitorBrowsing(
 	const ABotanicusVisitorCharacter* Visitor) const
 {
-	return !DisplayedPlantItemKey.IsNone() &&
-		!bPlantTakenByVisitor &&
+	return IsPlantAvailableToBuy() && !bPlantTakenByVisitor &&
 		(!IsValid(ActiveVisitor.Get()) ||
 			ActiveVisitor.Get() == Visitor);
 }
@@ -643,7 +669,7 @@ bool ABotanicusSalesDisplayActor::TakeReservedPlantForVisitor(
 {
 	if (!HasAuthority() ||
 		Visitor != ActiveVisitor ||
-		DisplayedPlantItemKey.IsNone() ||
+		!IsPlantAvailableToBuy() ||
 		bPlantTakenByVisitor)
 	{
 		return false;
@@ -735,7 +761,7 @@ bool ABotanicusSalesDisplayActor::
 	CanRetrieveDisplayedSalePot() const
 {
 	return !DisplayedPlantItemKey.IsNone() &&
-		!bPlantTakenByVisitor;
+		!bPlantTakenByVisitor && !GetSaleCarnivoreState().bOutside;
 }
 
 bool ABotanicusSalesDisplayActor::
@@ -829,6 +855,7 @@ bool ABotanicusSalesDisplayActor::TryRetrieveDisplayedSalePot(
 		? FName(TEXT("PottingSoil"))
 		: DisplayedSoilItemKey;
 	State.SalePlantItemKey = DisplayedPlantItemKey;
+	State.SaleCarnivore = GetSaleCarnivoreState().ForTransport(FBotanicusCarnivoreState::ReadTransportMinute(GetWorld()));
     const auto PickupVisual=UBotanicusJuiceWorldSubsystem::CapturePickupVisual(this,true);
     const FName PickupKey=DisplayedPotItemKey;
 	int32 AddedSlotIndex = INDEX_NONE;
@@ -873,13 +900,15 @@ bool ABotanicusSalesDisplayActor::TryRetrieveDisplayedSalePot(
 void ABotanicusSalesDisplayActor::RestoreDisplayedPlant(
 	FName InDisplayedPlantItemKey,
 	FName InDisplayedSoilItemKey,
-	FName InDisplayedPotItemKey)
+	FName InDisplayedPotItemKey, const FBotanicusCarnivoreState& InCarnivore)
 {
 	if (!HasAuthority())
 	{
 		return;
 	}
+	ABotanicusCommercialCarnivore::Remove(CommercialCarnivore);
 	DisplayedPlantItemKey = InDisplayedPlantItemKey;
+	StoredCarnivore = InCarnivore;
 	DisplayedSoilItemKey = DisplayedPlantItemKey.IsNone()
 		? NAME_None
 		: InDisplayedSoilItemKey.IsNone()
@@ -1000,6 +1029,7 @@ void ABotanicusSalesDisplayActor::RefreshVisuals()
 		Plants
 			? Plants->FindPlantByHarvestItem(DisplayedPlantItemKey)
 			: nullptr;
+	const bool bCarnivore = PlantDefinition && PlantDefinition->bIsCarnivorous;
 	UStaticMesh* MaturePlantMesh =
 		PlantDefinition && !PlantDefinition->MatureGrowthMesh.IsNull()
 			? PlantDefinition->MatureGrowthMesh.LoadSynchronous()
@@ -1010,7 +1040,7 @@ void ABotanicusSalesDisplayActor::RefreshVisuals()
 	if (PlantVisual)
 	{
 		PlantVisual->SetVisibility(
-			bHasPlant && !bPlantTakenByVisitor);
+			bHasPlant && !bPlantTakenByVisitor && !bCarnivore);
 		float StemHeight = 80.0f;
 		FVector FoliageShape;
 		GetMatureDisplayedPlantShape(
@@ -1164,7 +1194,7 @@ void ABotanicusSalesDisplayActor::RefreshVisuals()
 	if (StemVisual)
 	{
 		StemVisual->SetVisibility(
-			bHasPlant && !bPlantTakenByVisitor &&
+			bHasPlant && !bPlantTakenByVisitor && !bCarnivore &&
 			MaturePlantMesh == nullptr);
 		StemVisual->SetRelativeLocation(FVector(
 			0.0f,
@@ -1187,6 +1217,10 @@ void ABotanicusSalesDisplayActor::RefreshVisuals()
 					0.0f,
 					DisplayedPlantBaseHeight + StemHeight));
 	}
+	ABotanicusCommercialCarnivore::Sync(*this, CommercialCarnivore, PlantDefinition, StoredCarnivore,
+		GetSalePotPlacementTransform().TransformPosition(FVector(0., 0., DisplayedPlantBaseHeight)), bPlantTakenByVisitor);
+	if (!bHasPlant)
+		StoredCarnivore = {};
 	if (OccupiedDisplayWidget && bHasPlant)
 	{
 		const float SlotHeight = SalePotSlot

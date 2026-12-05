@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Sales/BotanicusSalePotActor.h"
+#include "Sales/BotanicusCommercialCarnivore.h"
 #include "UI/BotanicusPlantContextSubsystem.h"
 #include "Audio/BotanicusAudioWorldSubsystem.h"
 
@@ -249,6 +250,7 @@ void ABotanicusSalePotActor::GetLifetimeReplicatedProps(
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ABotanicusSalePotActor, SoilItemKey);
 	DOREPLIFETIME(ABotanicusSalePotActor, PlantItemKey);
+	DOREPLIFETIME(ABotanicusSalePotActor, CommercialCarnivore);
 	DOREPLIFETIME(ABotanicusSalePotActor, SoilFillProgress);
 }
 
@@ -346,10 +348,12 @@ void ABotanicusSalePotActor::BeginPrimaryUse(AActor* Interactor)
 			TEXT("Ce terreau n'est pas compatible avec cette plante."));
 		return;
 	}
-	if (!QuickBar->ConsumeSelectedItem(1))
-	{
+	const auto Carried = QuickBar->GetSelectedSlot().CarriedState.SaleCarnivore;
+	if (Plant->bIsCarnivorous && (!Carried.IsSet() || Carried.bOutside || !Carried.PlantId.IsValid()))
 		return;
-	}
+	if (!QuickBar->ConsumeSelectedItem(1))
+		return;
+	StoredCarnivore = Carried;
 	PlantItemKey = SelectedKey;
 	UBotanicusAudioWorldSubsystem::Emit(this, TEXT("Prepared"), GetActorLocation());
 	RefreshVisuals();
@@ -394,14 +398,16 @@ void ABotanicusSalePotActor::EndPrimaryUse(AActor* Interactor)
 
 void ABotanicusSalePotActor::RestoreSalePotState(
 	FName InSoilItemKey,
-	FName InPlantItemKey)
+	FName InPlantItemKey, const FBotanicusCarnivoreState& InCarnivore)
 {
 	if (!HasAuthority())
 	{
 		return;
 	}
+	ABotanicusCommercialCarnivore::Remove(CommercialCarnivore);
 	SoilItemKey = InSoilItemKey;
 	PlantItemKey = InPlantItemKey;
+	StoredCarnivore = InCarnivore;
 	SoilFillProgress = 0.0f;
 	PrimaryUseMode = EPrimaryUseMode::None;
 	RefreshVisuals();
@@ -609,10 +615,14 @@ void ABotanicusSalePotActor::RefreshVisuals()
 		PlantDefinition && !PlantDefinition->MatureGrowthMesh.IsNull()
 			? PlantDefinition->MatureGrowthMesh.LoadSynchronous()
 			: nullptr;
+	const bool bCarnivore = PlantDefinition && PlantDefinition->bIsCarnivorous;
+	const FVector2D Offset = GetConfiguredSoilHorizontalOffset();
+	ABotanicusCommercialCarnivore::Sync(*this, CommercialCarnivore, PlantDefinition, StoredCarnivore,
+		GetActorTransform().TransformPosition(FVector(Offset.X, Offset.Y, GetConfiguredSoilMaximumHeight())), false);
 	RefreshSoilVisual();
 	if (PlantVisual)
 	{
-		PlantVisual->SetVisibility(IsReadyForSale());
+		PlantVisual->SetVisibility(IsReadyForSale() && !bCarnivore);
 		const float PlantBaseHeight =
 			GetConfiguredSoilMaximumHeight();
 		if (MaturePlantMesh)
@@ -680,7 +690,7 @@ void ABotanicusSalePotActor::RefreshVisuals()
 		const float PlantBaseHeight =
 			GetConfiguredSoilMaximumHeight();
 		StemVisual->SetVisibility(
-			IsReadyForSale() && MaturePlantMesh == nullptr);
+			IsReadyForSale() && !bCarnivore && MaturePlantMesh == nullptr);
 		StemVisual->SetRelativeLocation(FVector(
 			0.0f,
 			0.0f,
@@ -786,6 +796,22 @@ void ABotanicusSalePotActor::SendInteractorMessage(
 	{
 		Controller->ClientMessage(Message);
 	}
+}
+
+FBotanicusCarnivoreState ABotanicusSalePotActor::GetSaleCarnivoreState() const
+{
+	return IsValid(CommercialCarnivore) ? CommercialCarnivore->GetSavedCarnivoreState() : StoredCarnivore;
+}
+
+bool ABotanicusSalePotActor::HasEscapedSaleCarnivore() const
+{
+	return GetSaleCarnivoreState().bOutside;
+}
+
+void ABotanicusSalePotActor::EndPlay(EEndPlayReason::Type Reason)
+{
+	ABotanicusCommercialCarnivore::Remove(CommercialCarnivore);
+	Super::EndPlay(Reason);
 }
 
 void ABotanicusSalePotActor::OnRep_SalePotState()

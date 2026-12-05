@@ -576,7 +576,8 @@ void UBotanicusQuickBarComponent::SelectSlot(int32 SlotIndex)
 		return;
 	}
 
-	if(auto* Tool=GetOwner()->FindComponentByClass<UBotanicusMultiToolComponent>())Tool->NotifyManualSelection();
+	if (auto* Tool = GetOwner()->FindComponentByClass<UBotanicusMultiToolComponent>())
+		Tool->NotifyManualSelection(Slots[SlotIndex].ItemKey == UBotanicusMultiToolComponent::ItemKey());
 	SetSelectedSlotInternal(SlotIndex);
 
 	if (GetOwner() && !GetOwner()->HasAuthority())
@@ -907,7 +908,8 @@ void UBotanicusQuickBarComponent::ServerSelectSlot_Implementation(int32 SlotInde
 		(!BotanicusController ||
 		 !BotanicusController->IsMovingWorldItemOutsideInventory()))
 	{
-		if(auto* Tool=GetOwner()->FindComponentByClass<UBotanicusMultiToolComponent>())Tool->NotifyManualSelection();
+		if (auto* Tool = GetOwner()->FindComponentByClass<UBotanicusMultiToolComponent>())
+			Tool->NotifyManualSelection(Slots[SlotIndex].ItemKey == UBotanicusMultiToolComponent::ItemKey());
 		SetSelectedSlotInternal(SlotIndex);
 	}
 }

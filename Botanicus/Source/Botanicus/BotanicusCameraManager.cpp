@@ -4,21 +4,36 @@
 #include "BotanicusCameraManager.h"
 #include "GameFramework/PlayerController.h"
 #include "BotanicusCharacter.h"
+#include "Environment/BotanicusGameplayPostProcessEffects.h"
+#include "UObject/ConstructorHelpers.h"
 
 ABotanicusCameraManager::ABotanicusCameraManager()
 {
 	// set the min/max pitch
 	ViewPitchMin = -70.0f;
 	ViewPitchMax = 80.0f;
+
+	static ConstructorHelpers::FObjectFinderOptional<UBotanicusGameplayPostProcessEffects> Catalog(
+		TEXT("/Game/Botanicus/Data/PostProcess/DA_BotanicusGameplayPostProcessEffects.DA_BotanicusGameplayPostProcessEffects"));
+	GameplayEffects = Catalog.Get();
 }
 
 void ABotanicusCameraManager::UpdateCamera(float DeltaTime)
 {
-	if (const auto* Character = Cast<ABotanicusCharacter>(PCOwner ? PCOwner->GetPawn() : nullptr);
-		Character && Character->IsLocallyControlled() && Character->IsEmoteCameraInUse())
+	auto* Character = Cast<ABotanicusCharacter>(PCOwner ? PCOwner->GetPawn() : nullptr);
+	const bool bLocalEmote = Character && Character->IsLocallyControlled() && Character->IsEmoteCameraInUse();
+	if (bLocalEmote)
 	{
 		// Keep the cinematic view out of the engine's normal client camera updates.
 		bShouldSendClientSideCameraUpdate = false;
 	}
 	Super::UpdateCamera(DeltaTime);
+
+	if (bLocalEmote && GetViewTarget() == Character)
+	{
+		FPostProcessSettings DepthOfField;
+		if (Character->BuildEmoteDepthOfField(GetCameraCacheView(), DeltaTime, DepthOfField))
+			AddCachedPPBlend(DepthOfField, 1.f, VTBlendOrder_Override);
+	}
+	ApplyGameplayPostProcessEffects();
 }

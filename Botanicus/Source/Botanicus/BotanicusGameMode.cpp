@@ -1,6 +1,10 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "BotanicusGameMode.h"
+#include "GameFramework/PlayerStart.h"
+#include "Growing/BotanicusCarnivorePrototype.h"
+#include "Growing/BotanicusPlantSubsystem.h"
+#include "Hunting/BotanicusHuntingRifle.h"
 #include "Delivery/BotanicusBotanistBookActor.h"
 #include "Growing/BotanicusPlanterSoil.h"
 #include "Tools/BotanicusMultiToolComponent.h"
@@ -27,6 +31,7 @@
 #include "Sales/BotanicusSalesDisplayActor.h"
 #include "Sales/BotanicusSalesShelfActor.h"
 #include "Sales/BotanicusSalePotActor.h"
+#include "Sales/BotanicusCommercialCarnivore.h"
 #include "Sales/BotanicusCashRegisterActor.h"
 #include "Storage/BotanicusStorageShelfActor.h"
 #include "Engine/LocalPlayer.h"
@@ -46,6 +51,47 @@
 namespace
 {
 	const FName PurchasedBuildingTag(TEXT("BotanicusPurchasedBuilding"));
+	const FName CarnivoreValidationContainerTag(TEXT("CarnivoreValidationContainer"));
+
+	// Legacy saves contain the class and pose, but no tag identifying these
+	// level props. Match only the untouched fixtures at either authored station.
+	bool IsLegacyCarnivoreValidationFixture(const FBotanicusSavedWorldItem& Item)
+	{
+		if (Item.Quantity != 1 || !Item.Transform.GetScale3D().Equals(FVector::OneVector, .001))
+			return false;
+
+		const auto IsAtStation = [&Item](const FVector& Location, double Yaw)
+		{
+			return Item.Transform.GetLocation().Equals(Location, .02) &&
+				Item.Transform.Rotator().Equals(FRotator(0., Yaw, 0.), .001);
+		};
+		const FString ClassPath = Item.ActorClass.ToString();
+		if (Item.ItemKey == TEXT("PlantPot") &&
+			ClassPath == TEXT("/Game/Botanicus/blueprints/BP_Item_PlantPot.BP_Item_PlantPot_C"))
+		{
+			return Item.bPlantPotHasSoil && Item.SoilFillLevels == TArray<float>{1.f} &&
+				Item.PlantKey.IsNone() && !Item.PlantCarnivore.IsSet() &&
+				Item.PlantWaterLevel == .5f && Item.PlantGrowthProgress == 0.f &&
+				Item.PlantCareScore == 0.f && Item.PlantWateringCount == 0 &&
+				(IsAtStation(FVector(-7881.721358, -4208.252506, 102.07), -8.335808) ||
+				 IsAtStation(FVector(-7961.721358, -7238.252506, 172.07), -88.335808));
+		}
+		if (Item.ItemKey == TEXT("PreparationPlanter2") &&
+			ClassPath == TEXT("/Game/Botanicus/blueprints/Planters/BP_Item_PreparationPlanter2.BP_Item_PreparationPlanter2_C"))
+		{
+			return Item.MultiPlanterSoilUnits == 2 &&
+				Item.SoilFillLevels == TArray<float>{1.f, 1.f, 0.f, 0.f} &&
+				Item.MultiPlanterWaterLevels == TArray<float>{.5f, .5f, 0.f, 0.f} &&
+				Item.MultiPlanterCarnivores.IsEmpty() &&
+				!Item.MultiPlanterPlantKeys.ContainsByPredicate([](FName Key) { return !Key.IsNone(); }) &&
+				!Item.MultiPlanterGrowthProgress.ContainsByPredicate([](float Value) { return Value != 0.f; }) &&
+				!Item.MultiPlanterWateringCounts.ContainsByPredicate([](int32 Count) { return Count != 0; }) &&
+				!Item.MultiPlanterCareScores.ContainsByPredicate([](float Value) { return Value != 0.f; }) &&
+				(IsAtStation(FVector(-7902.742673, -4351.720636, 102.07), -8.335808) ||
+				 IsAtStation(FVector(-8106.660198, -7242.463532, 172.07), -88.335808));
+		}
+		return false;
+	}
 
 }
 
@@ -112,6 +158,8 @@ void ABotanicusGameMode::BeginPlay()
 				2.0f);
 		}
 		bAutosaveReady = true;
+		for (auto It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+			TryGrantCarnivoreRifle(It->Get());
 	}
 }
 
@@ -447,7 +495,64 @@ void ABotanicusGameMode::PostLogin(APlayerController* NewPlayer)
 	if (HasAuthority())
 	{
 		RestorePlayerEconomy(NewPlayer);
+		TryGrantCarnivoreRifle(NewPlayer);
 	}
+}
+
+void ABotanicusGameMode::TryGrantCarnivoreRifle(APlayerController* EligiblePlayer)
+{
+	auto* Shop = GetGameState<ABotanicusGameState>();
+	auto* Hunter = EligiblePlayer ? Cast<ABotanicusCharacter>(EligiblePlayer->GetPawn()) : nullptr;
+	auto* Inventory = Hunter ? Hunter->GetQuickBarComponent() : nullptr;
+	if (!HasAuthority() || !bAutosaveReady || !Shop || !Inventory || Shop->HasGrantedCarnivoreRifle() ||
+		!UBotanicusPlantSubsystem::AreCarnivoresUnlocked(GetWorld(), false))
+		return;
+
+	const FName ItemKey = ABotanicusHuntingRifle::RifleKey();
+	int32 Added = INDEX_NONE;
+	if (!Inventory->AddItem(ItemKey, 1, Added))
+	{
+		const auto* Item = ABotanicusHuntingRifle::FindItem(ItemKey);
+		auto* RifleClass = Item->WorldActorClass.LoadSynchronous();
+		if (!RifleClass)
+			return;
+		FActorSpawnParameters Spawn;
+		Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButDontSpawnIfColliding;
+		const FVector At = Hunter->GetActorLocation() + Hunter->GetActorForwardVector() * 105.f - FVector(0., 0., 40.);
+		auto* Rifle = GetWorld()->SpawnActor<ABotanicusHuntingRifle>(RifleClass, At, Hunter->GetActorRotation(), Spawn);
+		if (!Rifle)
+			return;
+		Rifle->InitializePlacedItem(ItemKey);
+	}
+	Shop->SetCarnivoreRifleGranted(true);
+	ScheduleInventoryAutosave();
+	EligiblePlayer->ClientMessage(NSLOCTEXT("Carnivore", "SharedRifleReward", "Récompense du magasin : un fusil de chasse offert à l’équipe.").ToString());
+}
+
+AActor* ABotanicusGameMode::ChoosePlayerStart_Implementation(AController* Player)
+{
+	if (UWorld* World = GetWorld())
+		if (APlayerStart* Start = BotanicusCarnivorePrototype::FindValidationStart(*World))
+			return Start;
+	return Super::ChoosePlayerStart_Implementation(Player);
+}
+
+APawn* ABotanicusGameMode::SpawnDefaultPawnAtTransform_Implementation(AController* NewPlayer, const FTransform& SpawnTransform)
+{
+	if (!BotanicusCarnivorePrototype::IsValidationWorld(GetWorld()))
+		return Super::SpawnDefaultPawnAtTransform_Implementation(NewPlayer, SpawnTransform);
+
+	// The PIE start authored on this map can be inside the floor collision,
+	// and several players may join before the first pawn has left the lane.
+	const FVector Offsets[] = {{0., 0., 85.}, {0., 110., 85.}, {0., -110., 85.}, {-110., 0., 85.}};
+	for (const FVector& Offset : Offsets)
+	{
+		FTransform Candidate = SpawnTransform;
+		Candidate.AddToTranslation(SpawnTransform.GetRotation().RotateVector(Offset));
+		if (APawn* Pawn = Super::SpawnDefaultPawnAtTransform_Implementation(NewPlayer, Candidate))
+			return Pawn;
+	}
+	return Super::SpawnDefaultPawnAtTransform_Implementation(NewPlayer, SpawnTransform);
 }
 
 void ABotanicusGameMode::RestartPlayer(AController* NewPlayer)
@@ -458,6 +563,8 @@ void ABotanicusGameMode::RestartPlayer(AController* NewPlayer)
 	{
 		RestorePlayerInventory(NewPlayer);
 		RestorePlayerEconomy(NewPlayer);
+		if (auto* Player = Cast<APlayerController>(NewPlayer))
+			TryGrantCarnivoreRifle(Player);
 		if (bAutosaveReady)
 		{
 			EnsureStarterFixtures(NewPlayer);
@@ -535,6 +642,7 @@ bool ABotanicusGameMode::BotanicusSaveNow()
 		World->GetGameState<ABotanicusGameState>())
 	{
 		CurrentSaveGame->bElectricWhipUnlocked=BotanicusGameState->IsElectricWhipUnlocked();
+		CurrentSaveGame->bGrantedCarnivoreRifle = BotanicusGameState->HasGrantedCarnivoreRifle();
 		CurrentSaveGame->SharedFunds =
 			BotanicusGameState->GetSharedFunds();
 		CurrentSaveGame->MainShopLevel =
@@ -695,9 +803,14 @@ bool ABotanicusGameMode::BotanicusSaveNow()
 		 ItemIt;
 		 ++ItemIt)
 	{
+		if ((ItemIt->IsA<ABotanicusHuntingRifle>() || ItemIt->IsA<ABotanicusMeatBlockout>()) && !ItemIt->GetIsReplicated())
+			continue;
+		if (const auto* Rifle = Cast<ABotanicusHuntingRifle>(*ItemIt); Rifle && Rifle->IsValidationPickup())
+			continue;
 		if (!IsValid(*ItemIt) ||
 			ItemIt->IsActorBeingDestroyed() ||
 			ItemIt->IsA<ABotanicusCashRegisterActor>() ||
+			ItemIt->IsA<ABotanicusCommercialCarnivore>() ||
 			(ItemIt->IsA<ABotanicusBotanistBookActor>() && !ABotanicusStorageShelfActor::IsStoredWorldItem(*ItemIt)) ||
 			ItemIt->GetItemKey() == ABotanicusComputerActor::LegacyItemKey() ||
             ((ItemIt->GetItemKey() == TEXT("PottingSoil") ||
@@ -709,7 +822,8 @@ bool ABotanicusGameMode::BotanicusSaveNow()
             (Cast<ABotanicusSalesDisplayActor>(*ItemIt) &&
                 (Cast<ABotanicusSalesDisplayActor>(*ItemIt)->IsShelfSlot() ||
                  !Cast<ABotanicusSalesDisplayActor>(*ItemIt)->IsDurableSaleDestination())) ||
-			ItemIt->ActorHasTag(TEXT("BotanicusPlacementPreview")))
+			ItemIt->ActorHasTag(TEXT("BotanicusPlacementPreview")) ||
+			ItemIt->ActorHasTag(CarnivoreValidationContainerTag))
 		{
 			continue;
 		}
@@ -717,7 +831,8 @@ bool ABotanicusGameMode::BotanicusSaveNow()
 		FBotanicusSavedWorldItem& SavedItem =
 			CurrentSaveGame->WorldItems.AddDefaulted_GetRef();
 		SavedItem.ActorClass = FSoftClassPath(ItemIt->GetClass());
-		SavedItem.Transform = ItemIt->GetActorTransform();
+		const auto* Meat = Cast<ABotanicusMeatBlockout>(*ItemIt);
+		SavedItem.Transform = Meat ? Meat->GetHuntingSaveTransform() : ItemIt->GetActorTransform();
 		SavedItem.ItemKey = ItemIt->GetItemKey();
 		SavedItem.Quantity = ItemIt->GetQuantity();
 		if (ItemIt->IsA<ABotanicusBotanistBookActor>())
@@ -762,6 +877,11 @@ bool ABotanicusGameMode::BotanicusSaveNow()
 					Slot.bElementalDead);
 				SavedItem.MultiPlanterDiseaseStates.Add(
 					Slot.DiseaseState);
+				if (Slot.Carnivore.IsSet())
+				{
+					SavedItem.MultiPlanterCarnivores.SetNum(SavedItem.MultiPlanterPlantKeys.Num());
+					SavedItem.MultiPlanterCarnivores.Last() = MultiPlanter->GetSavedCarnivoreState(SavedItem.MultiPlanterPlantKeys.Num() - 1);
+				}
 			}
 		}
 		else if (const ABotanicusPlantPotActor* PlantPot =
@@ -769,6 +889,7 @@ bool ABotanicusGameMode::BotanicusSaveNow()
 		{
 			SavedItem.SoilFillLevels = PlantPot->GetSoilLevels();
 			SavedItem.bPlantPotHasSoil = PlantPot->HasSoil();
+			SavedItem.PlantCarnivore = PlantPot->GetSavedCarnivoreState();
 			SavedItem.PlantKey = PlantPot->GetPlantKey();
 			SavedItem.PlantWaterLevel = PlantPot->GetWaterLevel();
 			SavedItem.PlantGrowthProgress =
@@ -788,6 +909,7 @@ bool ABotanicusGameMode::BotanicusSaveNow()
             SavedItem.SaleLotId=SalesDisplay->GetSaleLotId();SavedItem.DisplayedPotInstanceId=SalesDisplay->GetDisplayedPotInstanceId();
 			SavedItem.DisplayedPlantItemKey =
 				SalesDisplay->GetDisplayedPlantItemKey();
+			SavedItem.SaleCarnivore = SalesDisplay->GetSaleCarnivoreState();
 			SavedItem.DisplayedSoilItemKey =
 				SalesDisplay->GetDisplayedSoilItemKey();
 			SavedItem.DisplayedPotItemKey =
@@ -807,6 +929,7 @@ bool ABotanicusGameMode::BotanicusSaveNow()
 				SalePot->GetSoilItemKey();
 			SavedItem.SalePotPlantItemKey =
 				SalePot->GetPlantItemKey();
+			SavedItem.SaleCarnivore = SalePot->GetSaleCarnivoreState();
 		}
 	}
 
@@ -984,6 +1107,7 @@ void ABotanicusGameMode::InitializeSharedEconomy()
     for(const auto& Inventory:CurrentSaveGame->PlayerInventories)
         for(const auto& Slot:Inventory.Slots)if(!Slot.IsEmpty())bUnlockWhip|=UBotanicusMultiToolComponent::IsRobotItem(this,Slot.ItemKey);
     if(bUnlockWhip)BotanicusGameState->UnlockElectricWhip();
+	BotanicusGameState->SetCarnivoreRifleGranted(CurrentSaveGame->bGrantedCarnivoreRifle);
 	int32 RestoredSharedFunds = 2000;
 	if (CurrentSaveGame->SaveVersion >= 10 &&
 		CurrentSaveGame->SharedFunds >= 0)
@@ -1150,6 +1274,8 @@ void ABotanicusGameMode::RestoreWorldState()
 		 ItemIt;
 		 ++ItemIt)
 	{
+		if (const auto* Rifle = Cast<ABotanicusHuntingRifle>(*ItemIt); Rifle && Rifle->IsValidationPickup())
+			continue;
 		ExistingWorldItems.Add(*ItemIt);
 	}
 	for (AActor* ExistingWorldItem : ExistingWorldItems)
@@ -1162,11 +1288,13 @@ void ABotanicusGameMode::RestoreWorldState()
 		}
 	}
 
+	const bool bBuildingTest = UGameplayStatics::GetCurrentLevelName(World) == TEXT("Lvl_BuildingTest");
 	int32 RestoredWorldItemCount = 0;
 	for (const FBotanicusSavedWorldItem& SavedItem :
 		 CurrentSaveGame->WorldItems)
 	{
-		if (IsSavedBotanistBook(SavedItem) || SavedItem.ActorClass.IsNull())
+		if (IsSavedBotanistBook(SavedItem) || SavedItem.ActorClass.IsNull() ||
+			(bBuildingTest && IsLegacyCarnivoreValidationFixture(SavedItem)))
 		{
 			continue;
 		}
@@ -1300,10 +1428,7 @@ void ABotanicusGameMode::RestoreWorldState()
 		if (ItemClass == ABotanicusDeliveryParcelActor::StaticClass())
 			ItemClass = ABotanicusDeliveryParcelActor::ResolveParcelClass(*World, SavedItem.ItemKey,
 				SavedItem.Quantity, SavedItem.ParcelPackaging);
-		AActor* RestoredItem = World->SpawnActor<AActor>(
-			ItemClass,
-			SavedItem.Transform,
-			SpawnParameters);
+		AActor* RestoredItem = World->SpawnActor<AActor>(ItemClass, SavedItem.Transform, SpawnParameters);
 		if (!RestoredItem)
 		{
 			continue;
@@ -1396,6 +1521,8 @@ void ABotanicusGameMode::RestoreWorldState()
 							? SavedItem.
 								MultiPlanterElementalDead[Index]
 							: false;
+					if (SavedItem.MultiPlanterCarnivores.IsValidIndex(Index))
+						Slot.Carnivore = SavedItem.MultiPlanterCarnivores[Index];
 					Slot.DiseaseState =
 						CurrentSaveGame->SaveVersion >= 31 &&
 						SavedItem.MultiPlanterDiseaseStates.IsValidIndex(Index)
@@ -1419,7 +1546,8 @@ void ABotanicusGameMode::RestoreWorldState()
 					SavedItem.bPlantElementalDead,
 					CurrentSaveGame->SaveVersion >= 31
 						? SavedItem.PlantDiseaseState
-						: FBotanicusPlantDiseaseState());
+						: FBotanicusPlantDiseaseState(),
+					SavedItem.PlantCarnivore);
                 PlantPot->RestoreSoilLevels(SavedItem.SoilFillLevels);
 				PlantPot->RestoreWateringCount(
 					SavedItem.PlantWateringCount);
@@ -1434,7 +1562,7 @@ void ABotanicusGameMode::RestoreWorldState()
 						: FName(TEXT("PottingSoil")),
 					CurrentSaveGame->SaveVersion >= 26
 						? SavedItem.DisplayedPotItemKey
-						: FName(TEXT("SalePot")));
+						: FName(TEXT("SalePot")), SavedItem.SaleCarnivore);
                 SalesDisplay->RestoreSaleLotId(SavedItem.SaleLotId);SalesDisplay->RestoreDisplayedPotInstanceId(SavedItem.DisplayedPotInstanceId);
 			}
             else if(auto* Shelf=Cast<ABotanicusSalesShelfActor>(PlacedItem))Shelf->RestoreSlots(SavedItem.SalesShelfSlots);
@@ -1449,7 +1577,7 @@ void ABotanicusGameMode::RestoreWorldState()
 			{
 				SalePot->RestoreSalePotState(
 					SavedItem.SalePotSoilItemKey,
-					SavedItem.SalePotPlantItemKey);
+					SavedItem.SalePotPlantItemKey, SavedItem.SaleCarnivore);
 			}
 		}
 		else if (ABotanicusLargeEquipmentActor* Equipment =
@@ -1639,6 +1767,7 @@ void ABotanicusGameMode::CapturePlayerInventory(
 			BotanicusController->GetCarriedTransplantWateringCount();
 		SavedInventory->bCarriedTransplantElementalDead =
 			BotanicusController->IsCarriedTransplantElementalDead();
+		SavedInventory->CarriedTransplantCarnivore = BotanicusController->GetCarriedTransplantCarnivore();
 	}
 	if (const APawn* Pawn = Controller->GetPawn())
 	{
@@ -1726,7 +1855,8 @@ void ABotanicusGameMode::RestorePlayerInventory(AController* Controller)
 			SavedInventory->CarriedTransplantGrowth,
 			SavedInventory->CarriedTransplantCare,
 			SavedInventory->CarriedTransplantWateringCount,
-			SavedInventory->bCarriedTransplantElementalDead);
+			SavedInventory->bCarriedTransplantElementalDead,
+			SavedInventory->CarriedTransplantCarnivore);
 	}
 	// Always ensure that every player owns the cutter required to open
 	// delivery cartons. This also repairs version-16 saves made before the

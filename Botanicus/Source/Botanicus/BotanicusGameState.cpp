@@ -35,9 +35,11 @@ void ABotanicusGameState::Tick(float DeltaSeconds)
 		GetDefault<UBotanicusIllegalTradeSettings>();
 	const float ShopOpenMinute = IllegalSettings ? IllegalSettings->ShopOpenMinute : 480.0f;
 	const float ShopCloseMinute = IllegalSettings ? IllegalSettings->ShopCloseMinute : 1140.0f;
+	const float ClockStep = FMath::Max(0.f, DeltaSeconds);
+	ElapsedGameMinutes += ClockStep;
 	DayTimeMinutes =
 		FMath::Fmod(
-			DayTimeMinutes + FMath::Max(0.0f, DeltaSeconds),
+			DayTimeMinutes + ClockStep,
 			1440.0f);
 	RefreshOutdoorEnvironment();
 	if (DidClockCrossMinute(

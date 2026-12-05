@@ -17,6 +17,12 @@ struct FBotanicusAutomaticWateringNeed;
 class UChildActorComponent;
 class UBotanicusPlantEnvironmentAlertWidget;
 class UBotanicusPlantEnvironmentDebugWidget;
+class ABotanicusCarnivoreBlockout;
+class ABotanicusCarnivoreMobile;
+class UBoxComponent;
+class UBotanicusQuickBarComponent;
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBotanicusCarnivoreVisualEvent, int32, Slot, EBotanicusCarnivoreVisualEvent, Event);
 
 UCLASS()
 class BOTANICUS_API ABotanicusPlantPotActor
@@ -32,6 +38,7 @@ public:
 	ABotanicusPlantPotActor();
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(
@@ -59,11 +66,40 @@ public:
 		float InCareScore,
 		bool bInElementalDead = false,
 		const FBotanicusPlantDiseaseState& InDiseaseState =
-			FBotanicusPlantDiseaseState());
+			FBotanicusPlantDiseaseState(),
+		const FBotanicusCarnivoreState& InCarnivoreState = FBotanicusCarnivoreState());
 
 	/** True only when there is enough soil to plant or repot. */
 	bool HasSoil() const { return IsSoilFull(); }
 	FName GetPlantKey() const { return PlantKey; }
+
+	UFUNCTION(BlueprintPure, Category="Botanicus|Growing|Carnivorous")
+	virtual FBotanicusCarnivoreState GetCarnivoreState(int32 Slot = 0) const;
+	/** Returns a negative value for a slot without a living carnivorous plant. */
+	UFUNCTION(BlueprintPure, Category="Botanicus|Growing|Carnivorous")
+	virtual float GetSatietyRatio(int32 Slot = 0) const;
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="Botanicus|Growing|Carnivorous")
+	bool TryFeedPlant(FName FoodItemId, float Amount, int32 Slot = 0);
+
+	/** An empty prompt keeps the normal planting, watering and harvest prompts. */
+	FText GetCarnivoreFeedingPrompt(AActor* Interactor) const;
+	FText GetAimedCarnivoreHarvestBlockReason(AActor* Interactor) const;
+	FText GetCarnivoreFoodPromptForSlot(AActor* Interactor, int32 Slot, bool bMobile) const;
+	bool HasReservedCarnivore() const;
+	bool IsCarnivoreReserved(int32 Slot) const;
+	FText GetCarnivoreReservationPrompt(AActor* Interactor) const;
+	bool IsShowingCarnivoreWarning(AActor* Interactor) const;
+	FBotanicusCarnivoreState GetSavedCarnivoreState(int32 Slot = 0) const;
+	const FBotanicusPlantDefinition* GetMobileCarnivoreDefinition(int32 Slot) const { return GetCarnivoreDefinition(Slot); }
+	virtual float GetMobileCarnivoreGrowth(int32 Slot) const { return Slot == 0 ? GrowthProgress : 0.f; }
+	bool FeedMobileCarnivore(ABotanicusCarnivoreMobile& Mobile, ABotanicusCharacter& Feeder, int32 Slot, FVector& FoodOrigin);
+	void FinishCarnivoreReturn(ABotanicusCarnivoreMobile& Mobile, int32 Slot);
+	bool IsFeedingItemSelected(const AActor* Interactor) const;
+
+	const ABotanicusCarnivoreBlockout* GetCarnivoreVisual(int32 Slot) const;
+
+	UPROPERTY(BlueprintAssignable, Category="Botanicus|Growing|Carnivorous")
+	FBotanicusCarnivoreVisualEvent OnCarnivoreVisualEvent;
 	float GetWaterLevel() const { return WaterLevel; }
 	float GetGrowthProgress() const { return GrowthProgress; }
 	float GetCareScore() const { return CareScore; }
@@ -119,6 +155,37 @@ public:
 		const FVector& SourceLocation);
 
 protected:
+	void RestoreCarnivore(FBotanicusCarnivoreState& State, const FBotanicusPlantDefinition* Definition, float Growth);
+	bool AdvanceCarnivore(FBotanicusCarnivoreState& State, const FBotanicusPlantDefinition& Definition, float Growth, int32 Slot);
+	bool FeedCarnivore(FBotanicusCarnivoreState& State, const FBotanicusPlantDefinition* Definition,
+		float Growth, int32 Slot, FName FoodItemId, float Amount, UBotanicusQuickBarComponent* Inventory, float& AppliedRatio);
+	virtual bool ApplyCarnivoreFood(FName FoodItemId, float Amount, int32 Slot, UBotanicusQuickBarComponent* Inventory, float& AppliedRatio, bool bMobile = false);
+	virtual FBotanicusCarnivoreState* FindMutableCarnivoreState(int32 Slot);
+	virtual void RefreshCarnivorePresentation();
+	bool CanHarvestCarnivore(int32 Slot) const;
+	bool AddHarvestToInventory(UBotanicusQuickBarComponent& QuickBar, const FBotanicusPlantDefinition& Definition,
+		FName ProductKey, int32 Slot, int32& AddedSlot);
+	FText GetCarnivoreHarvestBlockReason(int32 Slot) const;
+	bool TryMaintainCarnivoreMobile(FBotanicusCarnivoreState& State, const FBotanicusPlantDefinition& Definition, int32 Slot);
+	bool FeedCarnivoreForPlayer(ABotanicusCharacter& Character, int32 Slot, bool bMobile, FVector& FoodOrigin);
+	virtual const FBotanicusPlantDefinition* GetCarnivoreDefinition(int32 Slot) const;
+	virtual int32 ResolveCarnivoreFeedingSlot(AActor* Interactor) const { return 0; }
+	bool TryUseCarnivoreFood(AActor* Interactor, int32 Slot);
+
+	bool UpdateCarnivoreVisual(int32 Slot, const FBotanicusPlantDefinition* Definition, float Growth, bool bLiving);
+	int32 FindCarnivoreAimSlot(const UPrimitiveComponent* Component) const;
+	UFUNCTION(NetMulticast, Reliable)
+	void MulticastCarnivoreMeal(int32 Slot, FVector_NetQuantize10 From);
+
+	UPROPERTY(Transient)
+	TMap<int32, TObjectPtr<ABotanicusCarnivoreBlockout>> CarnivoreVisuals;
+	UPROPERTY(Transient)
+	TMap<int32, TObjectPtr<UBoxComponent>> CarnivoreAimVolumes;
+	UPROPERTY(Transient)
+	TMap<int32, TObjectPtr<ABotanicusCarnivoreMobile>> MobileCarnivores;
+	TMap<int32, double> NextEscapeAttempt;
+	void NotifyCarnivoreChange(int32 Slot, const FBotanicusCarnivoreState& Previous, const FBotanicusCarnivoreState& Current);
+
 	/** Whether this aimed location can currently receive the selected seed. */
 	virtual bool CanPreviewSeedInteractionZone(AActor* Interactor) const;
 	void RefreshSeedInteractionPreview();
@@ -158,7 +225,7 @@ private:
 		EBotanicusPlantElement Element,
 		int32 CompatibleNeighbourCount,
 		int32 IncompatibleNeighbourCount);
-	void RefreshVisuals();
+	virtual void RefreshVisuals();
 	void RefreshInspectionWidget();
 	void SendInteractorMessage(
 		AActor* Interactor,
@@ -166,6 +233,12 @@ private:
 
 	UFUNCTION()
 	void OnRep_GrowingState();
+
+	UFUNCTION()
+	void OnRep_CarnivoreState(const FBotanicusCarnivoreState& Previous);
+
+	UPROPERTY(ReplicatedUsing=OnRep_CarnivoreState)
+	FBotanicusCarnivoreState CarnivoreState;
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UStaticMeshComponent> SoilMesh;

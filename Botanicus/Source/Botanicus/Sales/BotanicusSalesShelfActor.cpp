@@ -101,13 +101,13 @@ bool ABotanicusSalesShelfActor::HasContents() const {for(auto S:Slots)if(IsValid
 TArray<FBotanicusSavedSalesShelfSlot> ABotanicusSalesShelfActor::CaptureSlots() const
 {
     TArray<FBotanicusSavedSalesShelfSlot> Result;
-    for(int32 I=0;I<Capacity;++I){auto& Saved=Result.AddDefaulted_GetRef();if(auto* S=GetSlot(I)){Saved.PlantKey=S->GetDisplayedPlantItemKey();Saved.SoilKey=S->GetDisplayedSoilItemKey();Saved.PotKey=S->GetDisplayedPotItemKey();Saved.SaleLotId=S->GetSaleLotId();Saved.PotInstanceId=S->GetDisplayedPotInstanceId();}}
+    for(int32 I=0;I<Capacity;++I){auto& Saved=Result.AddDefaulted_GetRef();if(auto* S=GetSlot(I)){Saved.PlantKey=S->GetDisplayedPlantItemKey();Saved.SoilKey=S->GetDisplayedSoilItemKey();Saved.PotKey=S->GetDisplayedPotItemKey();Saved.SaleLotId=S->GetSaleLotId();Saved.PotInstanceId=S->GetDisplayedPotInstanceId();Saved.Carnivore=S->GetSaleCarnivoreState();}}
     return Result;
 }
 void ABotanicusSalesShelfActor::RestoreSlots(const TArray<FBotanicusSavedSalesShelfSlot>& Saved)
 {
     if(!HasAuthority())return;EnsureSlots();
-    for(int32 I=0;I<FMath::Min(Capacity,Saved.Num());++I)if(auto* S=GetSlot(I)){S->RestoreDisplayedPlant(Saved[I].PlantKey,Saved[I].SoilKey,Saved[I].PotKey);S->RestoreSaleLotId(Saved[I].SaleLotId);S->RestoreDisplayedPotInstanceId(Saved[I].PotInstanceId);}
+    for(int32 I=0;I<FMath::Min(Capacity,Saved.Num());++I)if(auto* S=GetSlot(I)){S->RestoreDisplayedPlant(Saved[I].PlantKey,Saved[I].SoilKey,Saved[I].PotKey,Saved[I].Carnivore);S->RestoreSaleLotId(Saved[I].SaleLotId);S->RestoreDisplayedPotInstanceId(Saved[I].PotInstanceId);}
 }
 void ABotanicusSalesShelfActor::OnRep_Capacity(){RefreshLayout();}
 void ABotanicusSalesShelfActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const {Super::GetLifetimeReplicatedProps(OutLifetimeProps);DOREPLIFETIME(ABotanicusSalesShelfActor,Capacity);DOREPLIFETIME(ABotanicusSalesShelfActor,Slots);}

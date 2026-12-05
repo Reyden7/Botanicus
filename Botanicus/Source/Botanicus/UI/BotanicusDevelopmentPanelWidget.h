@@ -8,6 +8,8 @@
 
 class ABotanicusPlayerController;
 class UButton;
+class UBorder;
+class UBotanicusGraphicsSettingsWidget;
 class UTextBlock;
 
 /** Separate development-only command panel toggled with N. */
@@ -21,6 +23,7 @@ public:
 	void InitializeWithController(
 		ABotanicusPlayerController* InController);
 	void Refresh();
+	void CloseGraphicsPage();
 
 protected:
 	virtual void NativeOnInitialized() override;
@@ -36,6 +39,15 @@ protected:
 
 private:
 	void BuildLayout();
+
+	UFUNCTION()
+	void OpenGraphicsPage();
+
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> CommandPanel;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UBotanicusGraphicsSettingsWidget> GraphicsPage;
 
 	UFUNCTION()
 	void HandleAddCreditsClicked();

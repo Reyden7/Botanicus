@@ -1,6 +1,9 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Growing/BotanicusPlantSubsystem.h"
+#include "Growing/BotanicusCarnivorePrototype.h"
+#include "BotanicusGameState.h"
+#include "Engine/World.h"
 
 namespace
 {
@@ -84,6 +87,21 @@ void UBotanicusPlantSubsystem::Initialize(
 	{
 		LoadedCatalog = Settings->Catalog.LoadSynchronous();
 	}
+#if WITH_EDITOR
+	DevelopmentCarnivores = LoadObject<UBotanicusPlantCatalog>(nullptr,
+		TEXT("/Game/Botanicus/Data/Tests/DA_CarnivoreTest.DA_CarnivoreTest"));
+	const FName TestPlantKey(TEXT("CarnivoreTest"));
+	const auto* TestPlant = DevelopmentCarnivores ? DevelopmentCarnivores->FindPlant(TestPlantKey) : nullptr;
+	if (TestPlant && TestPlant->MobileCarnivore.IsNull())
+	{
+		// Older validation assets already have accelerated satiety but lack the mobile class.
+		DevelopmentCarnivores = DuplicateObject(DevelopmentCarnivores.Get(), this);
+		for (auto& Plant : DevelopmentCarnivores->Plants)
+			if (Plant.PlantKey == TestPlantKey)
+				Plant.MobileCarnivore = TSoftClassPtr<ABotanicusCarnivoreMobile>(FSoftObjectPath(
+					TEXT("/Game/Botanicus/Carnivores/BP_Carnivore_Blockout_Mobile.BP_Carnivore_Blockout_Mobile_C")));
+	}
+#endif
 
 	const auto AddPlant =
 		[this](const TCHAR* Key,
@@ -155,11 +173,67 @@ void UBotanicusPlantSubsystem::Initialize(
 	AddPlant(TEXT("Noctepine"), TEXT("Noctépine"), EBotanicusPlantElement::Shadow);
 	AddPlant(TEXT("NoctivoraVentouse"), TEXT("Noctivora ventouse"), EBotanicusPlantElement::Shadow);
 	AddPlant(TEXT("OmbraeLuridia"), TEXT("Ombrae luridia"), EBotanicusPlantElement::Shadow);
+
+	AddPlant(TEXT("Dionea"), TEXT("Dionée"), EBotanicusPlantElement::Normal);
+	auto& Dionea = NativeFallbackPlants.Last();
+	Dionea.bIsCarnivorous = true;
+	Dionea.GrowthDurationSeconds = 330.f;
+	Dionea.WaterConsumptionPerSecond = .0015f;
+	Dionea.SmallGrowthMesh.Reset();
+	Dionea.MediumGrowthMesh.Reset();
+	Dionea.LargeGrowthMesh.Reset();
+	Dionea.MatureGrowthMesh.Reset();
+	Dionea.CarnivoreVisual = TSoftClassPtr<ABotanicusCarnivoreBlockout>(FSoftObjectPath(
+		TEXT("/Game/Botanicus/Carnivores/BP_Carnivore_Blockout.BP_Carnivore_Blockout_C")));
+	Dionea.MobileCarnivore = TSoftClassPtr<ABotanicusCarnivoreMobile>(FSoftObjectPath(
+		TEXT("/Game/Botanicus/Carnivores/BP_Carnivore_Blockout_Mobile.BP_Carnivore_Blockout_Mobile_C")));
+	Dionea.Carnivorous.AcceptedFoods.Add(BotanicusCarnivorePrototype::MeatKey(), 45.f);
+	Dionea.Carnivorous.SatietyDrainPerGameHour = 8.f;
+	Dionea.Carnivorous.bCanEscape = true;
+	Dionea.Carnivorous.EscapeThreshold = .05f;
+	Dionea.Carnivorous.EscapeGracePeriod = .75f;
+	const auto* Commercial = LoadObject<UBotanicusPlantCatalog>(nullptr,
+		TEXT("/Game/Botanicus/Data/DA_DioneaCommerce.DA_DioneaCommerce"));
+	if (const auto* Authored = Commercial ? Commercial->FindPlant(Dionea.PlantKey) : nullptr)
+		Dionea = *Authored;
+}
+
+const FBotanicusPlantDefinition* UBotanicusPlantSubsystem::GetValidationCarnivoreDefinition() const
+{
+#if WITH_EDITOR
+	return DevelopmentCarnivores ? DevelopmentCarnivores->FindPlant(TEXT("CarnivoreTest")) : nullptr;
+#else
+	return nullptr;
+#endif
+}
+
+FName UBotanicusPlantSubsystem::CommercialCarnivoreKey()
+{
+	return TEXT("Dionea");
+}
+
+bool UBotanicusPlantSubsystem::AreCarnivoresUnlocked(const UWorld* World, bool bAllowValidation)
+{
+	if (!World)
+		return false;
+	if (bAllowValidation && BotanicusCarnivorePrototype::IsValidationWorld(World))
+		return true;
+	const auto* Instance = World->GetGameInstance();
+	const auto* Plants = Instance ? Instance->GetSubsystem<UBotanicusPlantSubsystem>() : nullptr;
+	const auto* Species = Plants ? Plants->FindPlant(CommercialCarnivoreKey()) : nullptr;
+	const auto* Shop = World->GetGameState<ABotanicusGameState>();
+	return Species && Shop && Species->CarnivoreUnlockShopLevel > 0 &&
+		Shop->GetMainShopLevel() >= Species->CarnivoreUnlockShopLevel;
 }
 
 const FBotanicusPlantDefinition*
 UBotanicusPlantSubsystem::FindPlant(FName PlantKey) const
 {
+#if WITH_EDITOR
+	if (DevelopmentCarnivores && BotanicusCarnivorePrototype::IsValidationWorld(GetWorld()))
+		if (const auto* TestPlant = DevelopmentCarnivores->FindPlant(PlantKey))
+			return TestPlant;
+#endif
 	// Keep the native list as the authoritative whitelist, but let the
 	// designer-authored Data Asset provide the editable gameplay values.
 	const FBotanicusPlantDefinition* NativeDefinition =
@@ -186,6 +260,11 @@ UBotanicusPlantSubsystem::FindPlant(FName PlantKey) const
 const FBotanicusPlantDefinition*
 UBotanicusPlantSubsystem::FindPlantBySeed(FName SeedItemKey) const
 {
+#if WITH_EDITOR
+	if (DevelopmentCarnivores && BotanicusCarnivorePrototype::IsValidationWorld(GetWorld()))
+		if (const auto* TestPlant = DevelopmentCarnivores->FindPlantBySeed(SeedItemKey))
+			return TestPlant;
+#endif
 	const FBotanicusPlantDefinition* NativeDefinition =
 		NativeFallbackPlants.FindByPredicate(
 		[SeedItemKey](const FBotanicusPlantDefinition& Definition)
@@ -205,6 +284,12 @@ UBotanicusPlantSubsystem::FindPlantByHarvestItem(
 	NormalizedKey.RemoveFromEnd(TEXT("_Beautiful"));
 	NormalizedKey.RemoveFromEnd(TEXT("_Exceptional"));
 	const FName BaseHarvestItemKey(*NormalizedKey);
+	if (BotanicusCarnivorePrototype::IsValidationWorld(GetWorld()))
+	{
+		const auto* TestPlant = GetValidationCarnivoreDefinition();
+		if (TestPlant && !BaseHarvestItemKey.IsNone() && TestPlant->HarvestItemKey == BaseHarvestItemKey)
+			return TestPlant;
+	}
 	const FBotanicusPlantDefinition* NativeDefinition =
 		NativeFallbackPlants.FindByPredicate(
 		[BaseHarvestItemKey](

@@ -253,12 +253,20 @@ UMaterialInstanceDynamic* UBotanicusCartonLabelSubsystem::Resolve(FName ItemId, 
 		const auto* BaseCatalog = GetDefault<UBotanicusItemCatalogSettings>()->Catalog.LoadSynchronous();
 		Item = BaseCatalog ? BaseCatalog->FindItem(ItemId) : nullptr;
 	}
-	const auto* Entry = Catalog->Items.Find(ItemId);
+	const auto* LabelDefinitions = Catalog;
+	if (Item && (Item->CatalogTabs & static_cast<int32>(EBotanicusCatalogTab::CarnivoreSeeds)))
+	{
+		static const TSoftObjectPtr<UBotanicusCartonLabelCatalog> CarnivoreLabels(FSoftObjectPath(
+			TEXT("/Game/Botanicus/Carnivores/DA_CarnivoreCartonLabel.DA_CarnivoreCartonLabel")));
+		if (const auto* SpeciesLabels = CarnivoreLabels.LoadSynchronous(); SpeciesLabels && SpeciesLabels->Items.Contains(ItemId))
+			LabelDefinitions = SpeciesLabels;
+	}
+	const auto* Entry = LabelDefinitions->Items.Find(ItemId);
 	FName CategoryId = Entry ? Entry->Category : NAME_None;
 	if (CategoryId.IsNone())
 	{
 		const FString Key = ItemId.ToString();
-		for (const auto& Rule : Catalog->CategoryRules)
+		for (const auto& Rule : LabelDefinitions->CategoryRules)
 		{
 			if (!Rule.ItemIdPrefix.IsEmpty() && Key.StartsWith(Rule.ItemIdPrefix) &&
 				(Rule.PlantTypeTag.IsNone() || (Item && Item->PlantTypeTag == Rule.PlantTypeTag)))
@@ -268,7 +276,7 @@ UMaterialInstanceDynamic* UBotanicusCartonLabelSubsystem::Resolve(FName ItemId, 
 			}
 		}
 	}
-	const auto* Category = Catalog->Categories.Find(CategoryId);
+	const auto* Category = LabelDefinitions->Categories.Find(CategoryId);
 	UTexture2D* Icon = Entry && Entry->CategoryIcon ? Entry->CategoryIcon.Get() : (Category ? Category->CategoryIcon.Get() : nullptr);
 	if (!Icon && Item)
 		Icon = Item->Icon.LoadSynchronous();

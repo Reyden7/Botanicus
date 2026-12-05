@@ -36,6 +36,7 @@ enum class EBotanicusCatalogTab : uint8
 {
 	None = 0 UMETA(Hidden),
 	Seeds = 1 << 0,
+	CarnivoreSeeds = 1 << 5,
 	GardeningTools = 1 << 1,
 	Preparation = 1 << 2,
 	Sales = 1 << 3,

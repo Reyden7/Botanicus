@@ -46,6 +46,9 @@ struct BOTANICUS_API FBotanicusMultiPlantSlotState
 
     // Sampled once on the server and replicated with the slot. Zero for older saves.
     UPROPERTY() FVector PlantPlacementVariation = FVector::ZeroVector;
+
+	UPROPERTY(BlueprintReadOnly, Category="Satiety")
+	FBotanicusCarnivoreState Carnivore;
 };
 
 /** Rectangular preparation planter containing two to four independent plants. */
@@ -60,6 +63,9 @@ public:
     virtual bool IsAutomaticWateringMature(int32 Slot) const override {return IsMature(Slot);}
     virtual bool GetAutomaticWateringNeed(int32 Slot,float Ratio,FBotanicusAutomaticWateringNeed& Out) const override;
     virtual float ApplyAutomaticWater(int32 Slot,float Ratio,float AvailableUnits,bool bFirstPulse) override;
+	virtual FBotanicusCarnivoreState GetCarnivoreState(int32 Slot = 0) const override;
+	virtual float GetSatietyRatio(int32 Slot = 0) const override;
+	virtual float GetMobileCarnivoreGrowth(int32 Slot) const override;
 	ABotanicusMultiPlantPotActor();
 	virtual void BeginPlay() override;
     virtual void OnConstruction(const FTransform& Transform) override;
@@ -132,6 +138,11 @@ public:
 		const FVector& SourceLocation);
 
 protected:
+	virtual bool ApplyCarnivoreFood(FName FoodItemId, float Amount, int32 Slot, UBotanicusQuickBarComponent* Inventory, float& AppliedRatio, bool bMobile) override;
+	virtual FBotanicusCarnivoreState* FindMutableCarnivoreState(int32 Slot) override;
+	virtual void RefreshCarnivorePresentation() override;
+	virtual const FBotanicusPlantDefinition* GetCarnivoreDefinition(int32 Slot) const override;
+	virtual int32 ResolveCarnivoreFeedingSlot(AActor* Interactor) const override { return ResolveAimedSlot(Interactor); }
 	virtual bool CanPreviewSeedInteractionZone(AActor* Interactor) const override;
 
 private:
@@ -170,6 +181,9 @@ private:
 
 	UFUNCTION()
 	void OnRep_MultiPlantState();
+
+	UFUNCTION()
+	void OnRep_PlantSlots(const TArray<FBotanicusMultiPlantSlotState>& Previous);
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UStaticMeshComponent> MultiSoilMesh;
@@ -224,7 +238,7 @@ private:
     UPROPERTY(VisibleAnywhere, Category="Botanicus|Soil") TArray<TObjectPtr<UStaticMeshComponent>> SoilContainerWalls;
     void RefreshSoilContainer();
 
-	UPROPERTY(ReplicatedUsing=OnRep_MultiPlantState)
+	UPROPERTY(ReplicatedUsing=OnRep_PlantSlots)
 	TArray<FBotanicusMultiPlantSlotState> PlantSlots;
 
 	TWeakObjectPtr<ABotanicusCharacter> ActiveUser;

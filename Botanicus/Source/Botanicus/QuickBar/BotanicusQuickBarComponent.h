@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Growing/BotanicusCarnivore.h"
 #include "BotanicusQuickBarComponent.generated.h"
 
 class UItemDataAsset;
@@ -51,6 +52,10 @@ struct BOTANICUS_API FBotanicusCarriedItemState
 	UPROPERTY()
 	FName SalePlantItemKey = NAME_None;
 
+	/** The same harvested state travels as a loose plant and after repotting. */
+	UPROPERTY()
+	FBotanicusCarnivoreState SaleCarnivore;
+
 	UPROPERTY()
 	bool bHasMultiPlanterState = false;
 
@@ -72,6 +77,12 @@ struct BOTANICUS_API FBotanicusCarriedItemState
 	UPROPERTY()
 	TArray<int32> MultiPlanterWateringCounts;
 
+	UPROPERTY()
+	FBotanicusCarnivoreState PlantCarnivore;
+
+	UPROPERTY()
+	TArray<FBotanicusCarnivoreState> MultiPlanterCarnivores;
+
 	bool operator==(const FBotanicusCarriedItemState& Other) const
 	{
 		return bHasPlantPotState == Other.bHasPlantPotState &&
@@ -89,7 +100,7 @@ struct BOTANICUS_API FBotanicusCarriedItemState
 				Other.WateringCanWaterLevel) &&
 			bHasSalePotState == Other.bHasSalePotState &&
 			SaleSoilItemKey == Other.SaleSoilItemKey &&
-			SalePlantItemKey == Other.SalePlantItemKey &&
+			SalePlantItemKey == Other.SalePlantItemKey && SaleCarnivore == Other.SaleCarnivore &&
 			bHasMultiPlanterState ==
 				Other.bHasMultiPlanterState &&
 			MultiPlanterSoilUnits ==
@@ -103,7 +114,9 @@ struct BOTANICUS_API FBotanicusCarriedItemState
 			MultiPlanterCareScores ==
 				Other.MultiPlanterCareScores &&
 			MultiPlanterWateringCounts ==
-				Other.MultiPlanterWateringCounts;
+				Other.MultiPlanterWateringCounts &&
+			PlantCarnivore == Other.PlantCarnivore &&
+			MultiPlanterCarnivores == Other.MultiPlanterCarnivores;
 	}
 };
 

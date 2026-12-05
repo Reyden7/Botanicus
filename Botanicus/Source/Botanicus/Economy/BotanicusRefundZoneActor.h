@@ -6,6 +6,11 @@
 #include "GameFramework/Actor.h"
 #include "BotanicusRefundZoneActor.generated.h"
 
+class ABotanicusGardeningRobot;
+class ABotanicusGardeningRobotBase;
+class ABotanicusGameState;
+class UBotanicusQuickBarComponent;
+struct FBotanicusItemDefinition;
 class UBoxComponent;
 class UMaterialInstanceDynamic;
 class UStaticMeshComponent;
@@ -31,6 +36,11 @@ public:
 
 	void InitializeZone(const FVector& InBoxExtent);
 	FVector GetZoneExtent() const { return BoxExtent; }
+	static ABotanicusRefundZoneActor* FindDepositZone(const AActor& Placer, const FVector& Location,
+		float Yaw, const FVector& Extent, const FVector& Scale, FTransform& OutTransform);
+	static bool IsHarvestProduct(const FBotanicusItemDefinition& Item);
+	void TryRefundHarvest(UBotanicusQuickBarComponent& Inventory, int32 SlotIndex, FName Key, FGuid InstanceId);
+	static void RefundDroppedRobot(ABotanicusGardeningRobot& Robot, ABotanicusGardeningRobotBase& Station);
 
 private:
 	UFUNCTION()
@@ -42,11 +52,10 @@ private:
 	bool IsObjectFullyInside(
 		const AActor* Actor,
 		const FVector& ObjectExtent) const;
-	bool TryRefundObject(
-		AActor* Actor,
-		FName ItemKey,
-		int32 Quantity);
-	void NotifyPlayers(const FString& Message) const;
+	bool IsFootprintInside(const FTransform& Pose, const FVector& Extent, float Padding = 0.f) const;
+	bool TryRefundObject(AActor& Actor, FName ItemKey, int32 Quantity, const FText& BlockReason = FText());
+	void CompleteRefund(ABotanicusGameState& GameState, const FBotanicusItemDefinition& Item, int32 Amount);
+	void NotifyPlayers(const FText& Message, bool bRefunded = false) const;
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UBoxComponent> ZoneBounds;

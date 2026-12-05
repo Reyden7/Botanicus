@@ -151,6 +151,8 @@ void UBotanicusBotanistNotebookWidget::BindPageWidgets(
 	OutWidgets.Name = FindText(TEXT("PlantNameLabel"));
 	OutWidgets.Illustration = FindText(TEXT("PlantIllustrationLabel"));
 	OutWidgets.IllustrationImage = FindImage(TEXT("PlantImage"));
+	if (OutWidgets.IllustrationImage.IsValid())
+		OutWidgets.DefaultIllustrationBrush = OutWidgets.IllustrationImage->GetBrush();
 	OutWidgets.ElementIcon = FindImage(TEXT("ElementIcon"));
 	OutWidgets.TemperatureIcon = FindImage(TEXT("TemperatureIcon"));
 	OutWidgets.AirHumidityIcon = FindImage(TEXT("AirHumidityIcon"));
@@ -468,7 +470,9 @@ void UBotanicusBotanistNotebookWidget::ShowPlantOnPage(
 	{
 		if (Icon.IsValid()) Icon->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 	}
-	if (!DiscoveredPlantKeys.Contains(Definition.PlantKey))
+	const bool bDiscoveredCarnivoreGuide = Definition.PlantKey == UBotanicusPlantSubsystem::CommercialCarnivoreKey() &&
+		UBotanicusPlantSubsystem::AreCarnivoresUnlocked(GetWorld());
+	if (!bDiscoveredCarnivoreGuide && !DiscoveredPlantKeys.Contains(Definition.PlantKey))
 	{
 		SetDetailText(Page.Name, FText::FromString(TEXT("????????????")));
 		SetDetailText(Page.Illustration, FText::FromString(TEXT("?")));
@@ -481,6 +485,7 @@ void UBotanicusBotanistNotebookWidget::ShowPlantOnPage(
 		SetNoteText(Page.Note, FText::FromString(TEXT("Note : ???")));
 		if (Page.IllustrationImage.IsValid())
 		{
+			Page.IllustrationImage->SetBrush(Page.DefaultIllustrationBrush);
 			Page.IllustrationImage->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 		}
 		return;
@@ -488,7 +493,10 @@ void UBotanicusBotanistNotebookWidget::ShowPlantOnPage(
 
 	if (Page.IllustrationImage.IsValid())
 	{
-		Page.IllustrationImage->SetVisibility(ESlateVisibility::Collapsed);
+		auto* Illustration = Definition.CarnivoreIllustration.LoadSynchronous();
+		if (Illustration)
+			Page.IllustrationImage->SetBrushFromTexture(Illustration, true);
+		Page.IllustrationImage->SetVisibility(Illustration ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
 	}
 	if (Page.ElementIcon.IsValid())
 	{
@@ -544,6 +552,26 @@ FText UBotanicusBotanistNotebookWidget::BuildPlantNote(
 	const UBotanicusItemCatalogSubsystem* ItemCatalog = GetGameInstance()
 		? GetGameInstance()->GetSubsystem<UBotanicusItemCatalogSubsystem>()
 		: nullptr;
+	if (Definition.bIsCarnivorous)
+	{
+		NoteLines.Reset();
+		NoteLines.Add(Definition.CarnivoreDescription.ToString());
+		const auto& Food = Definition.Carnivorous;
+		NoteLines.Add(FString::Printf(TEXT("Graine : %d cr. • Vente : %d cr."), Definition.CarnivoreSeedPrice, Definition.CarnivoreSalePrice));
+		for (const auto& Entry : Food.AcceptedFoods)
+		{
+			const auto* Item = ItemCatalog ? ItemCatalog->FindItem(Entry.Key) : nullptr;
+			NoteLines.Add(FString::Printf(TEXT("%s : +%.0f %% de satiété"),
+				Item ? *Item->DisplayName.ToString() : *Entry.Key.ToString(),
+				Entry.Value * Food.FoodValueMultiplier * 100.f / FMath::Max(.01f, Food.MaxSatiety)));
+		}
+		NoteLines.Add(FString::Printf(TEXT("Faim : %.1f %% par heure de jeu à maturité. Agressive à %.0f %% ou moins."),
+			Food.SatietyDrainPerGameHour * Food.MatureDrainMultiplier * 100.f / FMath::Max(.01f, Food.MaxSatiety),
+			Food.AggressiveThreshold * 100.f));
+		if (Food.bCanEscape)
+			NoteLines.Add(FString::Printf(TEXT("Évasion : %.0f %% ou moins durant %.2f h de jeu. Nourrissez-la jusqu’à %.0f %% pour qu’elle rentre."),
+				Food.EscapeThreshold * 100.f, Food.EscapeGracePeriod, Definition.CarnivoreAI.ReturnToPotSatietyThreshold * 100.f));
+	}
 	if (GameState)
 	{
 		for (const FBotanicusPlantDiseaseDefinition& Disease :
