@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "UI/BotanicusDevelopmentPanelWidget.h"
+#include "UI/BotanicusGraphicsSettingsWidget.h"
 
 #include "BotanicusPlayerController.h"
 #include "Blueprint/WidgetTree.h"
@@ -49,15 +50,21 @@ void UBotanicusDevelopmentPanelWidget::NativeTick(
 	float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
-	Refresh();
+	if (IsVisible() && (!GraphicsPage || !GraphicsPage->IsVisible()))
+		Refresh();
 }
 
 FReply UBotanicusDevelopmentPanelWidget::NativeOnKeyDown(
 	const FGeometry& InGeometry,
 	const FKeyEvent& InKeyEvent)
 {
+	if (GraphicsPage && GraphicsPage->IsVisible() && InKeyEvent.GetKey() == EKeys::Escape)
+	{
+		CloseGraphicsPage();
+		return FReply::Handled();
+	}
+
 	if (InKeyEvent.GetKey() == EKeys::N ||
-		InKeyEvent.GetKey() == EKeys::F1 ||
 		InKeyEvent.GetKey() == EKeys::Escape)
 	{
 		if (BotanicusController)
@@ -74,7 +81,7 @@ FReply UBotanicusDevelopmentPanelWidget::
 		const FGeometry& InGeometry,
 		const FPointerEvent& InMouseEvent)
 {
-	if (InMouseEvent.GetEffectingButton() != EKeys::LeftMouseButton)
+	if ((GraphicsPage && GraphicsPage->IsVisible()) || InMouseEvent.GetEffectingButton() != EKeys::LeftMouseButton)
 	{
 		return Super::NativeOnPreviewMouseButtonDown(
 			InGeometry,
@@ -132,6 +139,7 @@ void UBotanicusDevelopmentPanelWidget::BuildLayout()
 	BackdropSlot->SetOffsets(FMargin(0.0f));
 
 	UBorder* Panel = WidgetTree->ConstructWidget<UBorder>();
+	CommandPanel = Panel;
 	Panel->SetBrushColor(
 		FLinearColor(0.075f, 0.035f, 0.015f, 0.99f));
 	Panel->SetPadding(FMargin(24.0f));
@@ -172,6 +180,16 @@ void UBotanicusDevelopmentPanelWidget::BuildLayout()
 	CloseButton->OnClicked.AddDynamic(
 		this,
 		&UBotanicusDevelopmentPanelWidget::HandleCloseClicked);
+
+	UButton* GraphicsButton = WidgetTree->ConstructWidget<UButton>();
+	GraphicsButton->SetBackgroundColor(FLinearColor(.32f, .17f, .055f, 1.f));
+	UTextBlock* GraphicsLabel = WidgetTree->ConstructWidget<UTextBlock>();
+	GraphicsLabel->SetText(NSLOCTEXT("BotanicusGraphics", "Link", "Graphismes"));
+	GraphicsLabel->SetMargin(FMargin(9.f, 7.f));
+	SetDevelopmentTextSize(GraphicsLabel, 13);
+	GraphicsButton->AddChild(GraphicsLabel);
+	Header->AddChildToHorizontalBox(GraphicsButton)->SetPadding(FMargin(8.f, 0.f, 0.f, 0.f));
+	GraphicsButton->OnClicked.AddDynamic(this, &UBotanicusDevelopmentPanelWidget::OpenGraphicsPage);
 
 	ShopLevelLabel = WidgetTree->ConstructWidget<UTextBlock>();
 	ShopLevelLabel->SetColorAndOpacity(
@@ -267,6 +285,37 @@ void UBotanicusDevelopmentPanelWidget::BuildLayout()
 	ActionFeedbackLabel->SetJustification(ETextJustify::Center);
 	SetDevelopmentTextSize(ActionFeedbackLabel, 12);
 	Column->AddChildToVerticalBox(ActionFeedbackLabel);
+}
+
+void UBotanicusDevelopmentPanelWidget::OpenGraphicsPage()
+{
+	if (!GraphicsPage)
+	{
+		GraphicsPage = CreateWidget<UBotanicusGraphicsSettingsWidget>(GetOwningPlayer());
+		if (!GraphicsPage)
+			return;
+
+		auto* Root = CastChecked<UCanvasPanel>(WidgetTree->RootWidget);
+		auto* GraphicsSlot = Root->AddChildToCanvas(GraphicsPage);
+		GraphicsSlot->SetAnchors(FAnchors(.10f, .07f, .90f, .93f));
+		GraphicsSlot->SetOffsets(FMargin(0.f));
+		GraphicsPage->OnBack.BindUObject(this, &UBotanicusDevelopmentPanelWidget::CloseGraphicsPage);
+	}
+	CommandPanel->SetVisibility(ESlateVisibility::Collapsed);
+	GraphicsPage->SetVisibility(ESlateVisibility::Visible);
+	GraphicsPage->BeginEdit();
+}
+
+void UBotanicusDevelopmentPanelWidget::CloseGraphicsPage()
+{
+	if (GraphicsPage)
+	{
+		GraphicsPage->AbortEdit();
+		GraphicsPage->SetVisibility(ESlateVisibility::Collapsed);
+	}
+	if (CommandPanel)
+		CommandPanel->SetVisibility(ESlateVisibility::Visible);
+	SetKeyboardFocus();
 }
 
 void UBotanicusDevelopmentPanelWidget::Refresh()

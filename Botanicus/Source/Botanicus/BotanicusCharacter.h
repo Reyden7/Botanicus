@@ -95,6 +95,18 @@ class ABotanicusCharacter : public ACharacter
 	UPROPERTY(EditAnywhere, Category="Botanicus|Emotes|Camera", meta=(DisplayName="Emote Camera Collision Enabled"))
 	bool bEmoteCameraCollisionEnabled = true;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Botanicus|Emotes|Camera|Depth of Field", meta=(AllowPrivateAccess="true"))
+	bool bEnableEmoteDepthOfField = false;
+
+	UPROPERTY(EditAnywhere, Category="Botanicus|Emotes|Camera|Depth of Field", meta=(EditCondition="bEnableEmoteDepthOfField", ClampMin="0", ClampMax="1"))
+	float EmoteDepthOfFieldStrength = .45f;
+
+	UPROPERTY(EditAnywhere, Category="Botanicus|Emotes|Camera|Depth of Field", meta=(EditCondition="bEnableEmoteDepthOfField", ClampMin="0", Units="s"))
+	float EmoteDepthOfFieldBlendInDuration = .25f;
+
+	UPROPERTY(EditAnywhere, Category="Botanicus|Emotes|Camera|Depth of Field", meta=(EditCondition="bEnableEmoteDepthOfField", ClampMin="0", Units="s"))
+	float EmoteDepthOfFieldBlendOutDuration = .18f;
+
 	struct FEmoteCameraVisibility
 	{
 		bool bLegacyOwnerNoSee;
@@ -107,6 +119,7 @@ class ABotanicusCharacter : public ACharacter
 	TOptional<FEmoteCameraVisibility> SavedEmoteCameraVisibility;
 	bool bEmoteCameraShowsRobot = false;
 	float EmoteCameraBlend = 0.f;
+	float EmoteDepthOfFieldBlend = 0.f;
 	double EmoteCameraHeading = 0.;
 	double EmoteCameraYawDelta = 0.;
 	double EmoteCameraObstacleAngle = 0.;
@@ -195,6 +208,7 @@ public:
 	virtual void Jump() override;
 	bool AddEmoteCameraOrbit(float Yaw, float Pitch);
 	bool IsEmoteCameraInUse() const { return IsRobotEmotePlaying() || SavedEmoteCameraVisibility.IsSet(); }
+	bool BuildEmoteDepthOfField(const FMinimalViewInfo& View, float DeltaTime, FPostProcessSettings& Settings);
 	virtual void FaceRotation(FRotator NewControlRotation, float DeltaTime = 0.f) override;
 	virtual void AddMovementInput(FVector WorldDirection, float ScaleValue = 1.f, bool bForce = false) override;
 	void ToggleHeadFlashlight();

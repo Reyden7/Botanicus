@@ -1,4 +1,5 @@
 #include "BotanicusCharacter.h"
+#include "BotanicusLocalPlayer.h"
 #include "BotanicusPlayerController.h"
 
 #include "Camera/CameraComponent.h"
@@ -87,8 +88,53 @@ void ABotanicusCharacter::ResetEmoteCamera()
 		SavedEmoteCameraVisibility.Reset();
 	}
 	EmoteCameraBlend = 0.f;
+	EmoteDepthOfFieldBlend = 0.f;
 	EmoteCameraObstacleAngle = 0.;
 	EmoteCameraOrbit = FRotator::ZeroRotator;
+}
+
+bool ABotanicusCharacter::BuildEmoteDepthOfField(const FMinimalViewInfo& View, float DeltaTime, FPostProcessSettings& Settings)
+{
+	const auto* PlayerOwner = Cast<APlayerController>(GetController());
+	const auto* LocalPlayer = Cast<UBotanicusLocalPlayer>(PlayerOwner ? PlayerOwner->GetLocalPlayer() : nullptr);
+	const bool bEnabled = LocalPlayer ? LocalPlayer->GetVisualPreferences().bEmoteDepthOfField : bEnableEmoteDepthOfField;
+	if (!bEnabled || EmoteDepthOfFieldStrength <= 0.f || !bEmoteCameraShowsRobot || !RobotMesh)
+	{
+		EmoteDepthOfFieldBlend = 0.f;
+		return false;
+	}
+
+	const bool bPlaying = IsRobotEmotePlaying();
+	const float Duration = bPlaying ? EmoteDepthOfFieldBlendInDuration : EmoteDepthOfFieldBlendOutDuration;
+	const float Target = bPlaying ? 1.f : 0.f;
+	EmoteDepthOfFieldBlend = Duration > UE_SMALL_NUMBER
+		? FMath::FInterpConstantTo(EmoteDepthOfFieldBlend, Target, DeltaTime, 1.f / Duration)
+		: Target;
+
+	const FVector Forward = View.Rotation.Vector();
+	const FBoxSphereBounds& Bounds = RobotMesh->Bounds;
+	const double FocusDepth = FVector::DotProduct(Bounds.Origin - View.Location, Forward);
+	const double HalfDepth = FVector::DotProduct(Bounds.BoxExtent, Forward.GetAbs());
+	if (FocusDepth <= HalfDepth)
+		return false;
+
+	// Close framing and protruding limbs reduce the optical blur before it can soften the robot.
+	const float Clearance = FMath::SmoothStep(.15, .65, (FocusDepth - HalfDepth) / FocusDepth);
+	const float CameraWeight = FMath::SmoothStep(0.f, 1.f, EmoteCameraBlend);
+	const float Strength = FMath::Clamp(EmoteDepthOfFieldStrength, 0.f, 1.f) * Clearance * CameraWeight *
+		FMath::SmoothStep(0.f, 1.f, EmoteDepthOfFieldBlend);
+	if (Strength <= .01f)
+		return false;
+
+	Settings.bOverride_DepthOfFieldEnabled = true;
+	Settings.DepthOfFieldEnabled = true;
+	Settings.bOverride_DepthOfFieldFocalDistance = true;
+	Settings.DepthOfFieldFocalDistance = FocusDepth;
+	Settings.bOverride_DepthOfFieldFstop = true;
+	Settings.DepthOfFieldFstop = 1.4f;
+	Settings.bOverride_DepthOfFieldSensorWidth = true;
+	Settings.DepthOfFieldSensorWidth = 36.f * Strength;
+	return true;
 }
 
 void ABotanicusCharacter::EndViewTarget(APlayerController* PC)

@@ -1121,8 +1121,7 @@ bool ABotanicusPlayerController::InputKey(const FInputKeyEventArgs& Params)
 		return true;
 	}
 
-	if (Params.Key == EKeys::N ||
-		Params.Key == EKeys::F1)
+	if (Params.Key == EKeys::N)
 	{
 		if (Params.Event == IE_Pressed)
 		{
@@ -2192,6 +2191,8 @@ void ABotanicusPlayerController::ClientReceiveCarnivoreBite_Implementation(float
 	CancelGardenTrowelTransplantHold();
 	CarnivoreFeedback = NSLOCTEXT("CarnivoreMobile", "BiteFeedback", "Morsure");
 	CarnivoreFeedbackUntil = GetWorld()->GetTimeSeconds() + .8;
+	if (auto* Camera = Cast<ABotanicusCameraManager>(PlayerCameraManager))
+		Camera->PlayGameplayPostProcessEffect(TEXT("CarnivoreBite"));
 }
 
 void ABotanicusPlayerController::ServerFireHuntingRifle_Implementation()
@@ -3384,6 +3385,8 @@ void ABotanicusPlayerController::ToggleDevelopmentPanel()
 	const bool bOpening =
 		DevelopmentPanelWidget->GetVisibility() !=
 			ESlateVisibility::Visible;
+	if (!bOpening)
+		DevelopmentPanelWidget->CloseGraphicsPage();
 	DevelopmentPanelWidget->SetVisibility(
 		bOpening
 			? ESlateVisibility::Visible
@@ -3430,6 +3433,8 @@ void ABotanicusPlayerController::OpenOrderCatalogFromComputer(ABotanicusComputer
 
 void ABotanicusPlayerController::OnUnPossess()
 {
+	if (auto* Camera = Cast<ABotanicusCameraManager>(PlayerCameraManager))
+		Camera->ClearGameplayPostProcessEffects();
 	if (auto* PlayerCharacter = Cast<ABotanicusCharacter>(GetPawn()))
 	{
 		PlayerCharacter->StopRobotEmote();

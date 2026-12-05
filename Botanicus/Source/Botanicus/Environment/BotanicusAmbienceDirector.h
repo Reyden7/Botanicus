@@ -115,6 +115,13 @@ public:
 	/** Refresh from replicated GameState; also used by integration automation. */
 	void RefreshFromGameState(float DeltaSeconds);
 	float GetVisualMinutes() const { return VisualMinutes; }
+	float GetPostProcessMinutes() const { return PostProcessMinutes; }
+	float GetPostProcessSunrise() const { return PostProcessSunrise; }
+	float GetPostProcessSunset() const { return PostProcessSunset; }
+
+	/** Local visual response only. Clock jumps fade instead of snapping the grading. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ambience|Post Process", meta=(ClampMin="0.05", Units="s"))
+	float PostProcessResponseSeconds = .35f;
 	/** Editor preview only. Never sets game time or touches the save game. */
 	UFUNCTION(BlueprintCallable, Category="Ambience|Preview")
 	void PreviewAtHour(float Hour, int32 DayNumber = 1, bool bClandestine = false);
@@ -128,6 +135,9 @@ private:
 	bool bBindingsInitialized = false;
 	bool bHasTimeSample = false;
 	float VisualMinutes = 0.0f;
+	float PostProcessMinutes = 720.f;
+	float PostProcessSunrise = 360.f;
+	float PostProcessSunset = 1080.f;
 	double LastSkyUpdateRealSeconds = -1.0;
 	TWeakObjectPtr<UFunction> SkyUpdateFunction;
 };

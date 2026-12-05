@@ -9,7 +9,6 @@
 #include "ProceduralMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "Scalability.h"
 #include "Audio/BotanicusAudioWorldSubsystem.h"
 #include "Components/AudioComponent.h"
 #include "Sound/SoundBase.h"
@@ -21,7 +20,7 @@ void UBotanicusJuiceWorldSubsystem::StartCheckoutScan(ABotanicusCashRegisterActo
     if(!IsValid(Register) || !IsValid(Scan.Customer) || !IsValid(Register->GetDockScanner()) || !Scan.Customer->GetCheckoutPlantVisualBounds(Bounds) ||
         GetWorld()->GetNetMode()==NM_DedicatedServer || !Settings->bScanBeamEnabled || !Settings->bAnimationsEnabled || CheckoutBeams.Num()>=4 ||
         Register->CheckoutServerTime()-Scan.StartedAt>=Scan.TotalSeconds() ||
-        (Settings->bDisableMotionOnLowQuality && Scalability::GetQualityLevels().EffectsQuality==0) || FVector::DistSquared(ListenerPosition(),Bounds.GetCenter())>FMath::Square(Settings->MaximumEffectDistance) ||
+        FVector::DistSquared(ListenerPosition(),Bounds.GetCenter())>FMath::Square(Settings->MaximumEffectDistance) ||
         CheckoutBeams.ContainsByPredicate([&Scan](const auto& Existing){return Existing.Id==Scan.Id;}))return;
     // Exactly the same material and parameter vocabulary as the placement hologram.
     auto* Hologram=Settings->ScanHologramMaterial.LoadSynchronous();if(!Hologram)return;

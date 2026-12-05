@@ -124,6 +124,9 @@ void ABotanicusAmbienceDirector::RefreshFromGameState(float DeltaSeconds)
 	const bool bJump = bHasTimeSample && FMath::Abs(BotanicusDayNight::SignedMinuteDelta(VisualMinutes, Target)) >= SnapThresholdMinutes;
 	VisualMinutes = bFirstSample ? Target : BotanicusDayNight::SmoothMinutes(
 		VisualMinutes, Target, DeltaSeconds, VisualResponseSeconds, SnapThresholdMinutes);
+	// Keep the lighting's existing snap behaviour; only the grading follows a continuous sample.
+	PostProcessMinutes = bFirstSample ? Target : BotanicusDayNight::SmoothMinutes(
+		PostProcessMinutes, Target, DeltaSeconds, FMath::Max(.05f, PostProcessResponseSeconds), 721.f);
 	bHasTimeSample = true;
     const auto* Noct=GetDefault<UBotanicusNoctifloreSettings>();
     const float TargetWeight=State->IsIllegalTradeActive() ? 1.f : 0.f;
@@ -143,7 +146,8 @@ void ABotanicusAmbienceDirector::PreviewAtHour(float Hour, int32 DayNumber, bool
 		InitializeBindings();
 		ApplyExposureSettings();
 		ClandestineWeight=bClandestine ? 1.f : 0.f;
-		ApplyPresentation(BotanicusDayNight::WrapMinutes(Hour * 60.0f), DayNumber, bClandestine, true);
+		PostProcessMinutes = BotanicusDayNight::WrapMinutes(Hour * 60.0f);
+		ApplyPresentation(PostProcessMinutes, DayNumber, bClandestine, true);
 	}
 #endif
 }
@@ -153,6 +157,8 @@ void ABotanicusAmbienceDirector::ApplyPresentation(float Minutes, int32 DayNumbe
 	const UBotanicusSeasonSettings* Seasons = GetDefault<UBotanicusSeasonSettings>();
 	const EBotanicusSeason Season = Seasons->EvaluateEnvironment(DayNumber, Minutes).Season;
 	const FBotanicusSeasonEnvironmentProfile& Profile = Seasons->GetProfile(Season);
+	PostProcessSunrise = Profile.SunriseTimeMinutes;
+	PostProcessSunset = Profile.SunsetTimeMinutes;
 	const BotanicusDayNight::FPhase Phase = BotanicusDayNight::Evaluate(Minutes, Profile.SunriseTimeMinutes, Profile.SunsetTimeMinutes);
 	if (IsValid(Sun))
 	{
