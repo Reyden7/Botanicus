@@ -28,6 +28,7 @@ class ABotanicusDeliveryParcelActor;
 class ABotanicusComputerActor;
 class ABotanicusPlaceableItemActor;
 class UBotanicusHeldItemComponent;
+class ABotanicusDeliveryOrderPaper;
 struct FInputActionValue;
 
 DECLARE_LOG_CATEGORY_EXTERN(LogTemplateCharacter, Log, All);
@@ -297,6 +298,7 @@ public:
 	const FBotanicusRobotActionCue& GetPendingRobotAction() const { return PendingRobotAction; }
 	ABotanicusDeliveryParcelActor* GetCarriedParcelForAnimation() const;
 	void UpdateCarriedParcelForAnimation(ABotanicusDeliveryParcelActor* Parcel, bool bIsCarrier);
+	void UpdateDeliveryPaperGrip(ABotanicusDeliveryOrderPaper* Paper, bool bReading);
 
 	/** Returns first person camera component **/
 	UCameraComponent* GetFirstPersonCameraComponent() const { return FirstPersonCameraComponent; }
@@ -445,5 +447,6 @@ private:
 	TArray<TWeakObjectPtr<UBotanicusHeldItemComponent>> HeldItemSources;
 	TWeakObjectPtr<ABotanicusPlaceableItemActor> ObservedQuickBarItem;
 	TWeakObjectPtr<ABotanicusDeliveryParcelActor> CarriedParcelForAnimation;
+	TWeakObjectPtr<ABotanicusDeliveryOrderPaper> ReadingDeliveryPaper;
 };
 

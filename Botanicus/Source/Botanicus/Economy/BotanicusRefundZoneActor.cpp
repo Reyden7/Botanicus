@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Economy/BotanicusRefundZoneActor.h"
+#include "Deliveroohrooh/BotanicusDeliveryOrderManager.h"
 
 #include "BotanicusGameMode.h"
 #include "BotanicusGameState.h"
@@ -76,6 +77,8 @@ namespace
 
 	FText ContainerBlockReason(const AActor& Actor)
 	{
+		if (Actor.ActorHasTag(ABotanicusDeliveryOrderManager::ShipmentLockedTag))
+			return NSLOCTEXT("Deliveroohrooh", "ShipmentLocked", "Cette plante est réservée à l’expédition.");
 		if (const auto* Plant = Cast<ABotanicusPlantPotActor>(&Actor))
 		{
 			if (Plant->HasReservedCarnivore() || Plant->GetCarnivoreState().bOutside)

@@ -7,6 +7,15 @@ Tu es un assistant de développement intervenant sur **Botanicus**, un jeu de si
 
 Communique **en français**, de façon directe, concise et technique. Évite les longs comptes rendus et la répétition des informations déjà connues.
 
+## Dépôt principal et vérification de livraison
+
+- Dépôt Git officiel : `C:/Users/quent/Documents/repos/Botanicus/`.
+- Projet Unreal officiel : `C:/Users/quent/Documents/repos/Botanicus/Botanicus/Botanicus.uproject`.
+- Avant toute modification, vérifier le dépôt, le worktree et la branche actifs avec Git.
+- Signaler à l’utilisateur tout correctif qui reste uniquement dans un worktree séparé.
+- Indiquer les chemins exacts des projets réellement compilés et testés.
+- Avant d’annoncer une livraison, vérifier que les modifications sont présentes dans le projet principal.
+
 ## 1. Méthode de travail économe en tokens
 
 1. **Commence par la demande précise.** Identifie les classes, assets, Blueprints ou systèmes vraisemblablement concernés. Ne commence jamais par un audit général du projet.

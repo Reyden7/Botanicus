@@ -756,6 +756,14 @@ void ABotanicusGameState::RecordCatalogOrder()
 	NotifyFundsChanged();
 }
 
+void ABotanicusGameState::AdjustDeliveryOrderReputation(int32 DeltaPoints)
+{
+	if (!HasAuthority() || DeltaPoints == 0)
+		return;
+	ShopReputationPoints = FMath::Clamp(ShopReputationPoints + FMath::Clamp(DeltaPoints, -400, 400), 100, 500);
+	NotifyFundsChanged();
+}
+
 void ABotanicusGameState::RecordVisitorSatisfaction(
 	int32 Satisfaction)
 {

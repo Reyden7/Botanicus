@@ -145,6 +145,10 @@ void ABotanicusPlaceableItemActor::GetLifetimeReplicatedProps(
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ABotanicusPlaceableItemActor, ItemKey);
+	DOREPLIFETIME(ABotanicusPlaceableItemActor, DeliveryPlatform);
+	DOREPLIFETIME(ABotanicusPlaceableItemActor, DeliverySlot);
+	DOREPLIFETIME(ABotanicusPlaceableItemActor, DeliveryObjectId);
+	DOREPLIFETIME(ABotanicusPlaceableItemActor, DeliveryCargo);
 	DOREPLIFETIME(ABotanicusPlaceableItemActor, Quantity);
 }
 
@@ -359,6 +363,52 @@ float ABotanicusPlaceableItemActor::
 	// mesh above or below the actor pivot; clamping negative values discarded
 	// that designer-authored offset and made the object float after moving it.
 	return GetActorLocation().Z - MeshBottom;
+}
+
+void ABotanicusPlaceableItemActor::SetDeliveryLocation(FName Zone, int32 Slot, FGuid Id)
+{
+	if (!HasAuthority())
+		return;
+	DeliveryPlatform = Zone;
+	DeliverySlot = Slot;
+	DeliveryObjectId = Id;
+	ForceNetUpdate();
+}
+
+void ABotanicusPlaceableItemActor::BeginDeliveryCargo()
+{
+	if (!HasAuthority() || IsDeliveryCargo())
+		return;
+	DeliveryCargo.Origin = GetActorTransform();
+	DeliveryCargo.bInFlight = true;
+	SetActorEnableCollision(false);
+	SetReplicateMovement(false);
+	ForceNetUpdate();
+}
+
+void ABotanicusPlaceableItemActor::RestoreDeliveryCargo()
+{
+	if (!HasAuthority() || !IsDeliveryCargo())
+		return;
+	const auto Previous = DeliveryCargo;
+	DeliveryCargo = {};
+	SetActorHiddenInGame(false);
+	OnRep_DeliveryCargo(Previous);
+	SetReplicateMovement(true);
+	ForceNetUpdate();
+}
+
+FTransform ABotanicusPlaceableItemActor::GetDeliverySaveTransform() const
+{
+	return IsDeliveryCargo() ? DeliveryCargo.Origin : GetActorTransform();
+}
+
+void ABotanicusPlaceableItemActor::OnRep_DeliveryCargo(const FBotanicusDeliveryCargoState& Previous)
+{
+	// An abort returns to the last replicated position, which may not produce a movement delta.
+	if (Previous.bInFlight && !IsDeliveryCargo())
+		SetActorTransform(Previous.Origin, false, nullptr, ETeleportType::TeleportPhysics);
+	SetActorEnableCollision(!IsDeliveryCargo());
 }
 
 void ABotanicusPlaceableItemActor::OnRep_ItemKey()

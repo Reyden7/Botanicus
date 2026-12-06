@@ -43,6 +43,8 @@
 #include "NavigationSystem.h"
 #include "QuickBar/BotanicusQuickBarComponent.h"
 #include "Save/BotanicusWorldSaveGame.h"
+#include "Deliveroohrooh/BotanicusDeliveryOrderManager.h"
+#include "Deliveroohrooh/BotanicusDeliveryOrderActors.h"
 #include "TimerManager.h"
 #include "Visitors/BotanicusVisitorManager.h"
 #include "Preparation/BotanicusComputerActor.h"
@@ -117,11 +119,18 @@ void ABotanicusGameMode::BeginPlay()
 
 	if (HasAuthority())
 	{
+		WorldTeardownHandle = FWorldDelegates::OnWorldBeginTearDown.AddUObject(this, &ABotanicusGameMode::SaveBeforeWorldTeardown);
 		LoadAutosave();
 		InitializeSharedEconomy();
 		RestoreWorldState();
 		if (UWorld* World = GetWorld())
 		{
+			auto* DeliveryOrders = ABotanicusDeliveryOrderManager::Find(World);
+			if (!DeliveryOrders)
+				DeliveryOrders = World->SpawnActor<ABotanicusDeliveryOrderManager>();
+			if (DeliveryOrders && CurrentSaveGame)
+				DeliveryOrders->RestoreSnapshot(CurrentSaveGame->DeliveryOrderSnapshot);
+
 			TActorIterator<ABotanicusVisitorManager> ManagerIt(World);
 			if (!ManagerIt)
 			{
@@ -142,6 +151,8 @@ void ABotanicusGameMode::BeginPlay()
 				// GameMode::BeginPlay loaded the autosave. Replay its
 				// inventory/transform restoration now that data is ready.
 				RestorePlayerInventory(ControllerIt->Get());
+				if (DeliveryOrders)
+					DeliveryOrders->RestorePaperHolder(ControllerIt->Get());
 				RestorePlayerEconomy(ControllerIt->Get());
 				EnsureStarterFixtures(ControllerIt->Get());
 			}
@@ -477,13 +488,18 @@ bool ABotanicusGameMode::FindBrokenFlowerPotSpawnTransform(
 	return false;
 }
 
+void ABotanicusGameMode::SaveBeforeWorldTeardown(UWorld* World)
+{
+	if (World == GetWorld() && bAutosaveReady && !bSavedBeforeWorldTeardown)
+		bSavedBeforeWorldTeardown = BotanicusSaveNow();
+}
+
 void ABotanicusGameMode::EndPlay(
 	const EEndPlayReason::Type EndPlayReason)
 {
-	if (HasAuthority())
-	{
+	FWorldDelegates::OnWorldBeginTearDown.Remove(WorldTeardownHandle);
+	if (HasAuthority() && !bSavedBeforeWorldTeardown)
 		BotanicusSaveNow();
-	}
 
 	Super::EndPlay(EndPlayReason);
 }
@@ -562,6 +578,8 @@ void ABotanicusGameMode::RestartPlayer(AController* NewPlayer)
 	if (HasAuthority())
 	{
 		RestorePlayerInventory(NewPlayer);
+		if (auto* Orders = ABotanicusDeliveryOrderManager::Find(GetWorld()))
+			Orders->RestorePaperHolder(NewPlayer);
 		RestorePlayerEconomy(NewPlayer);
 		if (auto* Player = Cast<APlayerController>(NewPlayer))
 			TryGrantCarnivoreRifle(Player);
@@ -574,7 +592,7 @@ void ABotanicusGameMode::RestartPlayer(AController* NewPlayer)
 
 void ABotanicusGameMode::Logout(AController* Exiting)
 {
-	if (HasAuthority())
+	if (HasAuthority() && GetWorld() && !GetWorld()->bIsTearingDown)
 	{
 		if (ABotanicusCharacter* Character =
 			Cast<ABotanicusCharacter>(Exiting->GetPawn()))
@@ -588,6 +606,8 @@ void ABotanicusGameMode::Logout(AController* Exiting)
 			}
 		}
 		ReturnBotanistBookFrom(Exiting);
+		if (auto* Orders = ABotanicusDeliveryOrderManager::Find(GetWorld()))
+			Orders->ReleasePaperHolder(Exiting);
 		CapturePlayerInventory(Exiting);
 		CapturePlayerEconomy(Exiting);
 		BotanicusSaveNow();
@@ -622,6 +642,8 @@ bool ABotanicusGameMode::BotanicusSaveNow()
 	{
 		return false;
 	}
+	if (bSavedBeforeWorldTeardown)
+		return true;
 
 	if (!CurrentSaveGame)
 	{
@@ -638,6 +660,8 @@ bool ABotanicusGameMode::BotanicusSaveNow()
 	CurrentSaveGame->MapName =
 		UGameplayStatics::GetCurrentLevelName(this, true);
 	CurrentSaveGame->SaveVersion = 39;
+	if (const auto* DeliveryOrders = ABotanicusDeliveryOrderManager::Find(World))
+		DeliveryOrders->CaptureSnapshot(CurrentSaveGame->DeliveryOrderSnapshot);
 	if (const ABotanicusGameState* BotanicusGameState =
 		World->GetGameState<ABotanicusGameState>())
 	{
@@ -810,10 +834,12 @@ bool ABotanicusGameMode::BotanicusSaveNow()
 		if (!IsValid(*ItemIt) ||
 			ItemIt->IsActorBeingDestroyed() ||
 			ItemIt->IsA<ABotanicusCashRegisterActor>() ||
+			ItemIt->IsA<ABotanicusDeliveryOrderPaper>() ||
 			ItemIt->IsA<ABotanicusCommercialCarnivore>() ||
 			(ItemIt->IsA<ABotanicusBotanistBookActor>() && !ABotanicusStorageShelfActor::IsStoredWorldItem(*ItemIt)) ||
 			ItemIt->GetItemKey() == ABotanicusComputerActor::LegacyItemKey() ||
-            ((ItemIt->GetItemKey() == TEXT("PottingSoil") ||
+            (ItemIt->GetDeliveryPlatform().IsNone() &&
+              (ItemIt->GetItemKey() == TEXT("PottingSoil") ||
               ABotanicusStorageShelfActor::IsCatalogItemCompatible(this,ItemIt->GetItemKey())) &&
                 !ABotanicusStorageShelfActor::IsStoredWorldItem(*ItemIt)) ||
             // Equipped sale-pot models and display previews are views of existing inventory, never world items.
@@ -831,8 +857,12 @@ bool ABotanicusGameMode::BotanicusSaveNow()
 		FBotanicusSavedWorldItem& SavedItem =
 			CurrentSaveGame->WorldItems.AddDefaulted_GetRef();
 		SavedItem.ActorClass = FSoftClassPath(ItemIt->GetClass());
+		SavedItem.DeliveryObjectId = ItemIt->GetDeliveryObjectId();
+		SavedItem.DeliveryPlatform = ItemIt->GetDeliveryPlatform();
+		SavedItem.DeliverySlot = ItemIt->GetDeliverySlot();
+		SavedItem.LooseCarnivore = ItemIt->GetLooseCarnivoreState();
 		const auto* Meat = Cast<ABotanicusMeatBlockout>(*ItemIt);
-		SavedItem.Transform = Meat ? Meat->GetHuntingSaveTransform() : ItemIt->GetActorTransform();
+		SavedItem.Transform = Meat ? Meat->GetHuntingSaveTransform() : ItemIt->GetDeliverySaveTransform();
 		SavedItem.ItemKey = ItemIt->GetItemKey();
 		SavedItem.Quantity = ItemIt->GetQuantity();
 		if (ItemIt->IsA<ABotanicusBotanistBookActor>())
@@ -930,6 +960,8 @@ bool ABotanicusGameMode::BotanicusSaveNow()
 			SavedItem.SalePotPlantItemKey =
 				SalePot->GetPlantItemKey();
 			SavedItem.SaleCarnivore = SalePot->GetSaleCarnivoreState();
+			if (SalePot->ActorHasTag(ABotanicusDeliveryOrderManager::ShipmentLockedTag))
+				SavedItem.SaleCarnivore.TransportStartMinute = -1.;
 		}
 	}
 
@@ -1612,6 +1644,11 @@ void ABotanicusGameMode::RestoreWorldState()
 			}
 		}
 
+		if (auto* Item = Cast<ABotanicusPlaceableItemActor>(RestoredItem))
+		{
+			Item->SetDeliveryLocation(SavedItem.DeliveryPlatform, SavedItem.DeliverySlot, SavedItem.DeliveryObjectId);
+			Item->SetLooseCarnivoreState(SavedItem.LooseCarnivore);
+		}
 		RestoredItem->SetOwner(nullptr);
 		RestoredItem->SetNetDormancy(DORM_Awake);
 		RestoredItem->FlushNetDormancy();

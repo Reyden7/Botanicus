@@ -88,6 +88,9 @@
 #include "UI/BotanicusOrderCatalogWidget.h"
 #include "UI/BotanicusWorkbenchUpgradeWidget.h"
 #include "UI/BotanicusDevelopmentPanelWidget.h"
+#include "Deliveroohrooh/BotanicusDeliveryOrderManager.h"
+#include "Deliveroohrooh/BotanicusDeliveryOrderActors.h"
+#include "Interaction/BotanicusInteractionComponent.h"
 #include "UI/BotanicusBotanistNotebookWidget.h"
 #include "UI/BotanicusSharedFundsWidget.h"
 #include "UI/BotanicusShopObjectivesWidget.h"
@@ -744,6 +747,7 @@ void ABotanicusPlayerController::SetPawn(APawn* InPawn)
 
 void ABotanicusPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	ClearDeliveryBoardContext();
 	if (RadialEmoteMenu)
 	{
 		RadialEmoteMenu->RemoveFromParent();
@@ -946,6 +950,7 @@ void ABotanicusPlayerController::PlayerTick(float DeltaTime)
 		if (InteractionHighlightRefreshAccumulator >= 0.05f)
 		{
 			InteractionHighlightRefreshAccumulator = 0.0f;
+			UpdateDeliveryBoardReading();
 			RefreshInteractionTargetHighlight();
 		}
 
@@ -1058,6 +1063,8 @@ void ABotanicusPlayerController::HandleToggleFlashlightInput()
 void ABotanicusPlayerController::FlushPressedKeys()
 {
 	StopParcelInspectionRotation();
+	CancelDeliveryNoteHold();
+	bDeliveryNoteConsumesE = false;
 	Super::FlushPressedKeys();
 }
 
@@ -1076,6 +1083,8 @@ bool ABotanicusPlayerController::InputKey(const FInputKeyEventArgs& Params)
 		return true;
 	if (bLocalBookSessionActive)
 		return HandleBotanistBookInput(Params);
+	if (HandleDeliveryBoardInput(Params))
+		return true;
 
 	if (Params.Key == EKeys::LeftAlt)
 	{
@@ -1298,6 +1307,20 @@ bool ABotanicusPlayerController::InputKey(const FInputKeyEventArgs& Params)
 	}
 
     if(HandleDeliveryParcelInput(Params)) return true;
+	if (Params.Key == EKeys::E && Params.Event == IE_Pressed && !bFurnitureMoveModeActive)
+	{
+		if (auto* PlayerCharacter = Cast<ABotanicusCharacter>(GetPawn()))
+		{
+			auto* Interaction = PlayerCharacter->GetInteractionComponent();
+			AActor* Focus = Interaction->GetFocusedActor();
+			if (Cast<ABotanicusDeliveryOrderPigeon>(Focus) || Cast<ABotanicusDeliveryOrderPaper>(Focus))
+			{
+				Interaction->TryInteract();
+				return true;
+			}
+		}
+	}
+
 	if (Params.Key == EKeys::E && Params.Event == IE_Pressed && TryCollectNearbyDeliveryParcel())
 		return true;
     if(TryWaterReserveInput(Params)) return true;
@@ -1389,6 +1412,8 @@ bool ABotanicusPlayerController::InputKey(const FInputKeyEventArgs& Params)
 	if (Params.Key == EKeys::E && Params.Event == IE_Pressed && !bFurnitureMoveModeActive)
 	{
 		AActor* Target = LocalInteractionHighlightActor.Get();
+		if (TryRecoverAimedDeliveryItem())
+			return true;
 		if (auto* Supply = Cast<ABotanicusCarnivoreSupply>(Target))
 		{
 			ServerUseCarnivoreSupply(Supply);
@@ -1530,7 +1555,12 @@ bool ABotanicusPlayerController::InputKey(const FInputKeyEventArgs& Params)
 			!IsValid(LocalLargeEquipmentPlacement) &&
 			!IsValid(LocalQuickBarItemPreview))
 		{
-			if (IsValid(LocalMovedPlaceableItem))
+			if (FindHeldDeliveryPaper())
+			{
+				if (!TryBeginDeliveryBoardPlacement())
+					ServerPutDownDeliveryPaper();
+			}
+			else if (IsValid(LocalMovedPlaceableItem))
 			{
 				BeginHeldWorldItemPlacement();
 			}
@@ -1577,6 +1607,12 @@ bool ABotanicusPlayerController::InputKey(const FInputKeyEventArgs& Params)
 
 	if (Params.Key == EKeys::LeftMouseButton)
 	{
+		if (FindHeldDeliveryPaper())
+		{
+			if (Params.Event == IE_Pressed)
+				ServerToggleDeliveryPaper();
+			return true;
+		}
 		if(Params.Event==IE_Pressed)
 		{
 			if (GetWorld()->GetTimeSeconds() < CarnivoreActionBlockedUntil)
@@ -1678,7 +1714,46 @@ bool ABotanicusPlayerController::IsQuickBarInputBlocked(bool bIncludeEmote) cons
 		IsValid(LocalMovedDeliveryParcel) ||
 		IsValid(ServerMovedDeliveryParcel) ||
 		IsValid(LocalMovedPlaceableItem) ||
-		IsValid(ServerMovedPlaceableItem);
+		IsValid(ServerMovedPlaceableItem) || FindHeldDeliveryPaper() != nullptr;
+}
+
+ABotanicusDeliveryOrderPaper* ABotanicusPlayerController::FindHeldDeliveryPaper() const
+{
+	if (const APawn* ControlledPawn = GetPawn())
+	{
+		TArray<AActor*> Attached;
+		ControlledPawn->GetAttachedActors(Attached);
+		for (AActor* Actor : Attached)
+			if (auto* Paper = Cast<ABotanicusDeliveryOrderPaper>(Actor); IsValid(Paper))
+				return Paper;
+	}
+	return nullptr;
+}
+
+bool ABotanicusPlayerController::CanReceiveDeliveryPaper() const
+{
+	const auto* PlayerCharacter = Cast<ABotanicusCharacter>(GetPawn());
+	const auto* Bar = PlayerCharacter ? PlayerCharacter->GetQuickBarComponent() : nullptr;
+	return PlayerCharacter && Bar && Bar->GetSelectedSlot().ItemKey.IsNone() && !IsQuickBarInputBlocked()
+		&& !PlayerCharacter->IsUsingOrderComputer() && !PlayerCharacter->IsCarryingEquipment()
+		&& !IsValid(PlayerCharacter->GetHeldWateringCan()) && !HasCarriedTransplant()
+		&& !ServerHeldBook.IsValid();
+}
+
+void ABotanicusPlayerController::ServerToggleDeliveryPaper_Implementation()
+{
+	auto* PlayerCharacter = Cast<ABotanicusCharacter>(GetPawn());
+	if (!PlayerCharacter || AreRobotEmoteControlsLocked() || PlayerCharacter->IsUsingOrderComputer())
+		return;
+	if (auto* Paper = FindHeldDeliveryPaper())
+		Paper->ToggleReading(*PlayerCharacter);
+}
+
+void ABotanicusPlayerController::ServerPutDownDeliveryPaper_Implementation()
+{
+	if (auto* Paper = FindHeldDeliveryPaper(); Paper && !AreRobotEmoteControlsLocked())
+		if (auto* PlayerCharacter = Cast<ABotanicusCharacter>(GetPawn()))
+			Paper->PutDown(*PlayerCharacter);
 }
 
 bool ABotanicusPlayerController::
@@ -1963,15 +2038,15 @@ void ABotanicusPlayerController::RefreshInteractionTargetHighlight()
 				ViewLocation,
 				ViewLocation +
 					ViewRotation.Vector() *
-						FMath::Max(MaximumWorldInteractionDistance + 200.0f, GetDefault<UBotanicusPlantContextSettings>()->PanelDistance),
+						FMath::Max3(1000.f, MaximumWorldInteractionDistance + 200.0f, GetDefault<UBotanicusPlantContextSettings>()->PanelDistance),
 				ECC_Visibility,
 				QueryParams);
         if (PlantContext) PlantContext->ObserveAim(*this,bAimHit ? Hit : FHitResult());
         if (bAimHit &&
-			FVector::DistSquared2D(
+			(Cast<ABotanicusDeliveryOrderBoard>(Hit.GetActor()) || FVector::DistSquared2D(
 				GetPawn()->GetActorLocation(),
 				Hit.ImpactPoint) <=
-				FMath::Square(MaximumWorldInteractionDistance))
+				FMath::Square(MaximumWorldInteractionDistance)))
 		{
 			AActor* HitActor = Hit.GetActor();
 			if (auto* Carnivore = Cast<ABotanicusCommercialCarnivore>(HitActor))
@@ -2217,8 +2292,20 @@ void ABotanicusPlayerController::ServerFireHuntingRifle_Implementation()
 	FCollisionQueryParams Query(SCENE_QUERY_STAT(BotanicusHuntingTrace), false, GetPawn());
 	FHitResult Hit;
 	bool bHitPigeon = false;
-	if (GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + View.Vector() * Profile->GetDetectionRange(), ECC_Visibility, Query))
+	const FVector TraceEnd = Eye + View.Vector() * Profile->GetDetectionRange();
+	if (GetWorld()->LineTraceSingleByChannel(Hit, Eye, TraceEnd, ECC_Visibility, Query))
 	{
+		if (auto* Courier = Cast<ABotanicusDeliveryOrderPigeon>(Hit.GetActor()))
+		{
+			if (Courier->IsShotVolumeHit(Eye, TraceEnd))
+				bHitPigeon = Courier->NotifyShot();
+			else
+			{
+				// The larger interaction box must not intercept shots at other targets.
+				Query.AddIgnoredActor(Courier);
+				GetWorld()->LineTraceSingleByChannel(Hit, Eye, TraceEnd, ECC_Visibility, Query);
+			}
+		}
 		if (auto* Bird = Cast<ABotanicusPigeon>(Hit.GetActor()))
 			bHitPigeon = Bird->TryGenerateMeat();
 	}
@@ -2262,6 +2349,8 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 	{
 		return;
 	}
+	if (TryRefreshDeliveryPlatformContext(TargetActor) || UpdateDeliveryBoardContext(TargetActor))
+		return;
     if(TryRefreshSalesDepositContext()) return;
     if(TryRefreshRefillStationContext()) return;
     if(TryRefreshCheckoutContext()) return;
@@ -2294,6 +2383,23 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 				"BotanicusInteraction",
 				"WorkbenchUpgradeTerminalTarget",
 				"Ameliorations de l'atelier"));
+		return;
+	}
+	if (const auto* Courier = Cast<ABotanicusDeliveryOrderPigeon>(TargetActor))
+	{
+		const auto Prompt = Courier->GetInteractionPrompt_Implementation(GetPawn());
+		if (Prompt.bCanInteract)
+			InteractionTargetWidget->SetKeyboardPrompt(Prompt.ActionText, Prompt.TargetName);
+		else
+			InteractionTargetWidget->ClearTarget();
+		return;
+	}
+	if (const auto* Paper = Cast<ABotanicusDeliveryOrderPaper>(TargetActor);
+		Paper && Paper->CanInteract_Implementation(GetPawn()))
+	{
+		InteractionTargetWidget->SetKeyboardPrompt(
+			NSLOCTEXT("Deliveroohrooh", "PickUpPaperAction", "pour ramasser la commande"),
+			NSLOCTEXT("Deliveroohrooh", "PaperName", "Commande Deliveroohrooh"));
 		return;
 	}
 	if (Cast<ABotanicusComputerActor>(TargetActor))
@@ -5132,6 +5238,9 @@ void ABotanicusPlayerController::ApplyCarriedItemState(
 		return;
 	}
 
+	if (!Slot.CarriedState.bHasSalePotState && Slot.CarriedState.SaleCarnivore.IsSet())
+		Item->SetLooseCarnivoreState(Slot.CarriedState.SaleCarnivore);
+
 	if (Slot.CarriedState.bHasMultiPlanterState)
 	{
 		if (ABotanicusMultiPlantPotActor* MultiPlanter =
@@ -6347,6 +6456,8 @@ void ABotanicusPlayerController::UpdateQuickBarItemPlacement(
 		}
 	}
 
+	if (TryUpdateDeliveryPlatformPlacement())
+		return;
 	FTransform PlacementTransform;
 	bLocalQuickBarItemPlacementValid =
 		ResolveQuickBarItemPlacement(
@@ -6523,6 +6634,8 @@ void ABotanicusPlayerController::ConfirmQuickBarItemPlacement()
 	{
 		return;
 	}
+	if (TryConfirmDeliveryPlatformPlacement())
+		return;
 	if (!bLocalQuickBarItemPlacementValid)
 	{
 		ClientMessage(
@@ -8802,7 +8915,10 @@ bool ABotanicusPlayerController::IsLookingAtWorldItem(
 	const AActor* Item,
 	float MaximumDistance) const
 {
-	if (AreRobotEmoteControlsLocked() || !IsValid(Item) || !GetWorld())
+	const auto* PhysicalItem = Cast<ABotanicusPlaceableItemActor>(Item);
+	if (AreRobotEmoteControlsLocked() || !IsValid(Item) || !GetWorld() ||
+		Item->ActorHasTag(ABotanicusDeliveryOrderManager::ShipmentLockedTag) ||
+		(PhysicalItem && !PhysicalItem->GetDeliveryPlatform().IsNone()))
 	{
 		return false;
 	}
@@ -9449,6 +9565,30 @@ void ABotanicusPlayerController::
 			TEXT("Debug : boutique passee au niveau %d."),
 			NewLevel));
 	ScheduleSharedStateAutosave(this);
+}
+
+void ABotanicusPlayerController::GenerateDeliveryOrderForDevelopment()
+{
+	if (IsLocalPlayerController() && ABotanicusDeliveryOrderManager::CanUseDevelopmentButton(GetWorld()))
+		ServerGenerateDeliveryOrderForDevelopment();
+}
+
+void ABotanicusPlayerController::ServerGenerateDeliveryOrderForDevelopment_Implementation()
+{
+	if (!HasAuthority() || !ABotanicusDeliveryOrderManager::CanUseDevelopmentButton(GetWorld()))
+		return;
+	auto* Manager = ABotanicusDeliveryOrderManager::Find(GetWorld());
+	FGuid Id;
+	const auto Result = Manager ? Manager->GenerateAndDispatch(true, Id) : EBotanicusDeliveryOrderResult::Disabled;
+	FBotanicusDeliveryOrder Order;
+	const bool bFound = Manager && Manager->GetOrder(Id, Order);
+	ClientDeliveryOrderDevelopmentResult(ABotanicusDeliveryOrderManager::GetGenerationMessage(Result, bFound ? &Order : nullptr));
+}
+
+void ABotanicusPlayerController::ClientDeliveryOrderDevelopmentResult_Implementation(const FText& Message)
+{
+	if (DevelopmentPanelWidget)
+		DevelopmentPanelWidget->SetDeliveryOrderFeedback(Message);
 }
 
 void ABotanicusPlayerController::ServerUseComputer_Implementation(
@@ -10883,10 +11023,14 @@ void ABotanicusPlayerController::
 			WateringCan->GetWaterLevel();
 	}
 
-	if (!QuickBar->AddItem(
-			WorldItem->GetItemKey(),
-			Quantity,
-			AddedSlotIndex))
+	const auto& Loose = WorldItem->GetLooseCarnivoreState();
+	const bool bLooseCarnivore = Quantity == 1 && Loose.IsSet();
+	if (bLooseCarnivore)
+		CarriedState.SaleCarnivore = Loose;
+	const bool bAdded = bLooseCarnivore
+		? QuickBar->AddUniqueItem(WorldItem->GetItemKey(), CarriedState, AddedSlotIndex, Loose.PlantId)
+		: QuickBar->AddItem(WorldItem->GetItemKey(), Quantity, AddedSlotIndex);
+	if (!bAdded)
 	{
 		ClientMessage(
 			TEXT(

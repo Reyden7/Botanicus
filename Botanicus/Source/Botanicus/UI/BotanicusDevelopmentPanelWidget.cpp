@@ -7,6 +7,7 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
+#include "Deliveroohrooh/BotanicusDeliveryOrderManager.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/HorizontalBox.h"
@@ -120,6 +121,11 @@ FReply UBotanicusDevelopmentPanelWidget::
 		HandleTimeScaleClicked();
 		return FReply::Handled();
 	}
+	if (IsButtonUnderPointer(GenerateDeliveryOrderButton))
+	{
+		HandleGenerateDeliveryOrderClicked();
+		return FReply::Handled();
+	}
 	return Super::NativeOnPreviewMouseButtonDown(
 		InGeometry,
 		InMouseEvent);
@@ -147,7 +153,8 @@ void UBotanicusDevelopmentPanelWidget::BuildLayout()
 	PanelSlot->SetAnchors(FAnchors(0.5f, 0.5f));
 	PanelSlot->SetAlignment(FVector2D(0.5f, 0.5f));
 	PanelSlot->SetPosition(FVector2D::ZeroVector);
-	PanelSlot->SetSize(FVector2D(560.0f, 440.0f));
+	const bool bDeliveryDevelopment = ABotanicusDeliveryOrderManager::CanUseDevelopmentButton(GetWorld());
+	PanelSlot->SetSize(FVector2D(560.f, bDeliveryDevelopment ? 490.f : 440.f));
 
 	UVerticalBox* Column =
 		WidgetTree->ConstructWidget<UVerticalBox>();
@@ -273,6 +280,20 @@ void UBotanicusDevelopmentPanelWidget::BuildLayout()
 		this,
 		&UBotanicusDevelopmentPanelWidget::HandleTimeScaleClicked);
 
+	if (bDeliveryDevelopment)
+	{
+		auto* DeliveryTitle = WidgetTree->ConstructWidget<UTextBlock>();
+		DeliveryTitle->SetText(NSLOCTEXT("Deliveroohrooh", "PanelTitle", "Deliveroohrooh — Commandes"));
+		DeliveryTitle->SetColorAndOpacity(FSlateColor(FLinearColor(.8f, .9f, .7f)));
+		DeliveryTitle->SetMargin(FMargin(0.f, 18.f, 0.f, 8.f));
+		SetDevelopmentTextSize(DeliveryTitle, 18);
+		Column->AddChildToVerticalBox(DeliveryTitle);
+		auto* DeliveryRow = WidgetTree->ConstructWidget<UHorizontalBox>();
+		Column->AddChildToVerticalBox(DeliveryRow);
+		GenerateDeliveryOrderButton = AddButton(DeliveryRow, TEXT("Générer une commande de test"), FLinearColor(.21f, .43f, .27f, 1.f));
+		GenerateDeliveryOrderButton->OnPressed.AddDynamic(this, &UBotanicusDevelopmentPanelWidget::HandleGenerateDeliveryOrderClicked);
+	}
+
 	ActionFeedbackLabel =
 		WidgetTree->ConstructWidget<UTextBlock>();
 	ActionFeedbackLabel->SetText(
@@ -316,6 +337,18 @@ void UBotanicusDevelopmentPanelWidget::CloseGraphicsPage()
 	if (CommandPanel)
 		CommandPanel->SetVisibility(ESlateVisibility::Visible);
 	SetKeyboardFocus();
+}
+
+void UBotanicusDevelopmentPanelWidget::HandleGenerateDeliveryOrderClicked()
+{
+	if (BotanicusController)
+		BotanicusController->GenerateDeliveryOrderForDevelopment();
+}
+
+void UBotanicusDevelopmentPanelWidget::SetDeliveryOrderFeedback(const FText& Message)
+{
+	if (ActionFeedbackLabel)
+		ActionFeedbackLabel->SetText(Message);
 }
 
 void UBotanicusDevelopmentPanelWidget::Refresh()

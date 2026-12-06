@@ -269,6 +269,7 @@ public:
 	void RecordPlantSale(int32 SaleRevenue);
 	void RecordCatalogOrder();
 	void RecordVisitorSatisfaction(int32 Satisfaction);
+	void AdjustDeliveryOrderReputation(int32 DeltaPoints);
 	bool TryUpgradeMainShop();
 
 private:
