@@ -27,6 +27,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/GameStateBase.h"
 #include "Growing/BotanicusPlantSubsystem.h"
+#include "Deliveroohrooh/BotanicusDeliveryOrderManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 #include "QuickBar/BotanicusQuickBarComponent.h"
@@ -542,7 +543,8 @@ bool ABotanicusSalesDisplayActor::TryMountSalePot(ABotanicusSalePotActor* SalePo
 {
     if (bSalePotTransferInProgress || !IsValid(SalePot) || SalePot->IsActorBeingDestroyed() ||
         !SalePot->GetIsReplicated() || SalePot->GetWorld() != GetWorld() || SalePot->GetQuantity() != 1 ||
-        SalePot->ActorHasTag(TEXT("BotanicusPlacementPreview")) || SalePot->ActorHasTag(TEXT("BotanicusEquippedPreview"))) return false;
+        SalePot->ActorHasTag(TEXT("BotanicusPlacementPreview")) || SalePot->ActorHasTag(TEXT("BotanicusEquippedPreview")) ||
+        SalePot->ActorHasTag(ABotanicusDeliveryOrderManager::ShipmentLockedTag)) return false;
     TGuardValue<bool> Reservation(bSalePotTransferInProgress, true);
     if (!AssignSalePotState(SalePot->GetSoilItemKey(), SalePot->GetPlantItemKey(), Seller, SalePot->GetItemKey(), FGuid(), SalePot->GetSaleCarnivoreState())) return false;
     const FGuid Id = DisplayedPotInstanceId; const FName Plant = DisplayedPlantItemKey;

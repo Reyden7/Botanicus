@@ -6,6 +6,7 @@
 #include "Delivery/BotanicusParcelPackaging.h"
 #include "Gardening/BotanicusGardeningTypes.h"
 #include "GameFramework/SaveGame.h"
+#include "Deliveroohrooh/BotanicusDeliveryOrderTypes.h"
 #include "Growing/BotanicusPlantCatalog.h"
 #include "QuickBar/BotanicusQuickBarComponent.h"
 #include "Sales/Checkout/BotanicusCheckoutTypes.h"
@@ -177,6 +178,10 @@ struct BOTANICUS_API FBotanicusSavedWorldItem
 	GENERATED_BODY()
 
 	UPROPERTY() FGuid BotanistBookInstanceId;
+	UPROPERTY() FGuid DeliveryObjectId;
+	UPROPERTY() FName DeliveryPlatform;
+	UPROPERTY() int32 DeliverySlot = INDEX_NONE;
+	UPROPERTY() FBotanicusCarnivoreState LooseCarnivore;
     UPROPERTY() FBotanicusGardeningSave GardeningRobot;
     UPROPERTY() TArray<FBotanicusSavedSalesShelfSlot> SalesShelfSlots;
     UPROPERTY() FGuid DisplayedPotInstanceId;
@@ -432,5 +437,9 @@ public:
 
 	UPROPERTY()
 	TArray<FBotanicusSavedWorldItem> WorldItems;
+
+	/** Logical Deliveroohrooh data only. Physical rebinding is a subsequent stage. */
+	UPROPERTY(SaveGame)
+	FBotanicusDeliveryOrderSnapshot DeliveryOrderSnapshot;
     UPROPERTY() TArray<FBotanicusSavedCashRegister> CashRegisters;
 };

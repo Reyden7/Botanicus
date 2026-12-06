@@ -21,6 +21,7 @@ public:
 	void InitializeWithController(
 		ABotanicusPlayerController* InController);
 	void Refresh();
+	void SetDeliveryOrderFeedback(const FText& Message);
 
 protected:
 	virtual void NativeOnInitialized() override;
@@ -52,6 +53,9 @@ private:
 	UFUNCTION()
 	void HandleCloseClicked();
 
+	UFUNCTION()
+	void HandleGenerateDeliveryOrderClicked();
+
 	UPROPERTY(Transient)
 	TObjectPtr<ABotanicusPlayerController> BotanicusController;
 
@@ -78,4 +82,7 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UButton> TimeScaleButton;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> GenerateDeliveryOrderButton;
 };

@@ -109,7 +109,7 @@ void ABotanicusCommercialCarnivore::Tick(float DeltaSeconds)
 	}
 }
 
-void ABotanicusCommercialCarnivore::SetInPlayerTransport(bool bCarried)
+void ABotanicusCommercialCarnivore::SetInPlayerTransport(bool bCarried, bool bFreezeSatietyOnResume)
 {
 	if (!HasAuthority() || bPlayerTransport == bCarried)
 		return;
@@ -121,7 +121,11 @@ void ABotanicusCommercialCarnivore::SetInPlayerTransport(bool bCarried)
 	if (bCarried)
 		*State = State->ForTransport(FBotanicusCarnivoreState::ReadTransportMinute(GetWorld()));
 	else
+	{
+		if (bFreezeSatietyOnResume)
+			State->TransportStartMinute = -1.;
 		State->ResumeTransport(Species->Carnivorous, GetGrowthProgress(), GetWorld());
+	}
 	ForceNetUpdate();
 }
 

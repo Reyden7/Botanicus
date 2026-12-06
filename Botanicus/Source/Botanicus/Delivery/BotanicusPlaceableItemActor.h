@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Interaction/BotanicusInteractableActor.h"
 #include "Presentation/BotanicusHeldItemProfile.h"
+#include "Growing/BotanicusCarnivore.h"
 #include "BotanicusPlaceableItemActor.generated.h"
 
 class UMaterialInterface;
@@ -12,6 +13,15 @@ class ABotanicusCharacter;
 class UBotanicusHeldItemComponent;
 enum class EBotanicusHeldItemSource : uint8;
 class UMeshComponent;
+
+USTRUCT()
+struct FBotanicusDeliveryCargoState
+{
+	GENERATED_BODY()
+
+	UPROPERTY() FTransform Origin;
+	UPROPERTY() bool bInFlight = false;
+};
 
 /** Replicated small equipment or decoration placed from a private hotbar. */
 UCLASS()
@@ -31,6 +41,7 @@ public:
 
 	void InitializePlacedItem(FName InItemKey, int32 InQuantity = 1);
 	virtual void ConfigureAsLocalPreview(bool bIsValid);
+	void ApplyPlacementMaterial(UMaterialInterface* Material);
 	void ConfigureAsLocalInspection();
 	void LaunchItem(const FVector& InitialVelocity);
 	virtual FVector GetPlacementBoxExtent() const;
@@ -44,6 +55,17 @@ public:
 
 	FName GetItemKey() const { return ItemKey; }
 	int32 GetQuantity() const { return Quantity; }
+	FName GetDeliveryPlatform() const { return DeliveryPlatform; }
+	int32 GetDeliverySlot() const { return DeliverySlot; }
+	FGuid GetDeliveryObjectId() const { return DeliveryObjectId; }
+	void SetDeliveryLocation(FName Zone, int32 Slot, FGuid Id);
+	bool IsDeliveryCargo() const { return DeliveryCargo.bInFlight; }
+	void BeginDeliveryCargo();
+	void RestoreDeliveryCargo();
+	FTransform GetDeliverySaveTransform() const;
+	const FBotanicusCarnivoreState& GetLooseCarnivoreState() const { return LooseCarnivore; }
+	void SetLooseCarnivoreState(const FBotanicusCarnivoreState& State) { LooseCarnivore = State; }
+
 
 	UPROPERTY(EditDefaultsOnly, Category="Botanicus|Soil Bag Stack")
 	bool bCanStackSoilBags = true;
@@ -71,7 +93,6 @@ protected:
 	virtual void ApplyItemDefinition();
 
 private:
-	void ApplyPlacementMaterial(UMaterialInterface* Material);
 	void RestorePlacementMaterials();
 
 	UFUNCTION()
@@ -79,6 +100,13 @@ private:
 
 	UPROPERTY(ReplicatedUsing=OnRep_ItemKey)
 	FName ItemKey = NAME_None;
+	UPROPERTY(Replicated) FName DeliveryPlatform;
+	UPROPERTY(Replicated) int32 DeliverySlot = INDEX_NONE;
+	UPROPERTY(Replicated) FGuid DeliveryObjectId;
+	UPROPERTY(ReplicatedUsing=OnRep_DeliveryCargo) FBotanicusDeliveryCargoState DeliveryCargo;
+	UFUNCTION()
+	void OnRep_DeliveryCargo(const FBotanicusDeliveryCargoState& Previous);
+	UPROPERTY() FBotanicusCarnivoreState LooseCarnivore;
 
 	UPROPERTY(Replicated)
 	int32 Quantity = 1;

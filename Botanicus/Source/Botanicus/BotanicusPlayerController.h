@@ -8,6 +8,12 @@
 #include "QuickBar/BotanicusQuickBarComponent.h"
 #include "BotanicusPlayerController.generated.h"
 
+class ABotanicusDeliveryOrderPaper;
+class ABotanicusDeliveryOrderBoard;
+class ABotanicusDeliveryPickupZone;
+class AStaticMeshActor;
+class UBotanicusDeliveryOrderPaperWidget;
+
 class UInputMappingContext;
 class UEnhancedInputComponent;
 class UBotanicusRadialEmoteMenu;
@@ -334,6 +340,7 @@ public:
 
 	UFUNCTION(BlueprintPure, Category="Botanicus|Development")
 	float GetDevelopmentTimeScale() const;
+	void GenerateDeliveryOrderForDevelopment();
 
 	UFUNCTION(BlueprintCallable, Category="Botanicus|Development")
 	void CycleDevelopmentTimeScale();
@@ -409,6 +416,7 @@ public:
 	/** Prevents hotbar shortcuts from colliding with active item UI. */
 	UFUNCTION(BlueprintPure, Category="Botanicus|Inventory")
 	bool IsQuickBarInputBlocked(bool bIncludeEmote = true) const;
+	bool CanReceiveDeliveryPaper() const;
 
 	UFUNCTION(BlueprintPure, Category="Botanicus|Inventory")
 	bool IsMovingWorldItemOutsideInventory() const;
@@ -857,6 +865,56 @@ protected:
 
 	UFUNCTION(Server, Reliable)
 	void ServerAdjustMainShopLevelForDevelopment(int32 Delta);
+
+	UFUNCTION(Server, Reliable)
+	void ServerGenerateDeliveryOrderForDevelopment();
+
+	UFUNCTION(Server, Reliable)
+	void ServerPutDownDeliveryPaper();
+
+	UFUNCTION(Server, Reliable)
+	void ServerToggleDeliveryPaper();
+
+	UFUNCTION(Server, Reliable)
+	void ServerDepositDeliveryItem(ABotanicusDeliveryPickupZone* Zone, int32 Destination,
+		ABotanicusPlaceableItemActor* MovedItem, int32 SlotIndex, FGuid InstanceId, FName ItemKey, float Yaw);
+	UFUNCTION(Server, Reliable)
+	void ServerRecoverDeliveryItem(ABotanicusPlaceableItemActor* Item);
+
+	UFUNCTION(Client, Reliable)
+	void ClientFinishDeliveryPlacement(ABotanicusPlaceableItemActor* MovedItem, FGuid InstanceId);
+
+	ABotanicusDeliveryPickupZone* TraceDeliveryPlatform(int32& Slot, ABotanicusPlaceableItemActor*& Occupant) const;
+	bool TryUpdateDeliveryPlatformPlacement();
+	bool TryConfirmDeliveryPlatformPlacement();
+	bool TryRecoverAimedDeliveryItem();
+	bool TryRefreshDeliveryPlatformContext(AActor* TargetActor);
+	FText GetDeliveryPlacementFeedback(ABotanicusDeliveryPickupZone& Zone, int32 Slot,
+		const ABotanicusPlaceableItemActor* MovedItem, int32 InventorySlot, bool& bAllowed) const;
+	FText LocalDeliveryPlacementFeedback;
+
+	UFUNCTION(Server, Reliable)
+	void ServerSetDeliveryBoardPlacement(ABotanicusDeliveryOrderBoard* Board);
+	UFUNCTION(Server, Reliable)
+	void ServerDisplayDeliveryPaper(ABotanicusDeliveryOrderBoard* Board, int32 Slot);
+
+	ABotanicusDeliveryOrderBoard* TraceDeliveryBoard(bool bPlacement, int32& Slot) const;
+	bool TryBeginDeliveryBoardPlacement();
+	bool HandleDeliveryBoardInput(const FInputKeyEventArgs& Params);
+	bool UpdateDeliveryBoardContext(AActor* TargetActor);
+	void CancelDeliveryBoardPlacement();
+	void ClearDeliveryBoardDetails();
+	void SetDeliveryBoardPreview(ABotanicusDeliveryOrderBoard* Board, int32 Slot = INDEX_NONE, bool bValid = false);
+	void ClearDeliveryBoardContext();
+
+	bool bDeliveryBoardPlacement = false;
+	TWeakObjectPtr<ABotanicusDeliveryOrderPaper> ServerBoardPlacementPaper;
+	UPROPERTY(Transient) TObjectPtr<AStaticMeshActor> DeliveryBoardPreview;
+	UPROPERTY(Transient) TObjectPtr<UBotanicusDeliveryOrderPaperWidget> DeliveryBoardDetails;
+	ABotanicusDeliveryOrderPaper* FindHeldDeliveryPaper() const;
+
+	UFUNCTION(Client, Reliable)
+	void ClientDeliveryOrderDevelopmentResult(const FText& Message);
 
 	UFUNCTION(Server, Reliable)
 	void ServerUseComputer(ABotanicusComputerActor* Computer);

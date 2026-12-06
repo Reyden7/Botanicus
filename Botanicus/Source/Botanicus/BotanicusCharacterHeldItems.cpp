@@ -4,6 +4,7 @@
 #include "Catalog/BotanicusItemCatalogSubsystem.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Delivery/BotanicusPlaceableItemActor.h"
+#include "Deliveroohrooh/BotanicusDeliveryOrderActors.h"
 #include "Engine/GameInstance.h"
 #include "Presentation/BotanicusHeldItemComponent.h"
 
@@ -44,6 +45,14 @@ UBotanicusHeldItemComponent* ABotanicusCharacter::GetRobotHeldGrip() const
 	return Active;
 }
 
+void ABotanicusCharacter::UpdateDeliveryPaperGrip(ABotanicusDeliveryOrderPaper* Paper, bool bReading)
+{
+	if (bReading)
+		ReadingDeliveryPaper = Paper;
+	else if (ReadingDeliveryPaper.Get() == Paper)
+		ReadingDeliveryPaper.Reset();
+}
+
 FBotanicusHeldItemPose ABotanicusCharacter::UpdateHeldItemPose(float DeltaSeconds, const FBotanicusRobotToolMotion& Motion,
 	bool bSuppressHeldItem)
 {
@@ -55,6 +64,11 @@ FBotanicusHeldItemPose ABotanicusCharacter::UpdateHeldItemPose(float DeltaSecond
 		? Active->GetOwner() : nullptr;
 	if (!IsLocallyControlled())
 		UpdateHeldItemVisibility(ItemToHide);
+	if (!bHideItem && !GetCarriedParcelForAnimation() && !IsCarryingEquipment())
+	{
+		if (const auto* Paper = ReadingDeliveryPaper.Get())
+			return Paper->GetReadingGrip();
+	}
 	if (!Active || bHideItem)
 		return {};
 	Active->SetToolMotion(Motion);

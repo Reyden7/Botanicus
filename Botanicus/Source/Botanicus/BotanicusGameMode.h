@@ -63,6 +63,7 @@ public:
 
 private:
     friend class UBotanicusSalesShelfValidation;
+	friend class ABotanicusDeliveryOrderManager;
 	FString GetAutosaveSlotName() const;
 	FString GetPlayerSaveKey(const AController* Controller);
 	void LoadAutosave();
@@ -77,6 +78,7 @@ private:
 	void RestorePlayerEconomy(AController* Controller);
 	void EnsureStarterFixtures(AController* Controller);
 	void FlushScheduledInventoryAutosave();
+	void SaveBeforeWorldTeardown(UWorld* World);
 	void MaintainBrokenFlowerPots();
 	bool FindBrokenFlowerPotSpawnTransform(
 		FTransform& OutTransform) const;
@@ -88,6 +90,8 @@ private:
 	int32 NextPIERemotePlayerSlot = 0;
 	bool bAutosaveReady = false;
 	bool bInventoryAutosaveScheduled = false;
+	bool bSavedBeforeWorldTeardown = false;
+	FDelegateHandle WorldTeardownHandle;
 
 	UPROPERTY(EditDefaultsOnly, Category="Botanicus|Ambient Props",
 		meta=(ClampMin="1", ClampMax="30"))

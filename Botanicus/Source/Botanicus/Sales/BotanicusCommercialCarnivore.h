@@ -25,7 +25,7 @@ public:
 		const FBotanicusPlantDefinition* Species, const FBotanicusCarnivoreState& SeedState,
 		const FVector& Soil, bool bCheckedOut);
 	static void Remove(TObjectPtr<ABotanicusCommercialCarnivore>& Plant);
-	void SetInPlayerTransport(bool bCarried);
+	void SetInPlayerTransport(bool bCarried, bool bFreezeSatietyOnResume = false);
 
 private:
 	virtual void RefreshVisuals() override;
