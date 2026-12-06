@@ -950,6 +950,7 @@ void ABotanicusPlayerController::PlayerTick(float DeltaTime)
 		if (InteractionHighlightRefreshAccumulator >= 0.05f)
 		{
 			InteractionHighlightRefreshAccumulator = 0.0f;
+			UpdateDeliveryBoardReading();
 			RefreshInteractionTargetHighlight();
 		}
 
@@ -1062,6 +1063,8 @@ void ABotanicusPlayerController::HandleToggleFlashlightInput()
 void ABotanicusPlayerController::FlushPressedKeys()
 {
 	StopParcelInspectionRotation();
+	CancelDeliveryNoteHold();
+	bDeliveryNoteConsumesE = false;
 	Super::FlushPressedKeys();
 }
 
@@ -2036,15 +2039,15 @@ void ABotanicusPlayerController::RefreshInteractionTargetHighlight()
 				ViewLocation,
 				ViewLocation +
 					ViewRotation.Vector() *
-						FMath::Max(MaximumWorldInteractionDistance + 200.0f, GetDefault<UBotanicusPlantContextSettings>()->PanelDistance),
+						FMath::Max3(1000.f, MaximumWorldInteractionDistance + 200.0f, GetDefault<UBotanicusPlantContextSettings>()->PanelDistance),
 				ECC_Visibility,
 				QueryParams);
         if (PlantContext) PlantContext->ObserveAim(*this,bAimHit ? Hit : FHitResult());
         if (bAimHit &&
-			FVector::DistSquared2D(
+			(Cast<ABotanicusDeliveryOrderBoard>(Hit.GetActor()) || FVector::DistSquared2D(
 				GetPawn()->GetActorLocation(),
 				Hit.ImpactPoint) <=
-				FMath::Square(MaximumWorldInteractionDistance))
+				FMath::Square(MaximumWorldInteractionDistance)))
 		{
 			AActor* HitActor = Hit.GetActor();
 			if (auto* Carnivore = Cast<ABotanicusCommercialCarnivore>(HitActor))

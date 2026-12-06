@@ -902,6 +902,9 @@ protected:
 	bool TryBeginDeliveryBoardPlacement();
 	bool HandleDeliveryBoardInput(const FInputKeyEventArgs& Params);
 	bool UpdateDeliveryBoardContext(AActor* TargetActor);
+	ABotanicusDeliveryOrderPaper* FindDeliveryBoardNote(ABotanicusDeliveryOrderBoard* Board, int32 Slot) const;
+	void UpdateDeliveryBoardReading();
+	void CancelDeliveryNoteHold();
 	void CancelDeliveryBoardPlacement();
 	void ClearDeliveryBoardDetails();
 	void SetDeliveryBoardPreview(ABotanicusDeliveryOrderBoard* Board, int32 Slot = INDEX_NONE, bool bValid = false);
@@ -911,6 +914,12 @@ protected:
 	TWeakObjectPtr<ABotanicusDeliveryOrderPaper> ServerBoardPlacementPaper;
 	UPROPERTY(Transient) TObjectPtr<AStaticMeshActor> DeliveryBoardPreview;
 	UPROPERTY(Transient) TObjectPtr<UBotanicusDeliveryOrderPaperWidget> DeliveryBoardDetails;
+	TWeakObjectPtr<ABotanicusDeliveryOrderBoard> DeliveryNoteBoard;
+	TWeakObjectPtr<ABotanicusDeliveryOrderPaper> DeliveryNotePaper;
+	int32 DeliveryNoteSlot = INDEX_NONE;
+	double DeliveryNoteHoldStarted = 0.;
+	bool bDeliveryNoteHolding = false;
+	bool bDeliveryNoteConsumesE = false;
 	ABotanicusDeliveryOrderPaper* FindHeldDeliveryPaper() const;
 
 	UFUNCTION(Client, Reliable)

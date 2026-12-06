@@ -1,7 +1,9 @@
 #include "BotanicusPlayerController.h"
 
+#include "Blueprint/GameViewportSubsystem.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "BotanicusCharacter.h"
+#include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Deliveroohrooh/BotanicusDeliveryOrderActors.h"
 #include "Deliveroohrooh/BotanicusDeliveryOrderManager.h"
@@ -28,7 +30,10 @@ ABotanicusDeliveryOrderBoard* ABotanicusPlayerController::TraceDeliveryBoard(boo
 	if (!GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + View.Vector() * 1000., ECC_Visibility, Query))
 		return nullptr;
 	auto* Board = Cast<ABotanicusDeliveryOrderBoard>(Hit.GetActor());
-	if (!Board || !Board->CanReach(Eye, Hit.ImpactPoint, bPlacement))
+	if (!Board || (bPlacement
+		? !Board->CanReach(Eye, Hit.ImpactPoint, true)
+		: Hit.GetComponent() != Board->DisplaySurface ||
+		  Board->DisplaySurface->GetComponentTransform().InverseTransformPosition(Eye).X >= 0.))
 		return nullptr;
 	Slot = Board->ResolveSlot(Hit.ImpactPoint);
 	return Board;
@@ -54,8 +59,49 @@ bool ABotanicusPlayerController::TryBeginDeliveryBoardPlacement()
 
 bool ABotanicusPlayerController::HandleDeliveryBoardInput(const FInputKeyEventArgs& Params)
 {
+	const bool bPressed = Params.Event == IE_Pressed;
+	if (Params.Key == EKeys::E && Params.Event == IE_Released && bDeliveryNoteConsumesE)
+	{
+		if (bDeliveryNoteHolding)
+			UpdateDeliveryBoardReading();
+		CancelDeliveryNoteHold();
+		bDeliveryNoteConsumesE = false;
+		return true;
+	}
+	if (Params.Key == EKeys::E && bDeliveryNoteConsumesE && !bPressed)
+		return true;
+	if (DeliveryBoardDetails)
+	{
+		if (bPressed && (Params.Key == EKeys::E || Params.Key == EKeys::Escape))
+		{
+			bDeliveryNoteConsumesE = Params.Key == EKeys::E;
+			ClearDeliveryBoardDetails();
+			return true;
+		}
+		if (bPressed && (Params.Key == EKeys::MouseScrollUp || Params.Key == EKeys::MouseScrollDown))
+			return DeliveryBoardDetails->ScrollNote(Params.Key == EKeys::MouseScrollDown);
+	}
 	if (!bDeliveryBoardPlacement)
-		return false;
+	{
+		if (Params.Key != EKeys::E || !bPressed || bCheckoutContextBlocked || bShowMouseCursor ||
+			bQuickBarReorganizationMode || AreRobotEmoteControlsLocked() || !GetPawn())
+			return false;
+		int32 Slot;
+		auto* Board = TraceDeliveryBoard(false, Slot);
+		auto* Paper = FindDeliveryBoardNote(Board, Slot);
+		if (!Paper || !Board->DetailsWidgetClass)
+			return false;
+		const double DistanceSquared = FVector::DistSquared(GetPawn()->GetPawnViewLocation(), Paper->GetActorLocation());
+		if (DistanceSquared > FMath::Square(Board->NoteOpenDistance))
+			return false;
+		DeliveryNoteBoard = Board;
+		DeliveryNotePaper = Paper;
+		DeliveryNoteSlot = Slot;
+		DeliveryNoteHoldStarted = GetWorld()->GetTimeSeconds();
+		bDeliveryNoteHolding = true;
+		bDeliveryNoteConsumesE = true;
+		return true;
+	}
 	if (Params.Key == EKeys::RightMouseButton || Params.Key == EKeys::Escape)
 	{
 		if (Params.Event == IE_Pressed)
@@ -161,10 +207,107 @@ void ABotanicusPlayerController::SetDeliveryBoardPreview(ABotanicusDeliveryOrder
 
 void ABotanicusPlayerController::ClearDeliveryBoardDetails()
 {
-	if (!DeliveryBoardDetails || !DeliveryBoardDetails->IsInViewport())
+	if (DeliveryBoardDetails)
+	{
+		DeliveryBoardDetails->BindDeliveryOrder(nullptr, {});
+		DeliveryBoardDetails->RemoveFromParent();
+		DeliveryBoardDetails = nullptr;
+	}
+	bDeliveryNoteHolding = false;
+	DeliveryNoteBoard.Reset();
+	DeliveryNotePaper.Reset();
+	DeliveryNoteSlot = INDEX_NONE;
+}
+
+void ABotanicusPlayerController::CancelDeliveryNoteHold()
+{
+	if (bDeliveryNoteHolding)
+		ClearDeliveryBoardDetails();
+}
+
+ABotanicusDeliveryOrderPaper* ABotanicusPlayerController::FindDeliveryBoardNote(
+	ABotanicusDeliveryOrderBoard* Board, int32 Slot) const
+{
+	FBotanicusDeliveryOrder Order;
+	if (!Board || !Board->GetDisplayedOrder(Slot, Order) ||
+		(Order.State < EBotanicusDeliveryOrderState::Loading && Order.DeadlineServerSeconds > 0. &&
+		 Board->GetOrderManager()->GetRemainingSeconds(Order.Id) <= 0.))
+		return nullptr;
+	TArray<AActor*> Attached;
+	Board->GetAttachedActors(Attached);
+	for (AActor* Actor : Attached)
+	{
+		auto* Paper = Cast<ABotanicusDeliveryOrderPaper>(Actor);
+		if (IsValid(Paper) && Paper->OrderId == Order.Id && Paper->Presentation == EBotanicusDeliveryPaperState::OnBoard)
+			return Paper;
+	}
+	return nullptr;
+}
+
+void ABotanicusPlayerController::UpdateDeliveryBoardReading()
+{
+	if (!bDeliveryNoteHolding && !DeliveryBoardDetails)
 		return;
-	DeliveryBoardDetails->BindDeliveryOrder(nullptr, {});
-	DeliveryBoardDetails->RemoveFromParent();
+	auto* Board = DeliveryNoteBoard.Get();
+	auto* Paper = DeliveryNotePaper.Get();
+	const APawn* ControlledPawn = GetPawn();
+	if (!ControlledPawn || !Paper || FindDeliveryBoardNote(Board, DeliveryNoteSlot) != Paper)
+	{
+		ClearDeliveryBoardDetails();
+		return;
+	}
+
+	const auto NoteDistanceSquared = FVector::DistSquared(ControlledPawn->GetPawnViewLocation(), Paper->GetActorLocation());
+	if (DeliveryBoardDetails)
+	{
+		if (!DeliveryBoardDetails->IsInViewport() ||
+			NoteDistanceSquared > FMath::Square(FMath::Max(Board->NoteCloseDistance, Board->NoteOpenDistance + 1.f)))
+			ClearDeliveryBoardDetails();
+		return;
+	}
+
+	int32 AimedSlot;
+	if (bCheckoutContextBlocked || bShowMouseCursor || bDeliveryBoardPlacement ||
+		AreRobotEmoteControlsLocked() || NoteDistanceSquared > FMath::Square(Board->NoteOpenDistance) ||
+		TraceDeliveryBoard(false, AimedSlot) != Board || AimedSlot != DeliveryNoteSlot)
+	{
+		CancelDeliveryNoteHold();
+		return;
+	}
+	if (GetWorld()->GetTimeSeconds() - DeliveryNoteHoldStarted < FMath::Max(.1f, Board->NoteHoldDuration))
+		return;
+
+	auto* Details = CreateWidget<UBotanicusDeliveryOrderPaperWidget>(this, Board->DetailsWidgetClass);
+	if (!Details)
+	{
+		CancelDeliveryNoteHold();
+		return;
+	}
+	Details->SetExpandedMode();
+	Details->BindDeliveryOrder(Board->GetOrderManager(), Paper->OrderId);
+	Details->SetRenderTransformPivot(FVector2D(.5));
+	Details->SetVisibility(ESlateVisibility::HitTestInvisible);
+	const FVector2D Requested(FMath::Max(1., Board->DetailSize.X), FMath::Max(1., Board->DetailSize.Y));
+	const FVector2D PageSize = Requested * (Details->GetExpandedWidth() / Requested.X);
+	const FVector2D View = UWidgetLayoutLibrary::GetPlayerScreenWidgetGeometry(this).GetLocalSize();
+	const double Fit = View.X > 16. && View.Y > 16.
+		? FMath::Min3((View.X - 16.) / Requested.X, (View.Y - 16.) / Requested.Y, 1.)
+		: 1.;
+	Details->SetRenderScale(FVector2D(Requested.X / PageSize.X * Fit));
+	FGameViewportWidgetSlot ViewportSlot;
+	ViewportSlot.Anchors = FAnchors(.5f, .5f);
+	ViewportSlot.Alignment = FVector2D(.5);
+	ViewportSlot.Offsets = FMargin(0.f, 0.f, PageSize.X, PageSize.Y);
+	ViewportSlot.ZOrder = 45;
+	auto* Viewport = UGameViewportSubsystem::Get();
+	if (!Viewport || !Viewport->AddWidgetForPlayer(Details, GetLocalPlayer(), ViewportSlot))
+	{
+		Details->BindDeliveryOrder(nullptr, {});
+		CancelDeliveryNoteHold();
+		return;
+	}
+	DeliveryBoardDetails = Details;
+	bDeliveryNoteHolding = false;
 }
 
 void ABotanicusPlayerController::ClearDeliveryBoardContext()
@@ -189,7 +332,6 @@ bool ABotanicusPlayerController::UpdateDeliveryBoardContext(AActor* TargetActor)
 	if (!bTargetsBoard)
 	{
 		SetDeliveryBoardPreview(nullptr);
-		ClearDeliveryBoardDetails();
 		return false;
 	}
 
@@ -207,7 +349,6 @@ bool ABotanicusPlayerController::UpdateDeliveryBoardContext(AActor* TargetActor)
 	const auto BoardName = LOCTEXT("BoardName", "Tableau Deliveroohrooh");
 	if (bDeliveryBoardPlacement && Board && bHasOrder)
 	{
-		ClearDeliveryBoardDetails();
 		if (bOccupied)
 			InteractionTargetWidget->SetContextStatus(LOCTEXT("Occupied", "Emplacement occupé"));
 		else if (Slot != INDEX_NONE && bCanDisplay)
@@ -217,46 +358,21 @@ bool ABotanicusPlayerController::UpdateDeliveryBoardContext(AActor* TargetActor)
 		return true;
 	}
 
-	if (Board && bOccupied && Board->DetailsWidgetClass)
+	auto* Note = bOccupied ? FindDeliveryBoardNote(Board, Slot) : nullptr;
+	if (DeliveryBoardDetails)
 	{
-		if (!DeliveryBoardDetails || DeliveryBoardDetails->GetClass() != Board->DetailsWidgetClass)
-		{
-			ClearDeliveryBoardDetails();
-			DeliveryBoardDetails = CreateWidget<UBotanicusDeliveryOrderPaperWidget>(this, Board->DetailsWidgetClass);
-		}
-		if (DeliveryBoardDetails)
-		{
-			int32 Width = 0, Height = 0;
-			GetViewportSize(Width, Height);
-			const float DPI = FMath::Max(.01f, UWidgetLayoutLibrary::GetViewportScale(this));
-			const FVector2D ViewSize(Width / DPI, Height / DPI);
-			FVector2D Screen;
-			const bool bHasProjection = ProjectWorldLocationToScreen(Board->GetDetailLocation(Slot), Screen, true);
-			if (!bHasProjection)
-				Screen = FVector2D(Width * .56, Height * .5);
-			const FVector2D Requested(FMath::Max(1., Board->DetailSize.X), FMath::Max(1., Board->DetailSize.Y));
-			const double Scale = FMath::Clamp(FMath::Min((ViewSize.X - 16.) / Requested.X, (ViewSize.Y - 16.) / Requested.Y), .1, 1.);
-			const auto Fit = Requested * Scale;
-			const FVector2D Position(
-				FMath::Clamp(Screen.X / DPI, 8., FMath::Max(8., ViewSize.X - Fit.X - 8.)),
-				FMath::Clamp(Screen.Y / DPI - Fit.Y * .5, 8., FMath::Max(8., ViewSize.Y - Fit.Y - 8.)));
-			if (!DeliveryBoardDetails->IsInViewport())
-			{
-				DeliveryBoardDetails->AddToPlayerScreen(45);
-				DeliveryBoardDetails->SetRenderTransformPivot(FVector2D::ZeroVector);
-				DeliveryBoardDetails->SetVisibility(ESlateVisibility::HitTestInvisible);
-			}
-			DeliveryBoardDetails->SetDesiredSizeInViewport(Requested);
-			DeliveryBoardDetails->SetRenderScale(FVector2D(Scale));
-			DeliveryBoardDetails->SetPositionInViewport(Position, false);
-			DeliveryBoardDetails->BindDeliveryOrder(Board->GetOrderManager(), Displayed.Id);
-			InteractionTargetWidget->ClearTarget();
-			return true;
-		}
+		InteractionTargetWidget->ClearTarget();
+		return true;
 	}
-
-	ClearDeliveryBoardDetails();
-	if (Board && bHasOrder)
+	if (Note && Board->DetailsWidgetClass && GetPawn() &&
+		FVector::DistSquared(GetPawn()->GetPawnViewLocation(), Note->GetActorLocation()) <= FMath::Square(Board->NotePromptDistance))
+	{
+		InteractionTargetWidget->SetKeyboardPrompt(LOCTEXT("HoldRead", "Maintenir E pour lire la note"), BoardName);
+		if (bDeliveryNoteHolding && DeliveryNotePaper.Get() == Note)
+			InteractionTargetWidget->SetHoldProgress((GetWorld()->GetTimeSeconds() - DeliveryNoteHoldStarted) /
+				FMath::Max(.1f, Board->NoteHoldDuration));
+	}
+	else if (Board && bHasOrder)
 		InteractionTargetWidget->SetContextStatus(LOCTEXT("Start", "A pour afficher la commande sur le tableau"));
 	else
 		InteractionTargetWidget->ClearTarget();

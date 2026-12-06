@@ -3,12 +3,15 @@
 #include "BotanicusCharacter.h"
 #include "BotanicusPlayerController.h"
 #include "Components/BoxComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Deliveroohrooh/BotanicusDeliveryOrderManager.h"
 #include "Deliveroohrooh/BotanicusDeliveryOrderSettings.h"
 #include "Engine/World.h"
 #include "GameFramework/GameStateBase.h"
 #include "Growing/BotanicusCarnivorePrototype.h"
 #include "Hunting/BotanicusPigeon.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 using EPigeonState = EBotanicusDeliveryPigeonState;
 
@@ -23,6 +26,107 @@ ABotanicusDeliveryOrderFlightRoute::ABotanicusDeliveryOrderFlightRoute()
 	Exit->SetupAttachment(GetRootComponent());
 }
 
+void ABotanicusDeliveryOrderPigeon::BeginPlay()
+{
+	Super::BeginPlay();
+	if (GetNetMode() == NM_DedicatedServer || !BlockoutPalette)
+		return;
+	for (const auto& Part : BlockoutParts)
+		if (Part && Part->GetStaticMesh() && Part->GetMaterial(0) == Part->GetStaticMesh()->GetMaterial(0))
+			if (auto* Material = Part->CreateDynamicMaterialInstance(0, BlockoutPalette))
+			{
+				const auto* Parent = Part->GetAttachParent();
+				Material->SetVectorParameterValue(TEXT("Tint"), Parent == LeftWing || Parent == RightWing ? WingTint : BodyTint);
+			}
+}
+
+void ABotanicusDeliveryOrderPigeon::AnimateWings(double Now, float DeltaSeconds)
+{
+	const double Phase = static_cast<double>(GetUniqueID() % 28) * .17;
+	const bool bMoving = Flight.State == EPigeonState::Approaching || Flight.State == EPigeonState::Departing;
+	const double FlapSeconds = 3.2;
+	const double Cycle = FlapSeconds + FMath::Max(0.f, GlideDuration);
+	const bool bGliding = bMoving && FMath::Fmod(FMath::Max(0., Now - Flight.StartedAt), Cycle) >= FlapSeconds;
+	const float Desired = bGliding ? 6.f : 45.f * FMath::Sin(Now * WingbeatFrequency * 2. * UE_PI + Phase);
+	WingAngle = FMath::FInterpTo(WingAngle, Desired, DeltaSeconds, 19.f);
+	LeftWing->SetRelativeRotation(FRotator(0., 0., WingAngle));
+	RightWing->SetRelativeRotation(FRotator(0., 0., -WingAngle));
+}
+
+void ABotanicusDeliveryOrderPigeon::SetFlightPoints(const TArray<FVector>& Points)
+{
+	Flight.Points.Reset();
+	Flight.Distances.Reset();
+	Flight.ResumeDistance = 0.;
+	for (const FVector& Point : Points)
+	{
+		const double Length = Flight.Points.IsEmpty() ? 0. : FVector::Dist(Point, Flight.Points.Last());
+		if (Flight.Points.IsEmpty() || Length >= 1.)
+		{
+			Flight.Distances.Add(Flight.Distances.IsEmpty() ? 0. : Flight.Distances.Last() + Length);
+			Flight.Points.Add(Point);
+		}
+	}
+}
+
+FVector ABotanicusDeliveryOrderPigeon::EvaluateFlight(double Distance, FVector* OutTangent) const
+{
+	const auto& Points = Flight.Points;
+	const auto& Distances = Flight.Distances;
+	if (Points.Num() == 1)
+	{
+		if (OutTangent)
+			*OutTangent = Flight.StartRotation.Vector();
+		return Points[0];
+	}
+	int32 Segment = 0;
+	while (Segment + 2 < Distances.Num() && Distance > Distances[Segment + 1])
+		++Segment;
+	const FVector A = Points[Segment], B = Points[Segment + 1];
+	const double Length = Distances[Segment + 1] - Distances[Segment];
+	const FVector Along = (B - A) / Length;
+	const FVector Before = Segment > 0 ? (A - Points[Segment - 1]).GetSafeNormal() : Along;
+	const FVector Beyond = Segment + 2 < Points.Num() ? (Points[Segment + 2] - B).GetSafeNormal() : Along;
+	const FVector StartTangent = (Before + Along) * (.5 * Length);
+	const FVector EndTangent = (Along + Beyond) * (.5 * Length);
+	const double Alpha = FMath::Clamp((Distance - Distances[Segment]) / Length, 0., 1.);
+	if (OutTangent)
+		*OutTangent = FMath::CubicInterpDerivative(A, StartTangent, B, EndTangent, Alpha);
+	return FMath::CubicInterp(A, StartTangent, B, EndTangent, Alpha);
+}
+
+double ABotanicusDeliveryOrderPigeon::FindNearbyFlightDistance(FVector Location) const
+{
+	const double Length = Flight.Distances.Last();
+	const int32 Steps = FMath::Clamp(FMath::CeilToInt(Length / 20.), 16, 512);
+	FVector Previous = Flight.Points[0];
+	double BestDistance = 0., BestGap = TNumericLimits<double>::Max();
+	for (int32 Index = 1; Index <= Steps; ++Index)
+	{
+		const FVector Point = EvaluateFlight(Length * Index / Steps);
+		const FVector Projection = FMath::ClosestPointOnSegment(Location, Previous, Point);
+		const double Gap = FVector::DistSquared(Location, Projection);
+		if (Gap < BestGap)
+		{
+			BestGap = Gap;
+			const double SegmentFraction = FVector::Dist(Previous, Projection) / FMath::Max(.01, FVector::Dist(Previous, Point));
+			BestDistance = Length * (Index - 1 + SegmentFraction) / Steps;
+		}
+		Previous = Point;
+	}
+	return BestDistance;
+}
+
+void ABotanicusDeliveryOrderPigeon::ReadDepartureRoute(const ABotanicusDeliveryOrderFlightRoute& Route)
+{
+	DeparturePath.Reset();
+	const FTransform Hover = Route.HoverGround->GetComponentTransform();
+	DeparturePath.Add(Hover.TransformPositionNoScale(ArrivalOffset) + FVector::UpVector * HoverHeight);
+	for (const FVector& Point : Route.DepartureWaypoints)
+		DeparturePath.Add(Route.GetActorTransform().TransformPosition(Point));
+	DeparturePath.Add(Route.Exit->GetComponentTransform().TransformPositionNoScale(ExitOffset));
+}
+
 double ABotanicusDeliveryOrderPigeon::FlightNow() const
 {
 	const auto* State = GetWorld()->GetGameState<AGameStateBase>();
@@ -32,13 +136,18 @@ double ABotanicusDeliveryOrderPigeon::FlightNow() const
 bool ABotanicusDeliveryOrderPigeon::BeginCourierFlight(ABotanicusDeliveryOrderManager& InManager, FGuid InOrderId,
 	const ABotanicusDeliveryOrderFlightRoute& Route, ABotanicusDeliveryOrderPaper& InPaper)
 {
-	const FTransform Hover = Route.HoverGround->GetComponentTransform();
-	HoverGroundLocation = Hover.TransformPositionNoScale(ArrivalOffset);
-	ExitLocation = Route.Exit->GetComponentTransform().TransformPositionNoScale(ExitOffset);
-	const FVector Stop = HoverGroundLocation + FVector(0., 0., HoverHeight);
-	const FVector Start = GetActorLocation();
-	const double Distance = FVector::Dist(Start, Stop);
-	if (!HasAuthority() || Flight.bInitialized || Distance < 1. || FVector::DistSquared(Stop, ExitLocation) < 1.)
+	if (!HasAuthority() || Flight.bInitialized)
+		return false;
+
+	ReadDepartureRoute(Route);
+	const FVector Stop = DeparturePath[0];
+	TArray<FVector> Path;
+	Path.Add(GetActorLocation());
+	for (const FVector& Point : Route.ArrivalWaypoints)
+		Path.Add(Route.GetActorTransform().TransformPosition(Point));
+	Path.Add(Stop);
+	SetFlightPoints(Path);
+	if (Flight.Points.Num() < 2 || FVector::DistSquared(Stop, DeparturePath.Last()) < 1.)
 		return false;
 
 	FBotanicusDeliveryOrder Order;
@@ -52,13 +161,13 @@ bool ABotanicusDeliveryOrderPigeon::BeginCourierFlight(ABotanicusDeliveryOrderMa
 	OrderId = InOrderId;
 	CarrierId = NewCarrierId;
 	Flight.bInitialized = true;
-	Flight.Start = Start;
-	Flight.End = Stop;
 	Flight.StartedAt = FlightNow();
 	Flight.EaseExponent = FMath::Clamp(ApproachDeceleration, 1.f, 4.f);
-	Flight.Duration = static_cast<float>(Distance * Flight.EaseExponent / FMath::Max(1.f, FlightSpeed));
+	Flight.Duration = static_cast<float>(Flight.Distances.Last() * Flight.EaseExponent / FMath::Max(1.f, FlightSpeed));
 	Flight.StartRotation = GetActorRotation();
-	Flight.EndRotation = FRotator(0., (Stop - Start).Rotation().Yaw, 0.);
+	const FVector Inbound = Flight.Points.Last() - Flight.Points[Flight.Points.Num() - 2];
+	Flight.EndRotation = FRotator(0., Route.bUseHoverPointYaw ? Route.HoverGround->GetComponentRotation().Yaw
+		: Inbound.Rotation().Yaw, 0.);
 	if (Order.State == EBotanicusDeliveryOrderState::AwaitingPickup && InManager.CarrierAwaitingPickup(OrderId, CarrierId))
 	{
 		Flight.State = EPigeonState::Hovering;
@@ -78,9 +187,9 @@ bool ABotanicusDeliveryOrderPigeon::ResumeCourierDeparture(ABotanicusDeliveryOrd
 	OrderId = Order.Id;
 	CarrierId = Order.CarrierId;
 	Manager = &InManager;
-	ExitLocation = Route.Exit->GetComponentTransform().TransformPositionNoScale(ExitOffset);
+	ReadDepartureRoute(Route);
 	Flight.bInitialized = true;
-	BeginDeparture();
+	BeginDeparture(true);
 	return true;
 }
 
@@ -88,7 +197,7 @@ void ABotanicusDeliveryOrderPigeon::OnRep_Flight()
 {
 	const bool bHovering = Flight.bInitialized && Flight.State == EPigeonState::Hovering;
 	InteractionVolume->SetCollisionEnabled(bHovering ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
-	if (Flight.bInitialized && GetWorld())
+	if (Flight.bInitialized && !Flight.Points.IsEmpty() && GetWorld())
 		UpdateFlightPose(FlightNow());
 }
 
@@ -103,18 +212,27 @@ void ABotanicusDeliveryOrderPigeon::UpdateFlightPose(double Now)
 		const double Blend = FMath::SmoothStep(0., .6, Elapsed);
 		Rotation = Flight.EndRotation;
 		const FVector Side = FRotationMatrix(Rotation).GetUnitAxis(EAxis::Y);
-		Position = Flight.End + FVector::UpVector * (FMath::Sin(Phase) * Blend * HoverAmplitude) +
+		Position = Flight.Points.Last() + FVector::UpVector * (FMath::Sin(Phase) * Blend * HoverAmplitude) +
 			Side * (FMath::Sin(Phase * .71) * Blend * HoverHorizontalAmplitude);
 	}
 	else
 	{
 		const double Alpha = FMath::Clamp(Elapsed / FMath::Max(.01f, Flight.Duration), 0., 1.);
-		const double Path = Flight.State == EPigeonState::Departing
-			? FMath::Pow(Alpha, Flight.EaseExponent)
+		const bool bLeaving = Flight.State == EPigeonState::Departing;
+		const double Path = bLeaving ? FMath::Pow(Alpha, Flight.EaseExponent)
 			: 1. - FMath::Pow(1. - Alpha, Flight.EaseExponent);
-		Position = FMath::Lerp(Flight.Start, Flight.End, Path);
-		const double Turn = FMath::SmoothStep(0., .22, Alpha);
-		Rotation = FQuat::Slerp(Flight.StartRotation.Quaternion(), Flight.EndRotation.Quaternion(), Turn).Rotator();
+		const double Distance = FMath::Lerp(Flight.ResumeDistance, Flight.Distances.Last(), Path);
+		FVector Tangent;
+		Position = EvaluateFlight(Distance, &Tangent);
+		Rotation = Tangent.Rotation();
+		Rotation.Pitch = FMath::Clamp(Rotation.Pitch, -24., 24.);
+		const double Takeoff = FMath::SmoothStep(0., .20, Alpha);
+		Rotation = FQuat::Slerp(Flight.StartRotation.Quaternion(), Rotation.Quaternion(), Takeoff).Rotator();
+		if (!bLeaving)
+		{
+			const double Settle = 1. - FMath::SmoothStep(0., 180., Flight.Distances.Last() - Distance);
+			Rotation = FQuat::Slerp(Rotation.Quaternion(), Flight.EndRotation.Quaternion(), Settle).Rotator();
+		}
 	}
 	SetActorLocationAndRotation(Position, Rotation);
 }
@@ -122,11 +240,13 @@ void ABotanicusDeliveryOrderPigeon::UpdateFlightPose(double Now)
 void ABotanicusDeliveryOrderPigeon::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	if (!Flight.bInitialized || Flight.State == EPigeonState::Destroyed)
+	if (!Flight.bInitialized || Flight.Points.IsEmpty() || Flight.State == EPigeonState::Destroyed)
 		return;
 
 	const double Now = FlightNow();
 	UpdateFlightPose(Now);
+	if (GetNetMode() != NM_DedicatedServer)
+		AnimateWings(Now, DeltaSeconds);
 	if (!HasAuthority())
 		return;
 
@@ -211,18 +331,24 @@ void ABotanicusDeliveryOrderPigeon::Interact_Implementation(AActor* Interactor)
 	BeginDeparture();
 }
 
-void ABotanicusDeliveryOrderPigeon::BeginDeparture()
+void ABotanicusDeliveryOrderPigeon::BeginDeparture(bool bRestoring)
 {
 	const FVector Start = GetActorLocation();
+	TArray<FVector> Path = DeparturePath;
+	if (!bRestoring || Path.Num() == 2)
+		Path[0] = Start;
+	SetFlightPoints(Path);
+	// A save records the bird's position. Find its place on the outbound route
+	// so a restored bird already outside does not go back through the door.
+	if (bRestoring && Path.Num() > 2)
+		Flight.ResumeDistance = FindNearbyFlightDistance(Start);
+
 	Flight.State = EPigeonState::Departing;
-	Flight.Start = Start;
-	Flight.End = ExitLocation;
 	Flight.StartRotation = GetActorRotation();
-	Flight.EndRotation = (ExitLocation - Start).Rotation();
 	Flight.StartedAt = FlightNow();
 	Flight.EaseExponent = FMath::Clamp(DepartureAcceleration, 1.f, 4.f);
 	Flight.Duration = FMath::Max(.1f, static_cast<float>(
-		FVector::Dist(Start, ExitLocation) * Flight.EaseExponent / FMath::Max(1.f, DepartureSpeed)));
+		(Flight.Distances.Last() - Flight.ResumeDistance) * Flight.EaseExponent / FMath::Max(1.f, DepartureSpeed)));
 	OnRep_Flight();
 	ForceNetUpdate();
 }
@@ -289,7 +415,7 @@ bool ABotanicusDeliveryOrderPigeon::NotifyShot()
 			{
 				const FBotanicusHuntingDropSettings Drop;
 				Meat->InitializePlacedItem(BotanicusCarnivorePrototype::MeatKey(), Drop.MeatUnitsPerPigeon);
-				Meat->StartHuntingFall(HoverGroundLocation, FVector::ZeroVector, Drop);
+				Meat->StartHuntingFall(DeparturePath[0] - FVector::UpVector * HoverHeight, FVector::ZeroVector, Drop);
 			}
 		}
 	}

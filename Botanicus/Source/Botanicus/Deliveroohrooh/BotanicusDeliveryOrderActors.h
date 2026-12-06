@@ -33,6 +33,14 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Vol") TObjectPtr<USceneComponent> Start;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Vol") TObjectPtr<USceneComponent> HoverGround;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Vol") TObjectPtr<USceneComponent> Exit;
+
+	/** Ordered intermediate points in the local space of this route actor. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Vol|Arrivée", meta=(MakeEditWidget))
+	TArray<FVector> ArrivalWaypoints;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Vol|Départ", meta=(MakeEditWidget))
+	TArray<FVector> DepartureWaypoints;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Vol|Stationnaire")
+	bool bUseHoverPointYaw = false;
 };
 
 UENUM(BlueprintType)
@@ -47,8 +55,9 @@ struct FBotanicusDeliveryPigeonFlight
 	UPROPERTY() double StartedAt = 0.;
 	UPROPERTY() float Duration = 0.f;
 	UPROPERTY() float EaseExponent = 1.f;
-	UPROPERTY() FVector Start = FVector::ZeroVector;
-	UPROPERTY() FVector End = FVector::ZeroVector;
+	UPROPERTY() TArray<FVector> Points;
+	UPROPERTY() TArray<double> Distances;
+	UPROPERTY() double ResumeDistance = 0.;
 	UPROPERTY() FRotator StartRotation = FRotator::ZeroRotator;
 	UPROPERTY() FRotator EndRotation = FRotator::ZeroRotator;
 	UPROPERTY() bool bInitialized = false;
@@ -61,6 +70,7 @@ class BOTANICUS_API ABotanicusDeliveryOrderPigeon : public ABotanicusInteractabl
 
 public:
 	ABotanicusDeliveryOrderPigeon();
+	void BeginPlay() override;
 	void Tick(float DeltaSeconds) override;
 	void EndPlay(const EEndPlayReason::Type Reason) override;
 	bool CanInteract_Implementation(AActor* Interactor) const override;
@@ -79,6 +89,23 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Composants", meta=(DisplayName="OrderPaperAnchor"))
 	TObjectPtr<USceneComponent> PaperSocket;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Apparence")
+	TObjectPtr<USceneComponent> FlightVisual;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Apparence")
+	TObjectPtr<USceneComponent> LeftWing;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Apparence")
+	TObjectPtr<USceneComponent> RightWing;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Apparence")
+	TObjectPtr<UMaterialInterface> BlockoutPalette;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Apparence")
+	FLinearColor BodyTint{.45f, .52f, .62f};
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Apparence")
+	FLinearColor WingTint{.24f, .29f, .39f};
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Apparence", meta=(Units="Hz", ClampMin="0.1"))
+	float WingbeatFrequency = 4.1f;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Apparence", meta=(Units="s", ClampMin="0"))
+	float GlideDuration = 1.6f;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Composants")
 	TObjectPtr<UBoxComponent> BodyCollision;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Composants")
@@ -109,13 +136,20 @@ private:
 	UFUNCTION()
 	void OnRep_Flight();
 
-	void BeginDeparture();
+	void ReadDepartureRoute(const ABotanicusDeliveryOrderFlightRoute& Route);
+	void BeginDeparture(bool bRestoring = false);
+	void SetFlightPoints(const TArray<FVector>& Points);
+	FVector EvaluateFlight(double Distance, FVector* OutTangent = nullptr) const;
+	double FindNearbyFlightDistance(FVector Location) const;
 	void UpdateFlightPose(double Now);
+	void AnimateWings(double Now, float DeltaSeconds);
 	double FlightNow() const;
 	TWeakObjectPtr<ABotanicusDeliveryOrderManager> Manager;
 	TWeakObjectPtr<ABotanicusDeliveryOrderPaper> Paper;
-	FVector HoverGroundLocation = FVector::ZeroVector;
-	FVector ExitLocation = FVector::ZeroVector;
+	TArray<FVector> DeparturePath;
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> BlockoutParts;
+	float WingAngle = 0.f;
 };
 
 UENUM(BlueprintType)
@@ -446,9 +480,17 @@ public:
 	float ConsultationDistance = 300.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Tableau")
 	FVector DetailOffset = FVector(-12., -26., 0.);
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Tableau")
-	FVector2D DetailSize = FVector2D(485., 565.);
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Tableau")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Tableau|Lecture", meta=(ClampMin="1", ClampMax="1000", Units="cm"))
+	float NotePromptDistance = 180.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Tableau|Lecture", meta=(ClampMin=".1", Units="s"))
+	float NoteHoldDuration = .5f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Tableau|Lecture", meta=(ClampMin="1", ClampMax="1000", Units="cm"))
+	float NoteOpenDistance = 180.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Tableau|Lecture", meta=(ClampMin="1", Units="cm"))
+	float NoteCloseDistance = 250.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Tableau|Lecture")
+	FVector2D DetailSize = FVector2D(560., 690.);
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Tableau|Lecture")
 	TSubclassOf<UBotanicusDeliveryOrderPaperWidget> DetailsWidgetClass;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Tableau|Hologramme")
 	TObjectPtr<UStaticMesh> PreviewMesh;

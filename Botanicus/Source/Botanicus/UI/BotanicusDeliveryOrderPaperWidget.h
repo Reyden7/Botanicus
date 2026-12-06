@@ -6,6 +6,9 @@
 class ABotanicusDeliveryOrderManager;
 class UTextBlock;
 class UVerticalBox;
+class UBorder;
+class UScrollBox;
+class USizeBox;
 
 UCLASS(Blueprintable)
 class BOTANICUS_API UBotanicusDeliveryOrderPaperWidget : public UUserWidget
@@ -17,6 +20,26 @@ public:
 	void BindDeliveryOrder(ABotanicusDeliveryOrderManager* Orders, FGuid InOrderId);
 	void RefreshCountdown();
 	void SetCompactMode(bool bCompactMode);
+	void SetExpandedMode();
+	bool ScrollNote(bool bDown);
+	float GetExpandedWidth() const;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Papier|Mise en page", meta=(ClampMin="300"))
+	float LayoutWidth = 570.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Papier|Mise en page")
+	FMargin PaperPadding = FMargin(29.f, 20.f);
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Papier|Mise en page", meta=(ClampMin="0"))
+	float SectionSpacing = 11.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Papier|Mise en page", meta=(ClampMin="0"))
+	float LineSpacing = 4.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Papier|Typographie", meta=(ClampMin="1"))
+	int32 TitleFontSize = 46;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Papier|Typographie", meta=(ClampMin="1"))
+	int32 BodyFontSize = 23;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Papier|Typographie", meta=(ClampMin="1"))
+	int32 SmallFontSize = 18;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Papier|Typographie", meta=(ClampMin="1"))
+	int32 EmphasisFontSize = 28;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Papier")
 	FLinearColor PaperColor = FLinearColor(.91f, .82f, .65f);
@@ -43,7 +66,8 @@ private:
 	UFUNCTION()
 	void RefreshOrder();
 	void RefreshTimer();
-	UTextBlock* MakeText(int32 Size, FLinearColor Color, bool bBold = false);
+	UTextBlock* MakeText(int32 Size, FLinearColor Color, bool bBold = false, float Width = 0.f);
+	float GetBodyWidth() const;
 
 	TWeakObjectPtr<ABotanicusDeliveryOrderManager> Manager;
 	FGuid OrderId;
@@ -51,6 +75,9 @@ private:
 	double NextCountdownRefresh = 0.;
 	bool bCompact = false;
 
+	UPROPERTY(Transient) TObjectPtr<UBorder> Page;
+	UPROPERTY(Transient) TObjectPtr<USizeBox> Layout;
+	UPROPERTY(Transient) TObjectPtr<UScrollBox> Scroll;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> Identification;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> Customer;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> Countdown;
