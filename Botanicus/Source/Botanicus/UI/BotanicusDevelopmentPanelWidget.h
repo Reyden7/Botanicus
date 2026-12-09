@@ -4,9 +4,11 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "Components/ComboBoxString.h"
 #include "BotanicusDevelopmentPanelWidget.generated.h"
 
 class ABotanicusPlayerController;
+class ABotanicusAmbienceDirector;
 class UButton;
 class UBorder;
 class UBotanicusGraphicsSettingsWidget;
@@ -40,6 +42,20 @@ protected:
 
 private:
 	void BuildLayout();
+
+	UFUNCTION()
+	void HandleSunShadowPreviewChanged(FString SelectedItem, ESelectInfo::Type SelectionType);
+
+	UFUNCTION()
+	void HandleShadowTintPreviewChanged(FString SelectedItem, ESelectInfo::Type SelectionType);
+
+	TWeakObjectPtr<ABotanicusAmbienceDirector> AmbienceDirector;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UComboBoxString> ShadowTintPreviewSelector;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UComboBoxString> SunShadowPreviewSelector;
 
 	UFUNCTION()
 	void OpenGraphicsPage();

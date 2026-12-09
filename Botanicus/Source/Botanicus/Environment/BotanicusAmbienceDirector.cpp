@@ -84,6 +84,8 @@ void ABotanicusAmbienceDirector::InitializeBindings()
 	if (bBindingsInitialized) return;
 	bBindingsInitialized = true;
 	if (IsValid(Sun)) Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+	if (bEnableStylizedShadows && !SunShadowPreview.IsSet())
+		ApplySunShadowSourceAngle(SunShadowSourceAngle);
 	if (IsValid(LegacySkySphere))
 	{
 		if (FObjectPropertyBase* Property = FindFProperty<FObjectPropertyBase>(LegacySkySphere->GetClass(), TEXT("Directional light actor")))
@@ -102,6 +104,135 @@ void ABotanicusAmbienceDirector::InitializeBindings()
 		}
 	}
 	ApplyExposureSettings();
+}
+
+EBotanicusSunShadowPreview ABotanicusAmbienceDirector::GetSunShadowPreview() const
+{
+	return SunShadowPreview.Get(bEnableStylizedShadows ? EBotanicusSunShadowPreview::Cartoon : EBotanicusSunShadowPreview::Original);
+}
+
+bool ABotanicusAmbienceDirector::SetSunShadowPreview(EBotanicusSunShadowPreview Profile)
+{
+	TOptional<float> SourceAngle;
+	switch (Profile)
+	{
+	case EBotanicusSunShadowPreview::Original:
+		break;
+	case EBotanicusSunShadowPreview::SoftStylized:
+		SourceAngle = SoftSunShadowSourceAngle;
+		break;
+	case EBotanicusSunShadowPreview::Cartoon:
+		SourceAngle = SunShadowSourceAngle;
+		break;
+	case EBotanicusSunShadowPreview::StrongCartoon:
+		SourceAngle = StrongSunShadowSourceAngle;
+		break;
+	default:
+		return false;
+	}
+	if (!ApplySunShadowSourceAngle(SourceAngle))
+		return false;
+	SunShadowPreview = Profile;
+	return true;
+}
+
+bool ABotanicusAmbienceDirector::ApplySunShadowSourceAngle(TOptional<float> SourceAngle)
+{
+	if (!GetWorld() || !GetWorld()->IsGameWorld() || GetNetMode() == NM_DedicatedServer || !IsValid(Sun))
+		return false;
+	auto* Light = Sun->FindComponentByClass<UDirectionalLightComponent>();
+	if (!Light)
+		return false;
+
+	// Each peer has an independent presentation world. Capture the authored angle
+	// before the first local override, and restore it exactly on Original.
+	if (PreviewSunLight.Get() != Light)
+	{
+		if (auto* PreviousLight = PreviewSunLight.Get())
+			PreviousLight->SetLightSourceAngle(OriginalSunShadowSourceAngle);
+		PreviewSunLight = Light;
+		OriginalSunShadowSourceAngle = Light->LightSourceAngle;
+	}
+	const float Desired = SourceAngle.IsSet() ? FMath::Clamp(SourceAngle.GetValue(), 0.f, 90.f) : OriginalSunShadowSourceAngle;
+	if (Desired != Light->LightSourceAngle)
+		Light->SetLightSourceAngle(Desired);
+	return true;
+}
+
+EBotanicusShadowTintPreview ABotanicusAmbienceDirector::GetShadowTintPreview() const
+{
+	return ShadowTintPreview.Get(bEnableStylizedShadowTint ? EBotanicusShadowTintPreview::StrongCartoon : EBotanicusShadowTintPreview::Original);
+}
+
+bool ABotanicusAmbienceDirector::SetShadowTintPreview(EBotanicusShadowTintPreview Profile)
+{
+	if (!GetWorld() || !GetWorld()->IsGameWorld() || GetNetMode() == NM_DedicatedServer || !IsValid(SkyLight))
+		return false;
+	if (Profile > EBotanicusShadowTintPreview::StrongCartoon)
+		return false;
+
+	ShadowTintPreview = Profile;
+	if (BaseSkyLightColor.IsSet())
+		ApplySkyLightColor(*SkyLight->GetLightComponent(), BaseSkyLightColor.GetValue());
+	return true;
+}
+
+float ABotanicusAmbienceDirector::GetShadowTintStrength() const
+{
+	switch (GetShadowTintPreview())
+	{
+	case EBotanicusShadowTintPreview::Light:
+		return LightTintPresetStrength;
+	case EBotanicusShadowTintPreview::Cartoon:
+		return CartoonTintPresetStrength;
+	case EBotanicusShadowTintPreview::StrongCartoon:
+		return StrongTintPresetStrength;
+	default:
+		return 0.f;
+	}
+}
+
+FLinearColor ABotanicusAmbienceDirector::GetTemporalShadowTint() const
+{
+	// Use the existing smoothed clock and seasonal solar phase, including midnight wrapping.
+	const float Angle = BotanicusDayNight::Evaluate(PostProcessMinutes, PostProcessSunrise, PostProcessSunset).SolarAngle;
+	constexpr float TwilightArc = UE_PI / 8.f;
+	if (Angle <= UE_PI)
+	{
+		const float Dawn = 1.f - FMath::SmoothStep(0.f, TwilightArc, Angle);
+		const float Sunset = FMath::SmoothStep(UE_PI - TwilightArc, UE_PI, Angle);
+		return FMath::Lerp(FMath::Lerp(DayShadowTint, DawnShadowTint, Dawn), SunsetShadowTint, Sunset);
+	}
+	const bool bBeforeMidnight = Angle < 1.5f * UE_PI;
+	const float FromHorizon = bBeforeMidnight ? Angle - UE_PI : 2.f * UE_PI - Angle;
+	return FMath::Lerp(bBeforeMidnight ? SunsetShadowTint : DawnShadowTint, NightShadowTint,
+		FMath::SmoothStep(0.f, TwilightArc, FromHorizon));
+}
+
+void ABotanicusAmbienceDirector::ApplySkyLightColor(USkyLightComponent& Light, const FLinearColor& BaseColor) const
+{
+	const float Strength = FMath::Clamp(GetShadowTintStrength(), 0.f, 1.f) * FMath::Clamp(ShadowTintIntensity, 0.f, 1.f);
+	if (Strength <= 0.f)
+	{
+		Light.SetLightColor(BaseColor);
+		return;
+	}
+
+	// Tint only the existing fill light. Keep the original luminance where possible
+	// and reserve headroom for the sky light's color representation.
+	const FLinearColor Tint = GetTemporalShadowTint().GetClamped(0.f, 1.f);
+	FLinearColor Target = BaseColor * FLinearColor(Tint.R, Tint.G, Tint.B, 1.f);
+	const float Luminance = Target.GetLuminance();
+	if (Luminance <= UE_SMALL_NUMBER)
+	{
+		Light.SetLightColor(BaseColor);
+		return;
+	}
+	const float Scale = FMath::Min(BaseColor.GetLuminance() / Luminance, 1.f / FMath::Max3(Target.R, Target.G, Target.B));
+	Target.R *= Scale;
+	Target.G *= Scale;
+	Target.B *= Scale;
+	Light.SetLightColor(FMath::Lerp(BaseColor, Target, Strength));
 }
 
 void ABotanicusAmbienceDirector::ApplyExposureSettings()
@@ -228,7 +359,8 @@ void ABotanicusAmbienceDirector::ApplyPresentation(float Minutes, int32 DayNumbe
 	{
 		USkyLightComponent* Light = SkyLight->GetLightComponent();
 		Light->SetIntensity(FMath::Lerp(NightSkyIntensity, DaySkyIntensity, Phase.SkyBlend));
-		Light->SetLightColor(FMath::Lerp(NightSkyTint, FLinearColor::White, Phase.SkyBlend));
+		BaseSkyLightColor = FMath::Lerp(NightSkyTint, FLinearColor::White, Phase.SkyBlend);
+		ApplySkyLightColor(*Light, BaseSkyLightColor.GetValue());
 		// No RecaptureSky, cubemap changes or real-time captures in this update.
 	}
 	if (IsValid(HeightFog))
