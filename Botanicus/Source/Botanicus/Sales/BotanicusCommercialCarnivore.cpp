@@ -1,6 +1,7 @@
 #include "Sales/BotanicusCommercialCarnivore.h"
 
 #include "Components/PrimitiveComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Net/UnrealNetwork.h"
 #include "Sales/BotanicusSalePotActor.h"
 #include "Sales/BotanicusSalesDisplayActor.h"
@@ -13,6 +14,8 @@ ABotanicusCommercialCarnivore::ABotanicusCommercialCarnivore()
 
 	// Use the original plant, jaw, food and escape implementation. The actual
 	// sale pot supplies the container geometry and the commercial interaction.
+	// The base actor makes its Mesh visible again during construction.
+	Mesh->SetStaticMesh(nullptr);
 	TInlineComponentArray<UPrimitiveComponent*> Parts(this);
 	for (auto* Part : Parts)
 	{

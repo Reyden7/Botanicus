@@ -24,6 +24,7 @@ class BOTANICUS_API ABotanicusSalePotActor
 public:
 	ABotanicusSalePotActor();
 	virtual void OnConstruction(const FTransform& Transform) override;
+	virtual void ApplyItemDefinition() override;
 
     virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;

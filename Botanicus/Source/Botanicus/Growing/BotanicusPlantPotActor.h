@@ -95,7 +95,7 @@ public:
 	const FBotanicusPlantDefinition* GetMobileCarnivoreDefinition(int32 Slot) const { return GetCarnivoreDefinition(Slot); }
 	virtual float GetMobileCarnivoreGrowth(int32 Slot) const { return Slot == 0 ? GrowthProgress : 0.f; }
 	bool FeedMobileCarnivore(ABotanicusCarnivoreMobile& Mobile, ABotanicusCharacter& Feeder, int32 Slot, FVector& FoodOrigin);
-	void FinishCarnivoreReturn(ABotanicusCarnivoreMobile& Mobile, int32 Slot);
+	void FinishCarnivoreReturn(ABotanicusCarnivoreMobile& Mobile, int32 Slot, bool bCompletedReturn);
 	bool IsFeedingItemSelected(const AActor* Interactor) const;
 
 	const ABotanicusCarnivoreBlockout* GetCarnivoreVisual(int32 Slot) const;

@@ -2,6 +2,7 @@
 #include "Growing/BotanicusCarnivoreMobile.h"
 #include "BotanicusPlayerController.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/BoxComponent.h"
 #include "Growing/BotanicusCarnivoreBlockout.h"
 #include "QuickBar/BotanicusQuickBarComponent.h"
@@ -303,38 +304,47 @@ bool ABotanicusPlantPotActor::TryMaintainCarnivoreMobile(FBotanicusCarnivoreStat
 	double& RetryAt = NextEscapeAttempt.FindOrAdd(Slot);
 	if (Now < RetryAt)
 		return false;
-	RetryAt = Now + 1.;
-	const FVector Soil = GetSoilSurfaceForSlot(Slot);
-	FVector Exit;
-	const bool bRestored = State.bOutside;
-	if (!(bRestored && !State.SavedMobileLocation.IsNearlyZero() &&
-		ABotanicusCarnivoreMobile::FindGroundSpot(*this, State.SavedMobileLocation, Exit)) &&
-		!ABotanicusCarnivoreMobile::FindExit(*this, Soil, Exit))
-		return false;
-
+	RetryAt = Now + FMath::Max(.5f, Definition.CarnivoreAI.EscapeRetryInterval);
 	UClass* Class = Definition.MobileCarnivore.LoadSynchronous();
 	if (!Class)
 		return false;
+
+	const auto* Defaults = Class->GetDefaultObject<ABotanicusCarnivoreMobile>();
+	const auto& Capsule = *Defaults->GetCapsuleComponent();
+	FBotanicusCarnivoreRoute Route;
+	const bool bRestored = State.bOutside;
+	if (!(bRestored && !State.SavedMobileLocation.IsNearlyZero() &&
+		ABotanicusCarnivoreMobile::FindGroundSpot(*this, Capsule, State.SavedMobileLocation, Route.Ground)) &&
+		!ABotanicusCarnivoreMobile::FindExit(*this, Slot, Capsule, Definition.CarnivoreAI, Route))
+		return false;
+
 	FActorSpawnParameters SpawnInfo;
 	SpawnInfo.ObjectFlags |= RF_Transient;
 	SpawnInfo.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	auto* Mobile = GetWorld()->SpawnActor<ABotanicusCarnivoreMobile>(Class, Exit, GetActorRotation(), SpawnInfo);
+	const FVector SpawnLocation = bRestored ? Route.Ground : Route.AboveSoil;
+	const FRotator SpawnRotation(0., bRestored ? GetActorRotation().Yaw :
+		(Route.Edge - Route.AboveSoil).Rotation().Yaw, 0.);
+	auto* Mobile = GetWorld()->SpawnActor<ABotanicusCarnivoreMobile>(Class, SpawnLocation, SpawnRotation, SpawnInfo);
 	if (!Mobile)
 		return false;
 	MobileCarnivores.Add(Slot, Mobile);
 	State.bOutside = true;
-	State.SavedMobileLocation = Exit;
-	Mobile->Initialize(*this, Slot, Exit, bRestored);
+	State.SavedMobileLocation = Route.Ground;
+	Mobile->Initialize(*this, Slot, Route, bRestored);
 	return true;
 }
 
-void ABotanicusPlantPotActor::FinishCarnivoreReturn(ABotanicusCarnivoreMobile& Mobile, int32 Slot)
+void ABotanicusPlantPotActor::FinishCarnivoreReturn(ABotanicusCarnivoreMobile& Mobile, int32 Slot, bool bCompletedReturn)
 {
 	auto* State = HasAuthority() ? FindMutableCarnivoreState(Slot) : nullptr;
 	if (!State || !State->bOutside || MobileCarnivores.FindRef(Slot).Get() != &Mobile)
 		return;
 	State->bOutside = false;
-	State->EscapeHours = 0.f;
+	if (bCompletedReturn)
+		State->EscapeHours = 0.f;
+	else if (const auto* Definition = GetCarnivoreDefinition(Slot))
+		NextEscapeAttempt.FindOrAdd(Slot) = GetWorld()->GetTimeSeconds() +
+			FMath::Max(.5f, Definition->CarnivoreAI.EscapeRetryInterval);
 	State->SavedActivity = EBotanicusCarnivoreActivity::Potted;
 	State->SavedMobileLocation = FVector::ZeroVector;
 	MobileCarnivores.Remove(Slot);

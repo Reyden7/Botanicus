@@ -4,6 +4,8 @@
 #include "BotanicusCharacter.h"
 #include "BotanicusPlayerController.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Delivery/BotanicusLargeEquipmentActor.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/GameStateBase.h"
@@ -13,6 +15,8 @@
 #include "NavigationPath.h"
 #include "NavigationSystem.h"
 #include "Net/UnrealNetwork.h"
+#include "Sales/BotanicusCommercialCarnivore.h"
+#include "Sales/BotanicusSalePotActor.h"
 
 namespace
 {
@@ -20,6 +24,99 @@ namespace
 	using EBehavior = EBotanicusCarnivoreBehavior;
 	constexpr float CapsuleRadius = 23.f;
 	constexpr float CapsuleHeight = 32.f;
+	enum ETransitionPoint { SoilPoint, EntryPoint, EdgePoint, GroundPoint };
+
+	const AActor& ContainerFor(const ABotanicusPlantPotActor& Pot)
+	{
+		if (Pot.IsA<ABotanicusCommercialCarnivore>() && IsValid(Pot.GetOwner()))
+			return *Pot.GetOwner();
+		return Pot;
+	}
+
+	UPrimitiveComponent* PotShell(const ABotanicusPlantPotActor& Pot)
+	{
+		if (!Pot.IsA<ABotanicusCommercialCarnivore>())
+			return Pot.Mesh;
+		if (const auto* SalePot = Cast<ABotanicusSalePotActor>(&ContainerFor(Pot)))
+			return SalePot->Mesh;
+		// A display's PotVisual only blocks Visibility. Its furniture remains solid.
+		return nullptr;
+	}
+
+	bool IsLandingSurface(const FHitResult& Floor, const AActor& Container)
+	{
+		const AActor* Surface = Floor.GetActor();
+		if (Cast<ABotanicusPlaceableItemActor>(Surface) || Cast<ABotanicusLargeEquipmentActor>(Surface))
+			return false;
+		for (const AActor* Support = Container.GetAttachParentActor(); Support;
+			Support = Support->GetAttachParentActor())
+		{
+			if (Surface == Support)
+				return false;
+		}
+		return true;
+	}
+
+	struct FTransitionCollision
+	{
+		FTransitionCollision(const AActor& Context, const UCapsuleComponent& Capsule)
+			: World(*Context.GetWorld()), Channel(Capsule.GetCollisionObjectType()),
+			  Shape(Capsule.GetCollisionShape()), Query(SCENE_QUERY_STAT(CarnivoreTransition), false)
+		{
+			Capsule.InitSweepCollisionParams(Query, Responses);
+			if (Context.IsA<ABotanicusCarnivoreMobile>())
+				Query.AddIgnoredActor(&Context);
+		}
+
+		bool IsFree(FVector Location) const
+		{
+			return !World.OverlapBlockingTestByChannel(Location, FQuat::Identity, Channel, Shape, Query, Responses);
+		}
+
+		bool CanTraverse(FVector From, FVector To) const
+		{
+			return IsFree(From) && !World.SweepTestByChannel(From, To, FQuat::Identity, Channel, Shape, Query, Responses)
+				&& IsFree(To);
+		}
+
+		bool Trace(FVector From, FVector To, FHitResult& Hit) const
+		{
+			return World.LineTraceSingleByChannel(Hit, From, To, Channel, Query, Responses);
+		}
+
+		bool FindLanding(const FHitResult& Floor, FVector& Spot) const
+		{
+			const auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(&World);
+			FNavLocation OnNav;
+			if (Floor.ImpactNormal.Z < .71 || !Nav ||
+				!Nav->ProjectPointToNavigation(Floor.ImpactPoint, OnNav, FVector(14., 14., 24.)))
+				return false;
+
+			const FVector Lift(0., 0., Shape.GetCapsuleHalfHeight() + 3.);
+			Spot = Floor.ImpactPoint + Lift;
+			// A nearby polygon may be on the other side of a wall. Check the
+			// capsule all the way to it, at the actual floor height.
+			FVector ProjectedCenter(OnNav.Location.X, OnNav.Location.Y, Spot.Z);
+			if (!CanTraverse(Spot, ProjectedCenter))
+				return false;
+
+			FHitResult ProjectedFloor;
+			if (!Trace(ProjectedCenter - Lift + FVector(0., 0., 8.),
+				ProjectedCenter - Lift - FVector(0., 0., 8.), ProjectedFloor) ||
+				ProjectedFloor.ImpactNormal.Z < .71)
+				return false;
+
+			Spot = ProjectedFloor.ImpactPoint + Lift;
+			return CanTraverse(ProjectedCenter, Spot);
+		}
+
+		const UWorld& World;
+		ECollisionChannel Channel;
+		FCollisionShape Shape;
+		FCollisionQueryParams Query;
+		FCollisionResponseParams Responses;
+	};
+
 
 	bool WantsToHunt(EBehavior Behavior)
 	{
@@ -55,6 +152,7 @@ void ABotanicusCarnivoreMobile::GetLifetimeReplicatedProps(TArray<FLifetimePrope
 	DOREPLIFETIME(ABotanicusCarnivoreMobile, OriginPot);
 	DOREPLIFETIME(ABotanicusCarnivoreMobile, OriginSlot);
 	DOREPLIFETIME(ABotanicusCarnivoreMobile, Action);
+	DOREPLIFETIME(ABotanicusCarnivoreMobile, ActiveEntryCapsuleRadius);
 }
 
 double ABotanicusCarnivoreMobile::ServerSeconds(const AActor& Actor)
@@ -63,98 +161,191 @@ double ABotanicusCarnivoreMobile::ServerSeconds(const AActor& Actor)
 	return GS ? GS->GetServerWorldTimeSeconds() : Actor.GetWorld()->GetTimeSeconds();
 }
 
-bool ABotanicusCarnivoreMobile::FindGroundSpot(const AActor& Context, FVector Near, FVector& Spot, float Projection)
+bool ABotanicusCarnivoreMobile::FindGroundSpot(const AActor& Context, const UCapsuleComponent& Capsule,
+	FVector Near, FVector& Spot)
 {
-	auto* World = Context.GetWorld();
-	const auto* Nav = World ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(World) : nullptr;
-	FNavLocation OnNav;
-	if (!Nav || !Nav->ProjectPointToNavigation(Near, OnNav, FVector(Projection, Projection, 145.f)))
-		return false;
-	Spot = OnNav.Location + FVector(0., 0., CapsuleHeight + 3.f);
-	FCollisionQueryParams Query(SCENE_QUERY_STAT(CarnivoreExit), false);
-	if (Context.IsA<ABotanicusCarnivoreMobile>())
-		Query.AddIgnoredActor(&Context);
-	return !World->OverlapBlockingTestByChannel(Spot, FQuat::Identity, ECC_Pawn,
-		FCollisionShape::MakeCapsule(CapsuleRadius, CapsuleHeight), Query);
+	const FTransitionCollision Collision(Context, Capsule);
+	const FVector Feet = Near - FVector(0., 0., Collision.Shape.GetCapsuleHalfHeight());
+	const FVector Margin(0., 0., 22.);
+	const auto* Pot = Cast<ABotanicusPlantPotActor>(&Context);
+	if (const auto* Mobile = Cast<ABotanicusCarnivoreMobile>(&Context))
+		Pot = Mobile->GetOriginPot();
+	FHitResult Floor;
+	return Collision.IsFree(Near) && Collision.Trace(Feet + Margin, Feet - Margin, Floor) &&
+		(!Pot || IsLandingSurface(Floor, ContainerFor(*Pot))) &&
+		Collision.FindLanding(Floor, Spot) && Collision.CanTraverse(Near, Spot);
 }
 
-bool ABotanicusCarnivoreMobile::FindExit(const AActor& Context, FVector Soil, FVector& Spot, const FVector* Prefer)
+bool ABotanicusCarnivoreMobile::FindExit(const ABotanicusPlantPotActor& Pot, int32 Slot,
+	const UCapsuleComponent& Capsule, const FBotanicusCarnivoreAISettings& Profile,
+	FBotanicusCarnivoreRoute& Route, const ABotanicusCarnivoreMobile* ReturningPlant)
 {
-	float Best = TNumericLimits<float>::Max();
-	for (const float Radius : {95.f, 145.f, 190.f})
+	const AActor& Container = ContainerFor(Pot);
+	const FTransitionCollision Collision(ReturningPlant ? static_cast<const AActor&>(*ReturningPlant) : Pot, Capsule);
+	FTransitionCollision AcrossPot = Collision;
+	if (const auto* Shell = PotShell(Pot))
+		AcrossPot.Query.AddIgnoredComponent(Shell);
+
+	const double Clearance = FMath::Max(1.f, Profile.EscapeClearance);
+	const double HalfHeight = Collision.Shape.GetCapsuleHalfHeight();
+	const double Radius = Collision.Shape.GetCapsuleRadius();
+	const double MaxDrop = FMath::Max(30.f, Profile.MaximumEscapeDropHeight);
+	const FVector Soil = Pot.GetSoilSurfaceForSlot(Slot);
+	const FVector AboveSoil = Soil + FVector(0., 0., HalfHeight + Clearance);
+	// A planted Dionée can fit against a wall where its walking capsule cannot.
+	// Use a compact capsule only for the short segment out of the pot.
+	FTransitionCollision EntryCollision = AcrossPot;
+	FTransitionCollision ExpansionCollision = AcrossPot;
+	ExpansionCollision.Shape = FCollisionShape::MakeCapsule(FMath::Min(Radius + 1., HalfHeight), HalfHeight);
+	float EntryRadius = 0.f;
+	if (!AcrossPot.IsFree(AboveSoil))
 	{
+		for (const float RadiusScale : {.5f, .25f})
+		{
+			EntryCollision.Shape = FCollisionShape::MakeCapsule(Radius * RadiusScale, HalfHeight);
+			if (EntryCollision.IsFree(AboveSoil))
+			{
+				EntryRadius = Capsule.GetUnscaledCapsuleRadius() * RadiusScale;
+				break;
+			}
+		}
+		if (EntryRadius <= 0.f)
+			return false;
+	}
+
+	// An attached container supplies the shelf orientation. A pot placed on
+	// top of furniture without attaching can recover it from the support hit.
+	FHitResult SupportHit;
+	AcrossPot.Trace(AboveSoil, Soil - FVector(0., 0., MaxDrop), SupportHit);
+	const AActor* Support = Container.GetAttachParentActor();
+	if (!IsValid(Support))
+		Support = SupportHit.GetActor();
+
+	TArray<FVector, TInlineAllocator<16>> Directions;
+	const auto AddDirections = [&Directions](const AActor& Source)
+	{
+		const FRotator Heading(0., Source.GetActorRotation().Yaw, 0.);
 		for (int32 Index = 0; Index < 8; ++Index)
 		{
-			const double Angle = Index * UE_PI * .25;
-			const FVector Desired = Soil + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.) * Radius;
-			FVector Candidate;
-			if (!FindGroundSpot(Context, Desired, Candidate, 35.f) ||
-				FVector::DistSquared2D(Candidate, Soil) < FMath::Square(72.f))
-				continue;
+			const FVector Direction = (Heading + FRotator(0., Index * 45., 0.)).Vector();
+			if (!Directions.ContainsByPredicate([&Direction](const FVector& Existing)
+				{ return FVector::DotProduct(Direction, Existing) > .995; }))
+				Directions.Add(Direction);
+		}
+	};
+	AddDirections(Container);
+	if (IsValid(Support) && Support != &Container)
+		AddDirections(*Support);
 
-			FCollisionQueryParams Query(SCENE_QUERY_STAT(CarnivoreExitWall), false, &Context);
-			if (const auto* Mobile = Cast<ABotanicusCarnivoreMobile>(&Context))
-			{
-				Query.AddIgnoredActor(Mobile->GetOriginPot());
-				if (Prefer && !Mobile->IsReachable(Candidate))
-					continue;
-			}
-			FHitResult Hit;
-			if (Context.GetWorld()->LineTraceSingleByChannel(Hit, Soil + FVector(0., 0., 24.), Candidate,
-				ECC_WorldStatic, Query))
-				continue;
-
-			const float Score = Prefer ? FVector::DistSquared2D(Candidate, *Prefer) : Radius;
-			if (Score < Best)
-			{
-				Best = Score;
-				Spot = Candidate;
-			}
-			if (!Prefer)
-				return true;
+	// Prefer the free side of the nearest vertical surface at pot height.
+	FVector AwayFromWall = FVector::ZeroVector;
+	double WallDistance = FMath::Max(75., Radius * 2. + Clearance);
+	for (const FVector& Direction : Directions)
+	{
+		FHitResult Wall;
+		if (AcrossPot.Trace(AboveSoil, AboveSoil + Direction * WallDistance, Wall) &&
+			FMath::Abs(Wall.ImpactNormal.Z) < .35 && Wall.Distance < WallDistance)
+		{
+			AwayFromWall = Wall.ImpactNormal.GetSafeNormal2D();
+			WallDistance = Wall.Distance;
 		}
 	}
-	return Best != TNumericLimits<float>::Max();
+	if (!AwayFromWall.IsNearlyZero())
+		Directions.AddUnique(AwayFromWall);
+	Directions.StableSort([&AwayFromWall](const FVector& A, const FVector& B)
+	{
+		return FVector::DotProduct(A, AwayFromWall) > FVector::DotProduct(B, AwayFromWall);
+	});
+
+	const double MinDistance = FMath::Max(64., 2. * Radius + Clearance);
+	const double MaxDistance = FMath::Max(MinDistance, static_cast<double>(Profile.EscapeSearchRadius));
+	const double Step = FMath::Max(24., Radius);
+	double BestDistance = TNumericLimits<double>::Max();
+	for (const FVector& Direction : Directions)
+	{
+		FVector ClearOfPot = AboveSoil;
+		if (EntryRadius > 0.f)
+		{
+			bool bFoundClearance = false;
+			const double EntryStep = FMath::Clamp(Clearance, 2., 6.);
+			for (double Distance = EntryStep; Distance <= MinDistance; Distance += EntryStep)
+			{
+				const FVector Candidate = AboveSoil + Direction * Distance;
+				if (!EntryCollision.CanTraverse(AboveSoil, Candidate))
+					break;
+				if (ExpansionCollision.IsFree(Candidate))
+				{
+					ClearOfPot = Candidate;
+					bFoundClearance = true;
+					break;
+				}
+			}
+			if (!bFoundClearance)
+				continue;
+		}
+
+		for (double Distance = MinDistance;; Distance = FMath::Min(Distance + Step, MaxDistance))
+		{
+			const FVector Edge = AboveSoil + Direction * Distance;
+			if (!AcrossPot.CanTraverse(ClearOfPot, Edge))
+				break;
+
+			const FVector UnderEdge = Edge - FVector(0., 0., HalfHeight);
+			FVector Ground;
+			FHitResult Floor;
+			if (Collision.Trace(UnderEdge, UnderEdge - FVector(0., 0., MaxDrop), Floor) &&
+				IsLandingSurface(Floor, Container) &&
+				Collision.FindLanding(Floor, Ground) && Collision.CanTraverse(Edge, Ground))
+			{
+				if (!ReturningPlant)
+				{
+					Route = {AboveSoil, ClearOfPot, Edge, Ground, EntryRadius};
+					return true;
+				}
+
+				const double DistanceToPlant = FVector::DistSquared(Ground, ReturningPlant->GetActorLocation());
+				if (DistanceToPlant < BestDistance && ReturningPlant->IsReachable(Ground))
+				{
+					BestDistance = DistanceToPlant;
+					Route = {AboveSoil, ClearOfPot, Edge, Ground, EntryRadius};
+				}
+			}
+			if (Distance == MaxDistance)
+				break;
+		}
+	}
+	return BestDistance != TNumericLimits<double>::Max();
 }
 
-void ABotanicusCarnivoreMobile::Initialize(ABotanicusPlantPotActor& Pot, int32 Slot, const FVector& Exit, bool bRestored)
+void ABotanicusCarnivoreMobile::Initialize(ABotanicusPlantPotActor& Pot, int32 Slot,
+	const FBotanicusCarnivoreRoute& Route, bool bRestored)
 {
 	check(HasAuthority());
 	OriginPot = &Pot;
 	OriginSlot = Slot;
-	TransitionStart = Pot.GetSoilSurfaceForSlot(Slot);
-	TransitionEnd = Exit;
+	HomeRoute = Route;
 	if (bRestored)
 	{
 		const auto SavedActivity = Pot.GetCarnivoreState(Slot).SavedActivity;
 		bReturningHome = SavedActivity == EActivity::Returning || SavedActivity == EActivity::EnteringPot;
-		SetActorLocation(Exit);
 		SetActivity(bReturningHome ? EActivity::Returning : EActivity::Searching);
 	}
 	else
 	{
-		SetActorLocation(TransitionStart);
-		SetActorEnableCollision(false);
-		GetCharacterMovement()->DisableMovement();
-		SetActivity(EActivity::Escaping);
+		BeginTransition(EActivity::Escaping);
 	}
-	ProgressLocation = Exit;
+	ProgressLocation = Route.Ground;
 	LastProgress = ServerSeconds(*this);
 	ForceNetUpdate();
 }
 
 FVector ABotanicusCarnivoreMobile::GetResumeLocation() const
 {
-	switch (Action.Activity)
-	{
-	case EActivity::Escaping:
-		return TransitionEnd;
-	case EActivity::EnteringPot:
-		return TransitionStart;
-	default:
-		return GetActorLocation();
-	}
+	if (Action.Activity == EActivity::Escaping || Action.Activity == EActivity::EnteringPot)
+		return HomeRoute.Ground;
+	return GetActorLocation();
 }
+
 
 EBotanicusCarnivoreActivity ABotanicusCarnivoreMobile::GetResumeActivity() const
 {
@@ -178,12 +369,12 @@ void ABotanicusCarnivoreMobile::SetActivity(EActivity Activity)
 FBotanicusInteractionPrompt ABotanicusCarnivoreMobile::GetInteractionPrompt_Implementation(AActor* Interactor) const
 {
 	FBotanicusInteractionPrompt Prompt;
-	Prompt.TargetName = NSLOCTEXT("CarnivoreMobile", "Name", "Dionée échappée");
+	Prompt.TargetName = NSLOCTEXT("CarnivoreMobile", "Name", "DionÃ©e Ã©chappÃ©e");
 	if (OriginPot)
 	{
 		Prompt.bCanInteract = CanInteract_Implementation(Interactor);
 		if (Action.Activity == EActivity::Feeding)
-			Prompt.ActionText = NSLOCTEXT("CarnivoreMobile", "Chewing", "La plante mâche");
+			Prompt.ActionText = NSLOCTEXT("CarnivoreMobile", "Chewing", "La plante mÃ¢che");
 		else if (Action.Activity == EActivity::Escaping || Action.Activity == EActivity::EnteringPot)
 			Prompt.ActionText = NSLOCTEXT("CarnivoreMobile", "EnteringOrLeaving", "La plante bouge");
 		else
@@ -324,30 +515,39 @@ void ABotanicusCarnivoreMobile::Think(double Now, const FBotanicusCarnivoreAISet
 		}
 		if (!bHasApproach && Now >= HomeRetryAt)
 		{
-			HomeRetryAt = Now + 1.5;
-			const FVector Near = GetActorLocation();
-			bHasApproach = FindExit(*this, Soil, ReturnApproach, &Near);
+			HomeRetryAt = Now + FMath::Max(.5f, Profile.EscapeRetryInterval);
+			bHasApproach = FindExit(*OriginPot, OriginSlot, *GetCapsuleComponent(), Profile, HomeRoute, this);
 		}
 		if (!bHasApproach)
 			return;
 
-		if (FVector::DistSquared2D(ReturnApproach, GetActorLocation()) < FMath::Square(42.))
+		const FVector Location = GetActorLocation();
+		const double Acceptance = FMath::Max(12., GetCapsuleComponent()->GetScaledCapsuleRadius() * .8);
+		if (FVector::Dist2D(HomeRoute.Ground, Location) <= Acceptance &&
+			FMath::Abs(HomeRoute.Ground.Z - Location.Z) <= GetCharacterMovement()->MaxStepHeight)
 		{
 			StopNavigation();
 			if (bReturningHome)
 			{
-				TransitionStart = GetActorLocation();
-				TransitionEnd = Soil;
-				GetCharacterMovement()->DisableMovement();
-				SetActorEnableCollision(false);
-				SetActivity(EActivity::EnteringPot);
+				const FTransitionCollision Collision(*this, *GetCapsuleComponent());
+				if (Collision.CanTraverse(Location, HomeRoute.Ground) &&
+					Collision.CanTraverse(HomeRoute.Ground, HomeRoute.Edge))
+				{
+					BeginTransition(EActivity::EnteringPot);
+				}
+				else
+				{
+					bHasApproach = false;
+					HomeRetryAt = Now + FMath::Max(.5f, Profile.EscapeRetryInterval);
+				}
 			}
 		}
-		else if (!RequestMove(ReturnApproach, Profile.ReturnMovementSpeed, 26.f))
+		else if (!RequestMove(HomeRoute.Ground, Profile.ReturnMovementSpeed, Acceptance))
 		{
 			bHasApproach = false;
-			HomeRetryAt = Now + 1.5;
+			HomeRetryAt = Now + FMath::Max(.5f, Profile.EscapeRetryInterval);
 		}
+
 		return;
 	}
 	bHasApproach = false;
@@ -402,51 +602,149 @@ void ABotanicusCarnivoreMobile::Think(double Now, const FBotanicusCarnivoreAISet
 	{
 		auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
 		FNavLocation Patrol;
-		if (Nav && Nav->GetRandomReachablePointInRadius(Soil, FMath::Min(390.f, Profile.MaxChaseDistance), Patrol))
+		if (Nav && Nav->GetRandomReachablePointInRadius(HomeRoute.Ground, FMath::Min(390.f, Profile.MaxChaseDistance), Patrol))
 			RequestMove(Patrol.Location, Profile.SearchMovementSpeed, 32.f);
 	}
 }
 
-void ABotanicusCarnivoreMobile::TickAction(double Now, const FBotanicusCarnivoreAISettings& Profile)
+void ABotanicusCarnivoreMobile::BeginTransition(EActivity Activity)
+{
+	StopNavigation();
+	GetCharacterMovement()->DisableMovement();
+	const bool bEscape = Activity == EActivity::Escaping;
+	const bool bCompactEntry = bEscape && HomeRoute.EntryCapsuleRadius > 0.f;
+	TransitionPoint = bEscape ? EdgePoint : GroundPoint;
+	if (bCompactEntry)
+		TransitionPoint = EntryPoint;
+	SetEntryCapsuleRadius(bCompactEntry ? HomeRoute.EntryCapsuleRadius : 0.f);
+	TransitionRetryAt = 0.;
+	bRetreatingTransition = false;
+	SetActivity(Activity);
+}
+
+void ABotanicusCarnivoreMobile::SetEntryCapsuleRadius(float Radius)
+{
+	if (ActiveEntryCapsuleRadius == Radius)
+		return;
+	ActiveEntryCapsuleRadius = Radius;
+	OnRep_EntryCapsuleRadius();
+	ForceNetUpdate();
+}
+
+void ABotanicusCarnivoreMobile::OnRep_EntryCapsuleRadius()
+{
+	auto* Capsule = GetCapsuleComponent();
+	if (StandingCapsuleRadius <= 0.f)
+		StandingCapsuleRadius = Capsule->GetUnscaledCapsuleRadius();
+	Capsule->SetCapsuleRadius(ActiveEntryCapsuleRadius > 0.f ? ActiveEntryCapsuleRadius : StandingCapsuleRadius);
+}
+
+void ABotanicusCarnivoreMobile::TickTransition(double Now, float DeltaSeconds, const FBotanicusCarnivoreAISettings& Profile)
+{
+	if (Now < TransitionRetryAt)
+		return;
+
+	const bool bEscape = Action.Activity == EActivity::Escaping;
+	const int32 Direction = bEscape != bRetreatingTransition ? 1 : -1;
+	const auto AdjacentPoint = [this](int32 Step)
+	{
+		const int32 Point = TransitionPoint + Step;
+		return Point == EntryPoint && HomeRoute.EntryCapsuleRadius <= 0.f ? Point + Step : Point;
+	};
+	const FVector Waypoints[] = {HomeRoute.AboveSoil, HomeRoute.ClearOfPot, HomeRoute.Edge, HomeRoute.Ground};
+	const FVector Goal = Waypoints[TransitionPoint];
+	const FVector Location = GetActorLocation();
+	const bool bCrossingPot = TransitionPoint < EdgePoint ||
+		(TransitionPoint == EdgePoint && Location.Z >= HomeRoute.Edge.Z - .5);
+	const bool bEntrySegment = TransitionPoint == SoilPoint || (TransitionPoint == EntryPoint && Direction > 0);
+	SetEntryCapsuleRadius(bEntrySegment ? HomeRoute.EntryCapsuleRadius : 0.f);
+	auto* Capsule = GetCapsuleComponent();
+	auto* Shell = bCrossingPot ? PotShell(*OriginPot) : nullptr;
+	if (IgnoredPotShell.Get() != Shell)
+	{
+		if (auto* Previous = IgnoredPotShell.Get())
+			Capsule->IgnoreComponentWhenMoving(Previous, false);
+		if (Shell)
+			Capsule->IgnoreComponentWhenMoving(Shell, true);
+		IgnoredPotShell = Shell;
+	}
+
+	const double HorizontalDistance = FVector::Dist2D(HomeRoute.AboveSoil, HomeRoute.Edge);
+	const double HorizontalDuration = FMath::Max(.05f,
+		bEscape ? Profile.EscapeAnimationDuration : Profile.ReturnAnimationDuration);
+	const double Speed = bCrossingPot ? HorizontalDistance / HorizontalDuration :
+		FMath::Max(20.f, Direction > 0 ? Profile.EscapeDropSpeed : Profile.ReturnClimbSpeed);
+	const FVector Next = FMath::VInterpConstantTo(Location, Goal, DeltaSeconds, Speed);
+	FHitResult Hit;
+	SetActorLocation(Next, true, &Hit);
+
+	const bool bAtGoal = GetActorLocation().Equals(Goal, .5);
+	bool bCanExpand = true;
+	if (bAtGoal && TransitionPoint == EntryPoint && ActiveEntryCapsuleRadius > 0.f)
+	{
+		FTransitionCollision Standing(*this, *Capsule);
+		Standing.Shape = FCollisionShape::MakeCapsule(StandingCapsuleRadius * Capsule->GetShapeScale(),
+			Capsule->GetScaledCapsuleHalfHeight());
+		if (Shell)
+			Standing.Query.AddIgnoredComponent(Shell);
+		bCanExpand = Standing.IsFree(GetActorLocation());
+	}
+
+	FVector Landing;
+	if (Hit.bBlockingHit || !bCanExpand ||
+		(bAtGoal && TransitionPoint == GroundPoint && (!FindGroundSpot(*this, *Capsule, Goal, Landing) ||
+			!Landing.Equals(Goal, 6.))))
+	{
+		TransitionRetryAt = Now + FMath::Max(.5f, Profile.EscapeRetryInterval);
+		if (!bRetreatingTransition && !bEscape && TransitionPoint == GroundPoint)
+		{
+			GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+			bHasApproach = false;
+			HomeRetryAt = TransitionRetryAt;
+			SetActivity(EActivity::Returning);
+		}
+		else if (!bRetreatingTransition)
+		{
+			bRetreatingTransition = true;
+			TransitionPoint = AdjacentPoint(-Direction);
+		}
+		return;
+	}
+	if (!bAtGoal)
+		return;
+
+	const int32 NextPoint = AdjacentPoint(Direction);
+	if (NextPoint >= SoilPoint && NextPoint <= GroundPoint)
+	{
+		TransitionPoint = NextPoint;
+		return;
+	}
+
+	if (TransitionPoint == SoilPoint)
+	{
+		OriginPot->FinishCarnivoreReturn(*this, OriginSlot, !bEscape);
+		return;
+	}
+
+	GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+	ProgressLocation = GetActorLocation();
+	LastProgress = Now;
+	bHasApproach = false;
+	HomeRetryAt = bRetreatingTransition ? Now + FMath::Max(.5f, Profile.EscapeRetryInterval) : Now;
+	NextThink = Now + .2;
+	SetActivity(bReturningHome ? EActivity::Returning : EActivity::Searching);
+}
+
+void ABotanicusCarnivoreMobile::TickAction(double Now, float DeltaSeconds, const FBotanicusCarnivoreAISettings& Profile)
 {
 	const auto Activity = Action.Activity;
 	const double Age = Now - Action.StartedAt;
 	if (Activity == EActivity::Escaping || Activity == EActivity::EnteringPot)
 	{
-		const float Duration = Activity == EActivity::Escaping ? Profile.EscapeAnimationDuration : Profile.ReturnAnimationDuration;
-		const double Alpha = FMath::SmoothStep(0., FMath::Max(.05, static_cast<double>(Duration)), Age);
-		FVector Point = FMath::Lerp(TransitionStart, TransitionEnd, Alpha);
-		Point.Z += FMath::Sin(Alpha * UE_PI) * 28.;
-		SetActorLocation(Point);
-		if (Alpha >= 1.)
-		{
-			if (Activity == EActivity::EnteringPot)
-			{
-				OriginPot->FinishCarnivoreReturn(*this, OriginSlot);
-				return;
-			}
-			if (Now < NextThink)
-				return;
-			NextThink = Now + 1.;
-			FVector ValidSpot;
-			if (FindGroundSpot(*this, TransitionEnd, ValidSpot, 24.f))
-			{
-				SetActorLocation(ValidSpot);
-				SetActorEnableCollision(true);
-				GetCharacterMovement()->SetMovementMode(MOVE_Walking);
-				SetActivity(EActivity::Searching);
-				NextThink = Now + .2;
-			}
-			else if (FindExit(*this, OriginPot->GetSoilSurfaceForSlot(OriginSlot), ValidSpot))
-			{
-				TransitionStart = GetActorLocation();
-				TransitionEnd = ValidSpot;
-				SetActivity(EActivity::Escaping);
-				NextThink = 0.;
-			}
-		}
+		TickTransition(Now, DeltaSeconds, Profile);
 		return;
 	}
+
 	if (Activity == EActivity::Feeding)
 	{
 		if (Now >= MealEndsAt)
@@ -519,7 +817,7 @@ void ABotanicusCarnivoreMobile::UpdatePresentation()
 			if (Visual)
 			{
 				Visual->AttachToComponent(GetRootComponent(), FAttachmentTransformRules::SnapToTargetNotIncludingScale);
-				Visual->SetActorRelativeLocation(FVector(0., 0., -CapsuleHeight + 11.f));
+				Visual->SetActorRelativeLocation(FVector(0., 0., -GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 11.f));
 			}
 		}
 	}
@@ -543,7 +841,7 @@ void ABotanicusCarnivoreMobile::Tick(float DeltaSeconds)
 		const auto* Definition = OriginPot->GetMobileCarnivoreDefinition(OriginSlot);
 		if (!Definition)
 			return;
-		TickAction(ServerSeconds(*this), Definition->CarnivoreAI);
+		TickAction(ServerSeconds(*this), DeltaSeconds, Definition->CarnivoreAI);
 		if (!IsActorBeingDestroyed())
 			UpdateLookAndMovement(DeltaSeconds);
 	}

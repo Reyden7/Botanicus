@@ -28,6 +28,16 @@ struct BOTANICUS_API FBotanicusCarnivoreAISettings
 
 	UPROPERTY(EditAnywhere, Category="Escape", meta=(ClampMin="0.05", Units="s"))
 	float EscapeAnimationDuration = .65f;
+	UPROPERTY(EditAnywhere, Category="Escape", meta=(ClampMin="1", Units="cm"))
+	float EscapeClearance = 4.f;
+	UPROPERTY(EditAnywhere, Category="Escape", meta=(ClampMin="100", Units="cm"))
+	float EscapeSearchRadius = 260.f;
+	UPROPERTY(EditAnywhere, Category="Escape", meta=(ClampMin="20", Units="cm/s"))
+	float EscapeDropSpeed = 300.f;
+	UPROPERTY(EditAnywhere, Category="Escape", meta=(ClampMin="30", Units="cm"))
+	float MaximumEscapeDropHeight = 340.f;
+	UPROPERTY(EditAnywhere, Category="Escape", meta=(ClampMin="0.5", Units="s"))
+	float EscapeRetryInterval = 1.5f;
 	UPROPERTY(EditAnywhere, Category="Navigation", meta=(ClampMin="100", Units="cm"))
 	float DetectionRadius = 1500.f;
 	UPROPERTY(EditAnywhere, Category="Navigation", meta=(ClampMin="10", Units="cm/s"))
@@ -58,6 +68,8 @@ struct BOTANICUS_API FBotanicusCarnivoreAISettings
 	float ReturnMovementSpeed = 200.f;
 	UPROPERTY(EditAnywhere, Category="Return", meta=(ClampMin="0.05", Units="s"))
 	float ReturnAnimationDuration = .65f;
+	UPROPERTY(EditAnywhere, Category="Return", meta=(ClampMin="20", Units="cm/s"))
+	float ReturnClimbSpeed = 230.f;
 };
 
 USTRUCT(BlueprintType)

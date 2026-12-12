@@ -173,6 +173,15 @@ ABotanicusSalePotActor::ABotanicusSalePotActor()
 	RefreshVisuals();
 }
 
+void ABotanicusSalePotActor::ApplyItemDefinition()
+{
+	// Blueprint variants keep their own authored components. A native instance
+	// uses the selected item's mesh in place of its construction fallback.
+	if (GetClass() == StaticClass())
+		bUseBlueprintAppearance = false;
+	Super::ApplyItemDefinition();
+}
+
 float ABotanicusSalePotActor::GetPreparationHeightAdjustment() const
 {
 	return ReadSalePotBlueprintFloatSetting(

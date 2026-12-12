@@ -8,6 +8,16 @@
 class ABotanicusCharacter;
 class ABotanicusPlantPotActor;
 class ABotanicusCarnivoreBlockout;
+class UCapsuleComponent;
+
+struct FBotanicusCarnivoreRoute
+{
+	FVector AboveSoil = FVector::ZeroVector;
+	FVector ClearOfPot = FVector::ZeroVector;
+	FVector Edge = FVector::ZeroVector;
+	FVector Ground = FVector::ZeroVector;
+	float EntryCapsuleRadius = 0.f;
+};
 
 USTRUCT()
 struct FBotanicusCarnivoreActivityState
@@ -32,10 +42,12 @@ public:
 	virtual bool CanInteract_Implementation(AActor* Interactor) const override;
 	virtual void Interact_Implementation(AActor* Interactor) override {}
 
-	void Initialize(ABotanicusPlantPotActor& Pot, int32 Slot, const FVector& Exit, bool bRestored);
+	void Initialize(ABotanicusPlantPotActor& Pot, int32 Slot, const FBotanicusCarnivoreRoute& Route, bool bRestored);
 	bool TryFeed(ABotanicusCharacter& Feeder);
-	static bool FindGroundSpot(const AActor& Context, FVector Near, FVector& Spot, float Projection = 45.f);
-	static bool FindExit(const AActor& Context, FVector Soil, FVector& Spot, const FVector* Prefer = nullptr);
+	static bool FindGroundSpot(const AActor& Context, const UCapsuleComponent& Capsule, FVector Near, FVector& Spot);
+	static bool FindExit(const ABotanicusPlantPotActor& Pot, int32 Slot, const UCapsuleComponent& Capsule,
+		const FBotanicusCarnivoreAISettings& Profile, FBotanicusCarnivoreRoute& Route,
+		const ABotanicusCarnivoreMobile* ReturningPlant = nullptr);
 
 	UFUNCTION(BlueprintPure, Category="Carnivore")
 	EBotanicusCarnivoreActivity GetActivity() const { return Action.Activity; }
@@ -53,7 +65,13 @@ public:
 private:
 	void SetActivity(EBotanicusCarnivoreActivity Activity);
 	void Think(double Now, const FBotanicusCarnivoreAISettings& Profile);
-	void TickAction(double Now, const FBotanicusCarnivoreAISettings& Profile);
+	void TickAction(double Now, float DeltaSeconds, const FBotanicusCarnivoreAISettings& Profile);
+	void BeginTransition(EBotanicusCarnivoreActivity Activity);
+	void SetEntryCapsuleRadius(float Radius);
+
+	UFUNCTION()
+	void OnRep_EntryCapsuleRadius();
+	void TickTransition(double Now, float DeltaSeconds, const FBotanicusCarnivoreAISettings& Profile);
 	void UpdateLookAndMovement(float Dt);
 	void UpdatePresentation();
 	bool IsReachable(FVector Destination) const;
@@ -69,15 +87,19 @@ private:
 	UPROPERTY(Replicated) TObjectPtr<ABotanicusPlantPotActor> OriginPot;
 	UPROPERTY(Replicated) int32 OriginSlot = INDEX_NONE;
 	UPROPERTY(Replicated) FBotanicusCarnivoreActivityState Action;
+	UPROPERTY(ReplicatedUsing=OnRep_EntryCapsuleRadius) float ActiveEntryCapsuleRadius = 0.f;
 	UPROPERTY(Transient) TObjectPtr<ABotanicusCarnivoreBlockout> Visual;
 
 	TWeakObjectPtr<ABotanicusCharacter> Target;
 	TWeakObjectPtr<ABotanicusCharacter> DeferredTarget;
 	FVector LastGoal = FVector::ZeroVector;
 	FVector ProgressLocation = FVector::ZeroVector;
-	FVector TransitionStart = FVector::ZeroVector;
-	FVector TransitionEnd = FVector::ZeroVector;
-	FVector ReturnApproach = FVector::ZeroVector;
+	FBotanicusCarnivoreRoute HomeRoute;
+	TWeakObjectPtr<UPrimitiveComponent> IgnoredPotShell;
+	double TransitionRetryAt = 0.;
+	int32 TransitionPoint = 0;
+	float StandingCapsuleRadius = 0.f;
+	bool bRetreatingTransition = false;
 	double NextThink = 0.;
 	double NextAttack = 0.;
 	double NextProgressCheck = 0.;

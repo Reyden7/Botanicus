@@ -847,7 +847,7 @@ void UBotanicusItemCatalogSubsystem::Initialize(
 	SalePot.WorldMesh = TSoftObjectPtr<UStaticMesh>(
 		FSoftObjectPath(TEXT(
 			"/Game/Botanicus/Items/itemsMesh/potDeVente/rond/"
-			"pot_de_vente.pot_de_vente")));
+			"pot_de_vente2.pot_de_vente2")));
 	SalePot.WorldScale = FVector::OneVector;
 	SalePot.WorldActorClass = TSoftClassPtr<AActor>(
 		FSoftObjectPath(TEXT(
