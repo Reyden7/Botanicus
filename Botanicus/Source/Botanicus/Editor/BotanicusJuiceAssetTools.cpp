@@ -200,6 +200,117 @@ bool UBotanicusJuiceAssetTools::BuildNoctifloreSpores(bool bResetPreviewDefaults
 #endif
 }
 
+bool UBotanicusJuiceAssetTools::BuildHuntingSystems()
+{
+#if WITH_EDITOR
+	const auto* Source = LoadObject<UNiagaraSystem>(nullptr,
+		TEXT("/Game/Botanicus/VFX/Juice/NS_BotanicusJuiceBurst.NS_BotanicusJuiceBurst"));
+	auto* RandomVector = LoadObject<UNiagaraScript>(nullptr,
+		TEXT("/Niagara/DynamicInputs/UniformRange/V2/RandomRangeVector.RandomRangeVector"));
+	if (!Source || !RandomVector)
+		return false;
+
+	FString MinimumInput, MaximumInput;
+	UNiagaraGraph* RangeGraph = CastChecked<UNiagaraScriptSource>(RandomVector->GetLatestSource())->NodeGraph;
+	for (const UEdGraphNode* Node : RangeGraph->Nodes)
+	{
+		for (const auto* Pin : Node->Pins)
+		{
+			const FString Name = Pin->PinName.ToString();
+			if (Name.StartsWith(TEXT("Module.")) && Name.Contains(TEXT("Min")))
+				MinimumInput = Name.Mid(7);
+			if (Name.StartsWith(TEXT("Module.")) && Name.Contains(TEXT("Max")))
+				MaximumInput = Name.Mid(7);
+		}
+	}
+	if (MinimumInput.IsEmpty() || MaximumInput.IsEmpty())
+		return false;
+
+	const auto BuildBurst = [&](const TCHAR* Name, const TCHAR* MaterialName, bool bFeathers)
+	{
+		const FString Folder = TEXT("/Game/Botanicus/Carnivores/Hunting/");
+		const FString Path = Folder + Name;
+		if (FPackageName::DoesPackageExist(Path))
+			return true;
+
+		const FString MaterialPath = Folder + MaterialName + TEXT(".") + MaterialName;
+		auto* Material = LoadObject<UMaterialInterface>(nullptr, *MaterialPath);
+		if (!Material)
+			return false;
+
+		auto* Package = CreatePackage(*Path);
+		auto* System = DuplicateObject<UNiagaraSystem>(Source, Package, FName(Name));
+		System->SetFlags(RF_Public | RF_Standalone);
+		System->ClearFlags(RF_Transient);
+		auto& Store = System->GetExposedParameters();
+		Store.SetParameterValue(bFeathers ? 20 : 10, FNiagaraVariable(FNiagaraTypeDefinition::GetIntDef(), TEXT("User.BurstCount")), true);
+		Store.SetParameterValue(bFeathers ? 1.55f : .8f, FNiagaraVariable(FNiagaraTypeDefinition::GetFloatDef(), TEXT("User.Lifetime")), true);
+		Store.SetParameterValue(bFeathers ? 24.f : 135.f, FNiagaraVariable(FNiagaraTypeDefinition::GetFloatDef(), TEXT("User.Size")), true);
+		Store.SetParameterValue(bFeathers ? 24.f : 11.f, FNiagaraVariable(FNiagaraTypeDefinition::GetFloatDef(), TEXT("User.Radius")), true);
+		Store.SetParameterValue(bFeathers ? FLinearColor(.91f, .94f, 1.f, .94f) : FLinearColor(1.f, .96f, .86f, .9f),
+			FNiagaraVariable(FNiagaraTypeDefinition::GetColorDef(), TEXT("User.Tint")), true);
+		Store.SetParameterValue(FVector3f(0, 0, bFeathers ? -100.f : -8.f),
+			FNiagaraVariable(FNiagaraTypeDefinition::GetVec3Def(), TEXT("User.Gravity")), true);
+		const FNiagaraVariable Min(FNiagaraTypeDefinition::GetVec3Def(), TEXT("User.VelocityMin"));
+		const FNiagaraVariable Max(FNiagaraTypeDefinition::GetVec3Def(), TEXT("User.VelocityMax"));
+		Store.SetParameterValue(bFeathers ? FVector3f(-95, -95, 10) : FVector3f(-45, -45, 28), Min, true);
+		Store.SetParameterValue(bFeathers ? FVector3f(95, 95, 95) : FVector3f(45, 45, 66), Max, true);
+		TSet<FNiagaraVariableBase> Parameters{Min, Max};
+
+		for (const auto& Handle : System->GetEmitterHandles())
+		{
+			auto* Data = Handle.GetInstance().GetEmitterData();
+			UNiagaraGraph* Graph = CastChecked<UNiagaraScriptSource>(Data->GraphSource)->NodeGraph;
+			for (auto* Renderer : Data->GetRenderers())
+			{
+				if (auto* Sprite = Cast<UNiagaraSpriteRendererProperties>(Renderer))
+					Sprite->Material = Material;
+			}
+
+			UNiagaraNodeOutput* SpawnOutput = nullptr;
+			for (UEdGraphNode* Node : Graph->Nodes)
+				if (auto* Output = Cast<UNiagaraNodeOutput>(Node); Output && Output->GetUsage() == ENiagaraScriptUsage::ParticleSpawnScript)
+					SpawnOutput = Output;
+			if (!SpawnOutput)
+				return false;
+
+			const FNiagaraVariable Velocity(FNiagaraTypeDefinition::GetVec3Def(), TEXT("Particles.Velocity"));
+			auto* Assignment = FNiagaraStackGraphUtilities::AddParameterModuleToStack({Velocity},
+				*SpawnOutput, INDEX_NONE, {TEXT("0,0,0")});
+			const auto VelocityHandle = FNiagaraParameterHandle::CreateAliasedModuleParameterHandle(
+				FNiagaraParameterHandle(TEXT("Module.Particles.Velocity")), Assignment);
+			auto& Pin = FNiagaraStackGraphUtilities::GetOrCreateStackFunctionInputOverridePin(
+				*Assignment, VelocityHandle, Velocity.GetType(), FGuid(), FGuid());
+			UNiagaraNodeFunctionCall* Range = nullptr;
+			FNiagaraStackGraphUtilities::SetDynamicInputForFunctionInput(Pin, RandomVector, Range);
+			if (!Range)
+				return false;
+			BindJuiceInput(Range, *MinimumInput, Min, Parameters);
+			BindJuiceInput(Range, *MaximumInput, Max, Parameters);
+			Graph->NotifyGraphChanged();
+		}
+
+		System->SetFixedBounds(FBox(FVector(-340), FVector(340)));
+		System->RequestCompile(true);
+		System->WaitForCompilationComplete(false, false);
+		if (!System->IsReadyToRun())
+			return false;
+
+		FAssetRegistryModule::AssetCreated(System);
+		Package->MarkPackageDirty();
+		FSavePackageArgs Save;
+		Save.TopLevelFlags = RF_Public | RF_Standalone;
+		return UPackage::SavePackage(Package, System, *FPackageName::LongPackageNameToFilename(Path,
+			FPackageName::GetAssetPackageExtension()), Save);
+	};
+
+	return BuildBurst(TEXT("NS_Hunting_PigeonFeathers"), TEXT("M_HuntingFeather"), true) &&
+		BuildBurst(TEXT("NS_Hunting_RoastedPigeonTransform"), TEXT("M_HuntingSmoke"), false);
+#else
+	return false;
+#endif
+}
+
 bool UBotanicusJuiceAssetTools::BuildDeliverySmoke()
 {
 #if WITH_EDITOR

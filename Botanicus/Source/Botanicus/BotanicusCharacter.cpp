@@ -191,6 +191,8 @@ void ABotanicusCharacter::GetLifetimeReplicatedProps(
 	TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME_CONDITION(ABotanicusCharacter, SlingshotChargeAt, COND_SkipOwner);
+	DOREPLIFETIME_CONDITION(ABotanicusCharacter, SlingshotRelease, COND_SkipOwner);
 	DOREPLIFETIME(ABotanicusCharacter, OrderComputer);
 	DOREPLIFETIME(ABotanicusCharacter, EmoteState);
 	DOREPLIFETIME_CONDITION(ABotanicusCharacter, bHeadFlashlightOn, COND_SkipOwner);
@@ -365,6 +367,7 @@ void ABotanicusCharacter::PawnClientRestart()
 void ABotanicusCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	UpdateObservedSlingshot(DeltaSeconds);
 	UpdateHeadFlashlight(DeltaSeconds);
 	UpdateRobotEmote();
 

@@ -5,7 +5,7 @@
 #include "Growing/BotanicusCarnivoreMobile.h"
 #include "Growing/BotanicusCarnivorePrototype.h"
 #include "Hunting/BotanicusHuntingRifle.h"
-#include "Hunting/BotanicusPigeon.h"
+#include "Hunting/BotanicusSlingshot.h"
 #include "Sales/BotanicusCommercialCarnivore.h"
 #include "UObject/ConstructorHelpers.h"
 #include "UI/BotanicusRadialEmoteMenu.h"
@@ -733,6 +733,8 @@ void ABotanicusPlayerController::SetPawn(APawn* InPawn)
 	const bool bPawnChanged = InPawn != GetPawn();
 	if (bPawnChanged)
 	{
+		if (HasAuthority())
+			ServerEndSlingshotCharge_Implementation(false, FVector::ZeroVector, FRotator::ZeroRotator);
 		ClearHuntingRifleView();
 		CloseRadialEmoteMenu();
 		bServerEmotePlacementActive = false;
@@ -884,6 +886,7 @@ void ABotanicusPlayerController::UpdateCameraManager(float DeltaSeconds)
 void ABotanicusPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
+	UpdateSlingshotCharge();
 	if (IsLocalPlayerController() && !HudLayoutWidget)
 	{
 		InitializeHudLayoutWidget();
@@ -1062,6 +1065,7 @@ void ABotanicusPlayerController::HandleToggleFlashlightInput()
 
 void ABotanicusPlayerController::FlushPressedKeys()
 {
+	FinishLocalSlingshotCharge(false);
 	StopParcelInspectionRotation();
 	CancelDeliveryNoteHold();
 	bDeliveryNoteConsumesE = false;
@@ -1070,6 +1074,11 @@ void ABotanicusPlayerController::FlushPressedKeys()
 
 bool ABotanicusPlayerController::InputKey(const FInputKeyEventArgs& Params)
 {
+	if (Params.Key == EKeys::LeftMouseButton && Params.Event == IE_Released && LocalSlingshotStartedAt >= 0.)
+	{
+		FinishLocalSlingshotCharge(true);
+		return true;
+	}
 	if (HandleRobotEmoteInput(Params))
 		return true;
 	// Enhanced Input consumes G, including the old EBS construction binding.
@@ -1620,8 +1629,7 @@ bool ABotanicusPlayerController::InputKey(const FInputKeyEventArgs& Params)
 			if (auto* Hunter = Cast<ABotanicusCharacter>(GetPawn());
 				Hunter && Hunter->GetQuickBarComponent()->GetSelectedSlot().ItemKey == ABotanicusHuntingRifle::RifleKey())
 			{
-				if (!IsQuickBarInputBlocked())
-					ServerFireHuntingRifle();
+				TryBeginLocalSlingshotCharge(Hunter->GetQuickBarComponent()->GetSelectedSlot().InstanceId);
 				return true;
 			}
 			if (auto* Mobile = Cast<ABotanicusCarnivoreMobile>(LocalInteractionHighlightActor.Get()))
@@ -2270,60 +2278,6 @@ void ABotanicusPlayerController::ClientReceiveCarnivoreBite_Implementation(float
 		Camera->PlayGameplayPostProcessEffect(TEXT("CarnivoreBite"));
 }
 
-void ABotanicusPlayerController::ServerFireHuntingRifle_Implementation()
-{
-	const auto* Hunter = Cast<ABotanicusCharacter>(GetPawn());
-	const auto* Bar = Hunter ? Hunter->GetQuickBarComponent() : nullptr;
-	const double Now = GetWorld()->GetTimeSeconds();
-	if (!Bar || Bar->GetSelectedSlot().ItemKey != ABotanicusHuntingRifle::RifleKey() ||
-		IsQuickBarInputBlocked() || Now < CarnivoreActionBlockedUntil || Now < NextHuntingShotAt)
-		return;
-
-	const auto* Definition = ABotanicusHuntingRifle::FindItem(ABotanicusHuntingRifle::RifleKey());
-	const UClass* RifleClass = Definition->WorldActorClass.LoadSynchronous();
-	const auto* Profile = RifleClass ? RifleClass->GetDefaultObject<ABotanicusHuntingRifle>() : nullptr;
-	if (!Profile)
-		return;
-	NextHuntingShotAt = Now + FMath::Max(.1f, Profile->GetShotCooldown());
-
-	FVector Eye;
-	FRotator View;
-	GetPlayerViewPoint(Eye, View);
-	FCollisionQueryParams Query(SCENE_QUERY_STAT(BotanicusHuntingTrace), false, GetPawn());
-	FHitResult Hit;
-	bool bHitPigeon = false;
-	const FVector TraceEnd = Eye + View.Vector() * Profile->GetDetectionRange();
-	if (GetWorld()->LineTraceSingleByChannel(Hit, Eye, TraceEnd, ECC_Visibility, Query))
-	{
-		if (auto* Courier = Cast<ABotanicusDeliveryOrderPigeon>(Hit.GetActor()))
-		{
-			if (Courier->IsShotVolumeHit(Eye, TraceEnd))
-				bHitPigeon = Courier->NotifyShot();
-			else
-			{
-				// The larger interaction box must not intercept shots at other targets.
-				Query.AddIgnoredActor(Courier);
-				GetWorld()->LineTraceSingleByChannel(Hit, Eye, TraceEnd, ECC_Visibility, Query);
-			}
-		}
-		if (auto* Bird = Cast<ABotanicusPigeon>(Hit.GetActor()))
-			bHitPigeon = Bird->TryGenerateMeat();
-	}
-	const FText& Feedback = Profile->GetShotFeedback(bHitPigeon);
-	ClientShowHuntingShot(Feedback, Profile->GetShotFeedbackDuration());
-}
-
-void ABotanicusPlayerController::ClientShowHuntingShot_Implementation(const FText& Feedback, float Duration)
-{
-	if (IsValid(HuntingRifleView))
-		HuntingRifleView->PlayFirstPersonShot();
-	if (Duration > 0.f && !Feedback.IsEmpty())
-	{
-		CarnivoreFeedback = Feedback;
-		CarnivoreFeedbackUntil = GetWorld()->GetTimeSeconds() + Duration;
-	}
-}
-
 void ABotanicusPlayerController::ServerFeedMobileCarnivore_Implementation(ABotanicusCarnivoreMobile* Mobile)
 {
 	auto* PlayerCharacter = Cast<ABotanicusCharacter>(GetPawn());
@@ -2458,13 +2412,13 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 	if (Cast<ABotanicusHuntingRifle>(TargetActor))
 	{
 		InteractionTargetWidget->SetKeyboardPrompt(NSLOCTEXT("BotanicusHunting", "PickupRifle", "Ramasser"),
-			NSLOCTEXT("BotanicusHunting", "RifleTarget", "Fusil de chasse"));
+			NSLOCTEXT("BotanicusHunting", "SlingshotTarget", "Lance-pierre"));
 		return;
 	}
 	if (Cast<ABotanicusMeatBlockout>(TargetActor))
 	{
 		InteractionTargetWidget->SetKeyboardPrompt(NSLOCTEXT("Carnivore", "PickupMeat", "Ramasser"),
-			NSLOCTEXT("Carnivore", "MeatTarget", "Viande"));
+			NSLOCTEXT("Carnivore", "RoastTarget", "Pigeon rôti"));
 		return;
 	}
 	if (const auto* Mobile = Cast<ABotanicusCarnivoreMobile>(TargetActor))
@@ -3539,6 +3493,9 @@ void ABotanicusPlayerController::OpenOrderCatalogFromComputer(ABotanicusComputer
 
 void ABotanicusPlayerController::OnUnPossess()
 {
+	FinishLocalSlingshotCharge(false);
+	if (HasAuthority())
+		ServerEndSlingshotCharge_Implementation(false, FVector::ZeroVector, FRotator::ZeroRotator);
 	if (auto* Camera = Cast<ABotanicusCameraManager>(PlayerCameraManager))
 		Camera->ClearGameplayPostProcessEffects();
 	if (auto* PlayerCharacter = Cast<ABotanicusCharacter>(GetPawn()))

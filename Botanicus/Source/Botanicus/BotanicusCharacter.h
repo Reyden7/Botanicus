@@ -271,6 +271,19 @@ public:
 	USkeletalMeshComponent* GetRobotMesh() const { return RobotMesh; }
 	void RegisterHeldItem(UBotanicusHeldItemComponent* Item, bool bRegister);
 	void SetObservedQuickBarItem(FName ItemKey);
+	void SetSlingshotCharge(double StartedAt);
+	void NotifySlingshotRelease(float Power, const FVector& Origin);
+private:
+	UPROPERTY(Replicated)
+	double SlingshotChargeAt = -1.;
+	UPROPERTY(Replicated)
+	uint8 SlingshotRelease = 0;
+	uint8 ObservedSlingshotRelease = 0;
+	UFUNCTION(NetMulticast, Reliable)
+	void MulticastSlingshotReleaseAudio(float Power, FVector_NetQuantize Origin);
+	void UpdateObservedSlingshot(float DeltaSeconds);
+
+public:
 	ABotanicusPlaceableItemActor* GetObservedQuickBarItem() const;
 	UBotanicusHeldItemComponent* GetRobotHeldGrip() const;
 

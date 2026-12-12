@@ -6,6 +6,8 @@
 #include "Delivery/BotanicusPlaceableItemActor.h"
 #include "Deliveroohrooh/BotanicusDeliveryOrderActors.h"
 #include "Engine/GameInstance.h"
+#include "GameFramework/GameStateBase.h"
+#include "Hunting/BotanicusSlingshot.h"
 #include "Presentation/BotanicusHeldItemComponent.h"
 
 void ABotanicusCharacter::EndPlay(const EEndPlayReason::Type Reason)
@@ -163,3 +165,44 @@ void ABotanicusCharacter::SetObservedQuickBarItem(FName ItemKey)
 	UpdateHeldItemPose(0.f);
 }
 
+
+void ABotanicusCharacter::UpdateObservedSlingshot(float DeltaSeconds)
+{
+	if (auto* Tool = Cast<ABotanicusSlingshot>(ObservedQuickBarItem.Get()))
+	{
+		const auto* GameState = GetWorld()->GetGameState();
+		const double Now = GameState ? GameState->GetServerWorldTimeSeconds() : GetWorld()->GetTimeSeconds();
+		const float Charge = SlingshotChargeAt >= 0. ? Tool->GetChargeFraction(Now - SlingshotChargeAt) : 0.f;
+		const bool bReleased = ObservedSlingshotRelease != SlingshotRelease;
+		Tool->UpdateBand(Charge, DeltaSeconds, bReleased);
+		Tool->UpdateStretchSound(SlingshotChargeAt, Now);
+	}
+	ObservedSlingshotRelease = SlingshotRelease;
+}
+
+void ABotanicusCharacter::SetSlingshotCharge(double StartedAt)
+{
+	check(HasAuthority());
+	SlingshotChargeAt = StartedAt;
+	ForceNetUpdate();
+}
+
+void ABotanicusCharacter::NotifySlingshotRelease(float Power, const FVector& Origin)
+{
+	check(HasAuthority());
+	++SlingshotRelease;
+	ForceNetUpdate();
+	MulticastSlingshotReleaseAudio(Power, Origin);
+}
+
+void ABotanicusCharacter::MulticastSlingshotReleaseAudio_Implementation(float Power, FVector_NetQuantize Origin)
+{
+	if (IsLocallyControlled() || GetNetMode() == NM_DedicatedServer)
+		return;
+
+	auto* Tool = Cast<ABotanicusSlingshot>(ObservedQuickBarItem.Get());
+	if (Tool)
+		Tool->StopStretchSound(true);
+	const auto* Profile = Tool ? Tool : ABotanicusSlingshot::ResolveItemClass()->GetDefaultObject<ABotanicusSlingshot>();
+	Profile->PlayReleaseSounds(*GetWorld(), Tool ? Tool->GetSoundLocation() : FVector(Origin), Power);
+}

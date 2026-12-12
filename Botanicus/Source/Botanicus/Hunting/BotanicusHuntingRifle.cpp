@@ -1,4 +1,5 @@
 #include "Hunting/BotanicusHuntingRifle.h"
+#include "Hunting/BotanicusSlingshot.h"
 
 #include "Catalog/BotanicusItemCatalog.h"
 #include "Components/StaticMeshComponent.h"
@@ -24,6 +25,7 @@ ABotanicusHuntingRifle::ABotanicusHuntingRifle()
 	const auto AddPart = [&](FName Name, UStaticMesh* Geometry, FVector Position, FVector Scale, bool bAccent)
 	{
 		auto* Part = CreateDefaultSubobject<UStaticMeshComponent>(Name);
+		LegacyRifleParts.Add(Part);
 		Part->SetupAttachment(FPSWeaponPivot);
 		Part->SetStaticMesh(Geometry);
 		Part->SetRelativeLocation(Position);
@@ -52,6 +54,7 @@ ABotanicusHuntingRifle::ABotanicusHuntingRifle()
 
 FName ABotanicusHuntingRifle::RifleKey()
 {
+	// Stable item identity for existing hotbars, shelves and saves.
 	static const FName Key(TEXT("HuntingRifle"));
 	return Key;
 }
@@ -65,7 +68,7 @@ const FBotanicusItemDefinition* ABotanicusHuntingRifle::FindItem(FName ItemKey)
 	{
 		FBotanicusItemDefinition Item;
 		Item.ItemKey = RifleKey();
-		Item.DisplayName = NSLOCTEXT("BotanicusHunting", "RifleName", "Fusil de chasse");
+		Item.DisplayName = NSLOCTEXT("BotanicusHunting", "SlingshotName", "Lance-pierre");
 		Item.Category = EBotanicusItemCategory::Supply;
 		Item.Icon = TSoftObjectPtr<UTexture2D>(FSoftObjectPath(TEXT("/Game/Botanicus/UI/Command/Textures/T_Command_TabTools.T_Command_TabTools")));
 		Item.WeightClass = EBotanicusItemWeightClass::Hotbar;
@@ -74,7 +77,7 @@ const FBotanicusItemDefinition* ABotanicusHuntingRifle::FindItem(FName ItemKey)
 		Item.MaximumStack = 1;
 		Item.WorldScale = FVector::OneVector;
 		Item.WorldActorClass = TSoftClassPtr<AActor>(FSoftObjectPath(
-			TEXT("/Game/Botanicus/Carnivores/Hunting/BP_Item_HuntingRifle_Blockout.BP_Item_HuntingRifle_Blockout_C")));
+			TEXT("/Game/Botanicus/Carnivores/Hunting/BP_Item_Slingshot.BP_Item_Slingshot_C")));
 		return Item;
 	}();
 	return &Definition;
@@ -101,6 +104,21 @@ void ABotanicusHuntingRifle::BeginPlay()
 	}
 	if (!bValidationPickup)
 		return;
+	if (!IsA<ABotanicusSlingshot>())
+	{
+		if (HasAuthority())
+		{
+			FActorSpawnParameters Spawn;
+			Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			Spawn.CustomPreSpawnInitialization = [](AActor* Pickup)
+			{
+				CastChecked<ABotanicusSlingshot>(Pickup)->bValidationPickup = true;
+			};
+			GetWorld()->SpawnActor<ABotanicusSlingshot>(ABotanicusSlingshot::ResolveItemClass(), GetActorTransform(), Spawn);
+			Destroy();
+		}
+		return;
+	}
 	if (HasAuthority())
 		InitializePlacedItem(RifleKey());
 	if (GetNetMode() == NM_DedicatedServer)
@@ -121,7 +139,7 @@ void ABotanicusHuntingRifle::BeginPlay()
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
 		[
 			SNew(STextBlock)
-			.Text(NSLOCTEXT("BotanicusHunting", "RiflePickupSign", "Fusil de chasse — E"))
+			.Text(NSLOCTEXT("BotanicusHunting", "SlingshotPickupSign", "Lance-pierre — E"))
 			.Font(FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), 32))
 			.ColorAndOpacity(FLinearColor(1.f, .94f, .79f))
 			.ShadowOffset(FVector2D(2., 2.))

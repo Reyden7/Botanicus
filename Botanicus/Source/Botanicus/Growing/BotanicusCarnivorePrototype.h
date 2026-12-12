@@ -6,6 +6,8 @@
 
 class UTextRenderComponent;
 class APlayerStart;
+class UStaticMesh;
+class UMaterialInterface;
 struct FBotanicusItemDefinition;
 struct FBotanicusHuntingDropSettings;
 
@@ -25,6 +27,25 @@ class BOTANICUS_API ABotanicusMeatBlockout : public ABotanicusPlaceableItemActor
 
 public:
 	ABotanicusMeatBlockout();
+	virtual void OnConstruction(const FTransform& Transform) override;
+	virtual void EquipForRobot(ABotanicusCharacter* Carrier, EBotanicusHeldItemSource Source,
+		const FBotanicusHeldItemSettings& Catalogue = {}) override;
+	void ApplyFeedingAppearance(UStaticMeshComponent& Visual) const;
+
+protected:
+	virtual void ApplyItemDefinition() override;
+	UPROPERTY(EditDefaultsOnly, Category="Roasted Pigeon")
+	TObjectPtr<UStaticMesh> RoastedMesh;
+	UPROPERTY(EditDefaultsOnly, Category="Roasted Pigeon")
+	TObjectPtr<UMaterialInterface> RoastedMaterial;
+	UPROPERTY(EditDefaultsOnly, Category="Roasted Pigeon")
+	FTransform WorldAppearance = FTransform(FQuat::Identity, FVector::ZeroVector, FVector(.045));
+	UPROPERTY(EditDefaultsOnly, Category="Roasted Pigeon")
+	FTransform HeldAppearance = FTransform(FRotator(0., 90., 5.), FVector::ZeroVector, FVector(.045));
+	UPROPERTY(EditDefaultsOnly, Category="Roasted Pigeon")
+	FTransform FeedingAppearance = FTransform(FRotator(0., 90., -15.), FVector::ZeroVector, FVector(.037));
+
+public:
 	virtual void Tick(float DeltaSeconds) override;
 	void StartHuntingFall(FVector SafeGround, FVector InitialVelocity, const FBotanicusHuntingDropSettings& Settings);
 	bool IsHuntingFallPending() const { return bHuntingFall; }

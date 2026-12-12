@@ -1,4 +1,5 @@
 #include "Growing/BotanicusCarnivoreBlockout.h"
+#include "Growing/BotanicusCarnivorePrototype.h"
 #include "GameFramework/Pawn.h"
 #include "Engine/World.h"
 
@@ -19,11 +20,8 @@ ABotanicusCarnivoreBlockout::ABotanicusCarnivoreBlockout()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cone(TEXT("/Engine/BasicShapes/Cone.Cone"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Palette(TEXT("/Game/Botanicus/Carnivores/Materials/M_Carnivore_Blockout.M_Carnivore_Blockout"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Meat(TEXT("/Game/Botanicus/Carnivores/Materials/MI_Meat_Blockout.MI_Meat_Blockout"));
 	PaletteMaterial = Palette.Object;
-	MeatMaterial = Meat.Object;
 
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("PlantBase")));
 	const auto Pivot = [&](FName Name, USceneComponent* Parent, FVector At)
@@ -84,7 +82,7 @@ ABotanicusCarnivoreBlockout::ABotanicusCarnivoreBlockout()
 		RootPivots.Add(RootLeg);
 		RootParts.Add(RootShape);
 	}
-	FoodVisual = Part(TEXT("MealVisual"), GetRootComponent(), Cube.Object, FVector::ZeroVector, FVector(.1));
+	FoodVisual = Part(TEXT("MealVisual"), GetRootComponent(), nullptr, FVector::ZeroVector, FVector::OneVector);
 	FoodVisual->SetAbsolute(false, false, true);
 	FoodVisual->SetHiddenInGame(true);
 	FoodVisual->SetCastShadow(false);
@@ -113,8 +111,10 @@ void ABotanicusCarnivoreBlockout::BeginPlay()
 		for (UStaticMeshComponent* Part : Interior) Part->SetMaterial(0, InteriorColor);
 		for (UStaticMeshComponent* Part : RootParts) Part->SetMaterial(0, StemColor);
 	}
-	if (MeatMaterial)
-		FoodVisual->SetMaterial(0, MeatMaterial);
+	const UClass* Roast = LoadClass<ABotanicusMeatBlockout>(nullptr,
+		TEXT("/Game/Botanicus/Carnivores/BP_Item_Meat_Blockout.BP_Item_Meat_Blockout_C"));
+	const auto* Defaults = Roast ? Roast->GetDefaultObject<ABotanicusMeatBlockout>() : GetDefault<ABotanicusMeatBlockout>();
+	Defaults->ApplyFeedingAppearance(*FoodVisual);
 	ApplyPalette();
 }
 

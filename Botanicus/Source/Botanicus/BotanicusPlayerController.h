@@ -650,7 +650,7 @@ protected:
 	void ClearHuntingRifleView();
 
 	UPROPERTY(Transient)
-	TObjectPtr<class ABotanicusHuntingRifle> HuntingRifleView;
+	TObjectPtr<class ABotanicusSlingshot> HuntingRifleView;
 	void UpdateWateringCanSpray(float DeltaTime);
 
 	UFUNCTION()
@@ -1419,11 +1419,26 @@ protected:
 	TWeakObjectPtr<ABotanicusPlantPotActor> ServerPlantUseForInterruption;
 
 	double NextHuntingShotAt = 0.;
+	double LocalSlingshotStartedAt = -1.;
+	double ServerSlingshotStartedAt = -1.;
+	double NextSlingshotPredictionAt = 0.;
+	double NextLocalSlingshotChargeAt = 0.;
+	FGuid LocalSlingshotSlot;
+	FGuid ServerSlingshotSlot;
+
+	bool CanChargeSlingshot(const FGuid& SlotId) const;
+	void TryBeginLocalSlingshotCharge(const FGuid& SlotId);
+	void FinishLocalSlingshotCharge(bool bFire);
+	void UpdateSlingshotCharge();
 
 	UFUNCTION(Server, Reliable)
-	void ServerFireHuntingRifle();
-	UFUNCTION(Client, Unreliable)
-	void ClientShowHuntingShot(const FText& Feedback, float Duration);
+	void ServerBeginSlingshotCharge(FGuid SlotId);
+
+	UFUNCTION(Server, Reliable)
+	void ServerEndSlingshotCharge(bool bFire, FVector_NetQuantize10 ClientEye, FRotator ClientAim);
+
+	UFUNCTION(Client, Reliable)
+	void ClientPlaySlingshotRelease(float Power, FVector_NetQuantize Origin);
 
 	UFUNCTION(Server, Reliable)
 	void ServerFeedMobileCarnivore(class ABotanicusCarnivoreMobile* Mobile);

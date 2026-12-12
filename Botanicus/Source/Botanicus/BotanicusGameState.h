@@ -273,6 +273,9 @@ public:
 	bool TryUpgradeMainShop();
 
 private:
+	friend class ABotanicusPigeon;
+	int32 LastHuntingPigeonCry = INDEX_NONE;
+
     UPROPERTY(Replicated) bool bElectricWhipUnlocked=false;
 	bool bGrantedCarnivoreRifle = false;
 	UFUNCTION()

@@ -88,7 +88,6 @@ public:
 	static FName RifleKey();
 	static const FBotanicusItemDefinition* FindItem(FName ItemKey);
 	float GetShotCooldown() const { return ShotCooldown; }
-	float GetDetectionRange() const { return DetectionRange; }
 	float GetShotFeedbackDuration() const { return ShotFeedbackDuration; }
 	const FText& GetShotFeedback(bool bHit) const { return bHit ? HitFeedback : ShotFeedback; }
 	bool IsValidationPickup() const { return bValidationPickup; }
@@ -149,6 +148,9 @@ private:
 	bool bFPSEquipping = false;
 
 protected:
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> LegacyRifleParts;
+
 	UPROPERTY(EditDefaultsOnly, Category="Hunting", meta=(ClampMin="0.1", Units="s"))
 	float ShotCooldown = .65f;
 

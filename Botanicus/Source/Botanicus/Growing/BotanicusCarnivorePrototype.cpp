@@ -57,14 +57,14 @@ const FBotanicusItemDefinition* BotanicusCarnivorePrototype::FindItem(const UWor
 		{
 			FBotanicusItemDefinition Item;
 			Item.ItemKey = MeatKey();
-			Item.DisplayName = NSLOCTEXT("Carnivore", "Meat", "Viande");
+			Item.DisplayName = NSLOCTEXT("Carnivore", "RoastedPigeon", "Pigeon rôti");
 			Item.Icon = TSoftObjectPtr<UTexture2D>(FSoftObjectPath(TEXT("/Game/Botanicus/Carnivores/T_Meat_Blockout.T_Meat_Blockout")));
 			Item.Category = EBotanicusItemCategory::Supply;
 			Item.CatalogTabs = 0;
 			Item.bPurchasable = false;
 			Item.MaximumStack = 20;
-			Item.WorldMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Engine/BasicShapes/Cube.Cube")));
-			Item.WorldScale = FVector(.1);
+			Item.WorldMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Game/Botanicus/Carnivores/Hunting/pigeon_dead/poulet_Roti.poulet_Roti")));
+			Item.WorldScale = FVector(.045);
 			Item.WorldActorClass = TSoftClassPtr<AActor>(FSoftObjectPath(TEXT("/Game/Botanicus/Carnivores/BP_Item_Meat_Blockout.BP_Item_Meat_Blockout_C")));
 			Item.HeldItemSettings = {EBotanicusHeldItemProfile::RightHand, FVector(27., 19., 0.)};
 			Item.HeldItemSettings.FingerGrip = EBotanicusFingerGrip::SmallObject;
@@ -84,7 +84,7 @@ const FBotanicusItemDefinition* BotanicusCarnivorePrototype::FindItem(const UWor
 			Item.bPurchasable = false;
 			Item.MaximumStack = 20;
 			Item.Icon = TSoftObjectPtr<UTexture2D>(FSoftObjectPath(TEXT("/Game/Botanicus/UI/Command/Textures/T_Command_Seeds.T_Command_Seeds")));
-			Item.WorldMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Engine/BasicShapes/Cube.Cube")));
+			Item.WorldMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Game/Botanicus/Carnivores/Hunting/pigeon_dead/poulet_Roti.poulet_Roti")));
 			Item.WorldScale = FVector(.15, .12, .03);
 			Item.HeldItemSettings = {EBotanicusHeldItemProfile::RightHand, FVector(28., 18., 2.)};
 			Item.HeldItemSettings.FingerGrip = EBotanicusFingerGrip::SmallObject;
@@ -97,11 +97,39 @@ const FBotanicusItemDefinition* BotanicusCarnivorePrototype::FindItem(const UWor
 
 ABotanicusMeatBlockout::ABotanicusMeatBlockout()
 {
-	Mesh->SetRelativeScale3D(FVector(.1));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Red(
-		TEXT("/Game/Botanicus/Carnivores/Materials/MI_Meat_Blockout.MI_Meat_Blockout"));
-	if (Red.Succeeded())
-		Mesh->SetMaterial(0, Red.Object);
+	bUseBlueprintAppearance = true;
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Roast(
+		TEXT("/Game/Botanicus/Carnivores/Hunting/pigeon_dead/poulet_Roti.poulet_Roti"));
+	RoastedMesh = Roast.Object;
+	Mesh->SetStaticMesh(RoastedMesh);
+	Mesh->SetRelativeTransform(WorldAppearance);
+}
+
+void ABotanicusMeatBlockout::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	ApplyItemDefinition();
+}
+
+void ABotanicusMeatBlockout::ApplyItemDefinition()
+{
+	Mesh->SetStaticMesh(RoastedMesh);
+	Mesh->SetMaterial(0, RoastedMaterial);
+	Mesh->SetRelativeTransform(ActorHasTag(TEXT("BotanicusEquippedPreview")) ? HeldAppearance : WorldAppearance);
+}
+
+void ABotanicusMeatBlockout::EquipForRobot(ABotanicusCharacter* Carrier, EBotanicusHeldItemSource Source,
+	const FBotanicusHeldItemSettings& Catalogue)
+{
+	Mesh->SetRelativeTransform(HeldAppearance);
+	Super::EquipForRobot(Carrier, Source, Catalogue);
+}
+
+void ABotanicusMeatBlockout::ApplyFeedingAppearance(UStaticMeshComponent& Visual) const
+{
+	Visual.SetStaticMesh(RoastedMesh);
+	Visual.SetMaterial(0, RoastedMaterial);
+	Visual.SetRelativeTransform(FeedingAppearance);
 }
 
 void ABotanicusMeatBlockout::StartHuntingFall(FVector SafeGround, FVector InitialVelocity, const FBotanicusHuntingDropSettings& Settings)
@@ -233,7 +261,7 @@ void ABotanicusCarnivoreSupply::BeginPlay()
 			[
 				SNew(STextBlock)
 				.Text(bDispenseSeeds ? NSLOCTEXT("Carnivore", "SeedCrateUse", "Graines carnivores — E") :
-					NSLOCTEXT("Carnivore", "MeatCrateUse", "Viande — E"))
+					NSLOCTEXT("Carnivore", "RoastCrateUse", "Pigeon rôti — E"))
 				.Font(FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), 36))
 				.ColorAndOpacity(FLinearColor(1.f, .94f, .79f))
 				.ShadowOffset(FVector2D(2., 2.))

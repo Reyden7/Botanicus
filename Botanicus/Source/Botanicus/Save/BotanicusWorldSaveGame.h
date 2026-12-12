@@ -9,6 +9,7 @@
 #include "Deliveroohrooh/BotanicusDeliveryOrderTypes.h"
 #include "Growing/BotanicusPlantCatalog.h"
 #include "QuickBar/BotanicusQuickBarComponent.h"
+#include "Hunting/BotanicusPigeon.h"
 #include "Sales/Checkout/BotanicusCheckoutTypes.h"
 #include "Sales/BotanicusSalesShelfTypes.h"
 #include "BotanicusWorldSaveGame.generated.h"
@@ -437,6 +438,9 @@ public:
 
 	UPROPERTY()
 	TArray<FBotanicusSavedWorldItem> WorldItems;
+
+	UPROPERTY()
+	TArray<FBotanicusSavedHuntedPigeon> HuntedPigeons;
 
 	/** Logical Deliveroohrooh data only. Physical rebinding is a subsequent stage. */
 	UPROPERTY(SaveGame)

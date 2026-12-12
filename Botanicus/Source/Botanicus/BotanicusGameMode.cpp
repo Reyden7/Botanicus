@@ -4,7 +4,8 @@
 #include "GameFramework/PlayerStart.h"
 #include "Growing/BotanicusCarnivorePrototype.h"
 #include "Growing/BotanicusPlantSubsystem.h"
-#include "Hunting/BotanicusHuntingRifle.h"
+#include "Hunting/BotanicusSlingshot.h"
+#include "Hunting/BotanicusPigeon.h"
 #include "Delivery/BotanicusBotanistBookActor.h"
 #include "Growing/BotanicusPlanterSoil.h"
 #include "Tools/BotanicusMultiToolComponent.h"
@@ -528,10 +529,7 @@ void ABotanicusGameMode::TryGrantCarnivoreRifle(APlayerController* EligiblePlaye
 	int32 Added = INDEX_NONE;
 	if (!Inventory->AddItem(ItemKey, 1, Added))
 	{
-		const auto* Item = ABotanicusHuntingRifle::FindItem(ItemKey);
-		auto* RifleClass = Item->WorldActorClass.LoadSynchronous();
-		if (!RifleClass)
-			return;
+		auto* RifleClass = ABotanicusSlingshot::ResolveItemClass();
 		FActorSpawnParameters Spawn;
 		Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButDontSpawnIfColliding;
 		const FVector At = Hunter->GetActorLocation() + Hunter->GetActorForwardVector() * 105.f - FVector(0., 0., 40.);
@@ -542,7 +540,7 @@ void ABotanicusGameMode::TryGrantCarnivoreRifle(APlayerController* EligiblePlaye
 	}
 	Shop->SetCarnivoreRifleGranted(true);
 	ScheduleInventoryAutosave();
-	EligiblePlayer->ClientMessage(NSLOCTEXT("Carnivore", "SharedRifleReward", "Récompense du magasin : un fusil de chasse offert à l’équipe.").ToString());
+	EligiblePlayer->ClientMessage(NSLOCTEXT("Carnivore", "SharedSlingshotReward", "Récompense du magasin : un lance-pierre offert à l’équipe.").ToString());
 }
 
 AActor* ABotanicusGameMode::ChoosePlayerStart_Implementation(AController* Player)
@@ -727,6 +725,13 @@ bool ABotanicusGameMode::BotanicusSaveNow()
 		BookBeforeTeardown = *PreviousBook;
 	}
 	CurrentSaveGame->WorldItems.Reset();
+	CurrentSaveGame->HuntedPigeons.Reset();
+	for (TActorIterator<ABotanicusPigeon> Bird(World); Bird; ++Bird)
+	{
+		FBotanicusSavedHuntedPigeon HuntedPigeon;
+		if (Bird->CaptureHuntingState(HuntedPigeon))
+			CurrentSaveGame->HuntedPigeons.Add(MoveTemp(HuntedPigeon));
+	}
     CurrentSaveGame->CashRegisters.Reset();
     for(TActorIterator<ABotanicusCashRegisterActor> It(World);It;++It) if(!It->ActorHasTag(TEXT("BotanicusPlacementPreview"))) CurrentSaveGame->CashRegisters.Add(It->CaptureCheckout());
 	// Legacy construction fields stay in the save schema so old slots load,
@@ -1341,6 +1346,9 @@ void ABotanicusGameMode::RestoreWorldState()
 					: SavedItem.ItemKey;
 
 		UClass* ItemClass = SavedItem.ActorClass.TryLoadClass<AActor>();
+		if (SavedItem.ItemKey == ABotanicusHuntingRifle::RifleKey() &&
+			(!ItemClass || !ItemClass->IsChildOf<ABotanicusDeliveryParcelActor>()))
+			ItemClass = ABotanicusSlingshot::ResolveItemClass();
 		// The key of a parcel describes its contents; migration of placed
 		// furniture and planters must not replace the parcel class.
 		const bool bIsParcel = ItemClass && ItemClass->IsChildOf(ABotanicusDeliveryParcelActor::StaticClass());
@@ -1655,6 +1663,22 @@ void ABotanicusGameMode::RestoreWorldState()
 		RestoredItem->ForceNetUpdate();
 		++RestoredWorldItemCount;
 	}
+	for (const FBotanicusSavedHuntedPigeon& Saved : CurrentSaveGame->HuntedPigeons)
+	{
+		if (Saved.State != EBotanicusPigeonState::Falling && Saved.State != EBotanicusPigeonState::Landed &&
+			Saved.State != EBotanicusPigeonState::Transforming)
+			continue;
+
+		UClass* PigeonClass = Saved.ActorClass.TryLoadClass<ABotanicusPigeon>();
+		if (!PigeonClass)
+			PigeonClass = ABotanicusPigeon::StaticClass();
+		FActorSpawnParameters Spawn;
+		Spawn.ObjectFlags |= RF_Transient;
+		Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (auto* Bird = World->SpawnActor<ABotanicusPigeon>(PigeonClass, Saved.Transform, Spawn))
+			Bird->RestoreHuntingState(Saved);
+	}
+
 	RestoredWorldItemCount += RestoreBotanistBook();
 
 	UE_LOG(

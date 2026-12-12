@@ -46,8 +46,6 @@ protected:
 	int32 ChewCount = 4;
 	UPROPERTY(EditDefaultsOnly, Category="Appearance")
 	TObjectPtr<UMaterialInterface> PaletteMaterial;
-	UPROPERTY(EditDefaultsOnly, Category="Appearance")
-	TObjectPtr<UMaterialInterface> MeatMaterial;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Presentation")
 	TObjectPtr<USceneComponent> StemPivot;
