@@ -9,6 +9,7 @@
 
 class UBotanicusSoilPourComponent;
 class UStaticMeshComponent;
+class UMeshComponent;
 class UTextRenderComponent;
 class UWidgetComponent;
 class UMaterialInstanceDynamic;
@@ -71,6 +72,7 @@ public:
 
 	/** True only when there is enough soil to plant or repot. */
 	bool HasSoil() const { return IsSoilFull(); }
+	void GetPlantInteractionMeshes(TArray<UMeshComponent*>& Out) const;
 	FName GetPlantKey() const { return PlantKey; }
 
 	UFUNCTION(BlueprintPure, Category="Botanicus|Growing|Carnivorous")

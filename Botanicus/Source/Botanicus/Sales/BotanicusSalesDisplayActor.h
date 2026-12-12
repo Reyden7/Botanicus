@@ -83,9 +83,6 @@ public:
 	FBotanicusCarnivoreState GetSaleCarnivoreState() const;
 	bool CanRetrieveDisplayedSalePot() const;
 	bool IsDisplayedSalePotTargeted(const AActor* Interactor) const;
-	void SetDisplayedSalePotHighlighted(
-		bool bHighlighted,
-		UMaterialInterface* HighlightMaterial);
 	bool TryRetrieveDisplayedSalePot(AActor* Interactor);
 	FTransform GetSalePotPlacementTransform() const;
 	bool TryReserveForVisitor(

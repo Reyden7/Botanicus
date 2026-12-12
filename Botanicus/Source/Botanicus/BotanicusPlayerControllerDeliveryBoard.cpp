@@ -322,7 +322,7 @@ void ABotanicusPlayerController::ClearDeliveryBoardContext()
 	}
 }
 
-bool ABotanicusPlayerController::UpdateDeliveryBoardContext(AActor* TargetActor)
+bool ABotanicusPlayerController::UpdateDeliveryBoardContext(AActor* TargetActor, AActor*& OutlineTarget)
 {
 	const bool bTargetsBoard = TargetActor && TargetActor->IsA<ABotanicusDeliveryOrderBoard>();
 	auto* HeldPaper = bTargetsBoard || bDeliveryBoardPlacement ? FindHeldDeliveryPaper() : nullptr;
@@ -367,6 +367,7 @@ bool ABotanicusPlayerController::UpdateDeliveryBoardContext(AActor* TargetActor)
 	if (Note && Board->DetailsWidgetClass && GetPawn() &&
 		FVector::DistSquared(GetPawn()->GetPawnViewLocation(), Note->GetActorLocation()) <= FMath::Square(Board->NotePromptDistance))
 	{
+		OutlineTarget = Note;
 		InteractionTargetWidget->SetKeyboardPrompt(LOCTEXT("HoldRead", "Maintenir E pour lire la note"), BoardName);
 		if (bDeliveryNoteHolding && DeliveryNotePaper.Get() == Note)
 			InteractionTargetWidget->SetHoldProgress((GetWorld()->GetTimeSeconds() - DeliveryNoteHoldStarted) /

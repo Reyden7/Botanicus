@@ -47,12 +47,13 @@ void ABotanicusPlayerController::ServerSetRefillFaucet_Implementation(ABotanicus
     if(!IsValid(Station) || !Station->IsRealStation() || !TraceRefillStationAim(Hit) || Hit.GetActor()!=Station)return;
     Station->RequestFaucet(ExpectedCan,bOpen);
 }
-bool ABotanicusPlayerController::TryRefreshRefillStationContext()
+bool ABotanicusPlayerController::TryRefreshRefillStationContext(AActor*& OutlineTarget)
 {
     if(bCheckoutContextBlocked || !InteractionTargetWidget)return false;
     FHitResult Hit;if(!TraceRefillStationAim(Hit))return false;
     auto* Station=Cast<ABotanicusWaterReserveActor>(Hit.GetActor());if(!Station || !Station->IsRealStation())return false;
     auto* Can=Station->GetDockedCan();
+    if (Can && (Station->IsOpen() || !Can->IsFull())) OutlineTarget = Station;
     if(Station->IsOpen() && Can)
     {
         InteractionTargetWidget->SetKeyboardPrompt(FText::FromString(TEXT("Fermer le robinet")),

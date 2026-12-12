@@ -200,6 +200,7 @@ ABotanicusPlantPotActor::ABotanicusPlantPotActor()
 		ZonePart->SetCastShadow(false);
 		ZonePart->SetCanEverAffectNavigation(false);
 		ZonePart->SetVisibility(false);
+		ZonePart->ComponentTags.Add(TEXT("BotanicusInteractionHighlightExclude"));
 		SeedInteractionZoneParts.Add(ZonePart);
 	}
 
@@ -834,6 +835,20 @@ ABotanicusPlantPotActor::GetInteractionPrompt_Implementation(
 		Prompt.bCanInteract = false;
 	}
 	return Prompt;
+}
+
+void ABotanicusPlantPotActor::GetPlantInteractionMeshes(TArray<UMeshComponent*>& Out) const
+{
+	Out.Add(StemMesh);
+	Out.Add(FoliageMesh);
+	for (const auto& Entry : CarnivoreVisuals)
+	{
+		if (IsValid(Entry.Value))
+		{
+			TInlineComponentArray<UMeshComponent*> VisualMeshes(Entry.Value.Get());
+			Out.Append(VisualMeshes);
+		}
+	}
 }
 
 bool ABotanicusPlantPotActor::CanInteract_Implementation(

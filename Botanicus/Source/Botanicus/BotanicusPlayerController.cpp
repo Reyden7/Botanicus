@@ -98,6 +98,7 @@
 #include "UI/BotanicusClockWidget.h"
 #include "UI/BotanicusStorageQuantityWidget.h"
 #include "UI/BotanicusInteractionTargetWidget.h"
+#include "Interaction/BotanicusInteractionHighlightComponent.h"
 #include "UI/BotanicusClimateDeviceControlWidget.h"
 #include "UI/BotanicusHudMessageWidget.h"
 #include "UI/BotanicusHudLayoutWidget.h"
@@ -477,6 +478,7 @@ ABotanicusPlayerController::ABotanicusPlayerController()
 	EmoteMenuWidgetClass = EmoteWidget.Class;
 	// set the player camera manager class
 	PlayerCameraManagerClass = ABotanicusCameraManager::StaticClass();
+	InteractionHighlight = CreateDefaultSubobject<UBotanicusInteractionHighlightComponent>(TEXT("InteractionHighlight"));
 	PrimaryActorTick.bCanEverTick = true;
 
 }
@@ -648,27 +650,6 @@ void ABotanicusPlayerController::BeginPlay()
 					0.35f);
 			}
 
-			InteractionHighlightMaterial =
-				UMaterialInstanceDynamic::Create(
-					HighlightBase,
-					this);
-			if (InteractionHighlightMaterial)
-			{
-				const FLinearColor InteractionBlue(
-					0.02f,
-					0.42f,
-					1.0f,
-					0.42f);
-				InteractionHighlightMaterial->SetVectorParameterValue(
-					TEXT("Color"),
-					InteractionBlue);
-				InteractionHighlightMaterial->SetVectorParameterValue(
-					TEXT("TintColor"),
-					InteractionBlue);
-				InteractionHighlightMaterial->SetScalarParameterValue(
-					TEXT("Opacity"),
-					0.42f);
-			}
 		}
 	}
 
@@ -733,6 +714,7 @@ void ABotanicusPlayerController::SetPawn(APawn* InPawn)
 	const bool bPawnChanged = InPawn != GetPawn();
 	if (bPawnChanged)
 	{
+		InteractionHighlight->Clear();
 		if (HasAuthority())
 			ServerEndSlingshotCharge_Implementation(false, FVector::ZeroVector, FRotator::ZeroRotator);
 		ClearHuntingRifleView();
@@ -761,9 +743,7 @@ void ABotanicusPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReaso
 		bFurnitureMoveModeActive = false;
 		RefreshFurnitureHighlights();
 	}
-	SetInteractionTargetHighlighted(
-		LocalInteractionHighlightActor.Get(),
-		false);
+	InteractionHighlight->Clear();
 	LocalInteractionHighlightActor.Reset();
 	if (InteractionTargetWidget)
 	{
@@ -1963,49 +1943,10 @@ void ABotanicusPlayerController::RefreshFurnitureHighlights()
 	LocalHighlightedFurniture = MoveTemp(CurrentFurniture);
 }
 
-void ABotanicusPlayerController::SetInteractionTargetHighlighted(
-	AActor* Actor,
-	bool bHighlighted) const
-{
-	if (!IsValid(Actor))
-	{
-		return;
-	}
-	if (ABotanicusSalesDisplayActor* SalesDisplay =
-			Cast<ABotanicusSalesDisplayActor>(Actor);
-		IsValid(SalesDisplay) && !SalesDisplay->IsEmpty())
-	{
-		SalesDisplay->SetDisplayedSalePotHighlighted(
-			bHighlighted,
-			InteractionHighlightMaterial);
-		return;
-	}
-
-	TInlineComponentArray<UPrimitiveComponent*> PrimitiveComponents(Actor);
-	for (UPrimitiveComponent* Primitive : PrimitiveComponents)
-	{
-		if (!Primitive || Primitive->ComponentHasTag(TEXT("BotanicusSalesDepositIndicator")))
-		{
-			continue;
-		}
-
-		Primitive->SetRenderCustomDepth(bHighlighted);
-		Primitive->SetCustomDepthStencilValue(
-			bHighlighted ? 2 : 0);
-		if (UMeshComponent* Mesh =
-				Cast<UMeshComponent>(Primitive))
-		{
-			Mesh->SetOverlayMaterial(
-				bHighlighted
-					? (Actor->IsA<ABotanicusBotanistBookActor>() ? nullptr : InteractionHighlightMaterial)
-					: nullptr);
-		}
-	}
-}
-
 void ABotanicusPlayerController::RefreshInteractionTargetHighlight()
 {
 	AActor* NewTarget = nullptr;
+	FHitResult Hit;
 	const bool bInteractionViewBlocked =
 		bFurnitureMoveModeActive ||
 
@@ -2040,7 +1981,6 @@ void ABotanicusPlayerController::RefreshInteractionTargetHighlight()
 			QueryParams.AddIgnoredActor(LocalQuickBarItemPreview);
 		}
 
-		FHitResult Hit;
 		const bool bAimHit=GetWorld()->LineTraceSingleByChannel(
 				Hit,
 				ViewLocation,
@@ -2230,18 +2170,105 @@ void ABotanicusPlayerController::RefreshInteractionTargetHighlight()
 		}
 	}
 
-	AActor* PreviousTarget =
-		LocalInteractionHighlightActor.Get();
-	if (PreviousTarget == NewTarget)
+	LocalInteractionHighlightActor = NewTarget;
+	AActor* OutlineTarget = nullptr;
+	FName OutlineScope = NAME_None;
+	TArray<UMeshComponent*> OutlineMeshes;
+	RefreshInteractionTargetName(NewTarget, Hit, OutlineTarget, OutlineScope, OutlineMeshes);
+	if (bInteractionViewBlocked || IsInteractionHighlightBlocked())
 	{
-		RefreshInteractionTargetName(NewTarget);
+		InteractionHighlight->Clear();
+	}
+	else
+	{
+		InteractionHighlight->SetTarget(OutlineTarget, OutlineScope, OutlineMeshes);
+	}
+}
+
+bool ABotanicusPlayerController::IsInteractionHighlightBlocked() const
+{
+	return !GetPawn() || IsLookInputIgnored() || bLocalBookSessionActive || bDeliveryBoardPlacement ||
+		DeliveryBoardDetails || bHudCursorModeActive || bQuickBarReorganizationMode ||
+		bFurnitureMoveModeActive || IsValid(LocalStorageCollectionItem) ||
+		IsValid(LocalLargeEquipmentPlacement) || IsValid(LocalQuickBarItemPreview) ||
+		IsValid(LocalMovedPlaceableItem) || IsValid(LocalMovedDeliveryParcel) ||
+		(WorkbenchUpgradeWidget && WorkbenchUpgradeWidget->GetVisibility() == ESlateVisibility::Visible) ||
+		(DevelopmentPanelWidget && DevelopmentPanelWidget->GetVisibility() == ESlateVisibility::Visible) ||
+		(OrderCatalogWidget && OrderCatalogWidget->GetVisibility() == ESlateVisibility::Visible) ||
+		(ClimateDeviceControlWidget && ClimateDeviceControlWidget->IsInViewport());
+}
+
+void ABotanicusPlayerController::ApplyInteractionHighlightPostProcess(APlayerCameraManager& Camera, float DeltaTime)
+{
+	if (IsInteractionHighlightBlocked())
+	{
+		InteractionHighlight->Clear();
 		return;
 	}
+	InteractionHighlight->ApplyPostProcess(Camera, DeltaTime);
+}
 
-	SetInteractionTargetHighlighted(PreviousTarget, false);
-	LocalInteractionHighlightActor = NewTarget;
-	SetInteractionTargetHighlighted(NewTarget, true);
-	RefreshInteractionTargetName(NewTarget);
+namespace
+{
+	constexpr float PlaceableItemSelectionDistance = 400.0f;
+	constexpr float DirectWorldItemPickupDistance = 200.0f;
+	constexpr float CarnivoreSupplyUseDistance = 230.0f;
+}
+
+bool ABotanicusPlayerController::HasGeneralInteractionAction(AActor* TargetActor, const FHitResult& AimHit) const
+{
+	const auto* PlayerCharacter = Cast<ABotanicusCharacter>(GetPawn());
+	if (!PlayerCharacter || !IsValid(TargetActor))
+	{
+		return false;
+	}
+	if (const auto* Book = Cast<ABotanicusBotanistBookActor>(TargetActor))
+	{
+		return !Book->IsHeldPresentation() && Book->IsAvailable() && AimHit.GetActor() == Book &&
+			AimHit.Distance <= FMath::Min(Book->BookInteractionRange, MaximumWorldInteractionDistance);
+	}
+	if (const auto* Interaction = PlayerCharacter->GetInteractionComponent();
+		Interaction && Interaction->GetFocusedActor() == TargetActor)
+	{
+		const FBotanicusInteractionPrompt Prompt = Interaction->GetCurrentPrompt();
+		if (Prompt.bCanInteract && !Prompt.ActionText.IsEmpty())
+		{
+			return true;
+		}
+	}
+	const auto* Item = Cast<ABotanicusPlaceableItemActor>(TargetActor);
+	if (!Item || Item->GetQuantity() <= 0 ||
+		Item->ActorHasTag(ABotanicusDeliveryOrderManager::ShipmentLockedTag) ||
+		!Item->GetDeliveryPlatform().IsNone() || UBotanicusPlacementSurfaceComponent::HasSupportedItems(Item))
+	{
+		return false;
+	}
+	if (const auto* Plant = ABotanicusCommercialCarnivore::ForContainer(Item);
+		Plant && Plant->HasReservedCarnivore())
+	{
+		return false;
+	}
+	if (const auto* Pot = Cast<ABotanicusPlantPotActor>(Item); Pot && Pot->HasReservedCarnivore())
+	{
+		return false;
+	}
+	if (const auto* Display = Cast<ABotanicusSalesDisplayActor>(Item); Display && Display->IsShelfSlot())
+	{
+		return false;
+	}
+	if (const auto* Meat = Cast<ABotanicusMeatBlockout>(Item); Meat && Meat->IsHuntingFallPending())
+	{
+		return false;
+	}
+	if (Item->IsA<ABotanicusMeatBlockout>() || Item->IsA<ABotanicusHuntingRifle>())
+	{
+		// Direct pickup uses the same visibility hit and the server's horizontal range.
+		return AimHit.GetActor() == Item &&
+			FVector::DistSquared2D(PlayerCharacter->GetActorLocation(), AimHit.ImpactPoint) <=
+			FMath::Square(FMath::Min(DirectWorldItemPickupDistance, MaximumWorldInteractionDistance));
+	}
+	return CanSelectPlaceableItemForMove(Item, FMath::Square(PlaceableItemSelectionDistance)) &&
+		!HasSoilBagAbove(Item);
 }
 
 void ABotanicusPlayerController::ApplyCarnivoreBite(FVector From, float Distance, float InterruptDuration)
@@ -2296,18 +2323,19 @@ void ABotanicusPlayerController::ClientShowCarnivoreFeeding_Implementation(float
 }
 
 void ABotanicusPlayerController::RefreshInteractionTargetName(
-	AActor* TargetActor)
+	AActor* TargetActor, const FHitResult& AimHit,
+	AActor*& OutlineTarget, FName& OutlineScope, TArray<UMeshComponent*>& OutlineMeshes)
 {
 	InitializeInteractionTargetWidget();
 	if (!InteractionTargetWidget)
 	{
 		return;
 	}
-	if (TryRefreshDeliveryPlatformContext(TargetActor) || UpdateDeliveryBoardContext(TargetActor))
+	if (TryRefreshDeliveryPlatformContext(TargetActor, OutlineTarget) || UpdateDeliveryBoardContext(TargetActor, OutlineTarget))
 		return;
-    if(TryRefreshSalesDepositContext()) return;
-    if(TryRefreshRefillStationContext()) return;
-    if(TryRefreshCheckoutContext()) return;
+    if(TryRefreshSalesDepositContext(OutlineTarget)) return;
+    if(TryRefreshRefillStationContext(OutlineTarget)) return;
+    if(TryRefreshCheckoutContext(OutlineTarget)) return;
 
 	if (GetWorld()->GetTimeSeconds() < CarnivoreFeedbackUntil)
 	{
@@ -2317,6 +2345,15 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 	if (!IsValid(TargetActor))
 	{
 		InteractionTargetWidget->ClearTarget();
+		// Some actors use the pawn's interaction component and a world-space prompt.
+		// Respect that component's own reach without changing the controller's HUD target.
+		AActor* Focus = AimHit.GetActor();
+		if (IsValid(Focus) &&
+			(Focus->IsA<ABotanicusBotanistBookActor>() || !Focus->IsA<ABotanicusPlaceableItemActor>()) &&
+			HasGeneralInteractionAction(Focus, AimHit))
+		{
+			OutlineTarget = Focus;
+		}
 		return;
 	}
 	if (auto* Carnivore = ABotanicusCommercialCarnivore::ForContainer(TargetActor); IsValid(Carnivore))
@@ -2332,6 +2369,9 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 		Cast<ABotanicusPreparationWorkbenchActor>(TargetActor);
 		Workbench && Workbench->IsUpgradeTerminalTargeted(GetPawn()))
 	{
+		OutlineTarget = TargetActor;
+		OutlineScope = TEXT("BotanicusInteractionHighlightTerminal");
+		OutlineMeshes.Add(Workbench->GetUpgradeTerminalMesh());
 		InteractionTargetWidget->SetTargetName(
 			NSLOCTEXT(
 				"BotanicusInteraction",
@@ -2343,7 +2383,13 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 	{
 		const auto Prompt = Courier->GetInteractionPrompt_Implementation(GetPawn());
 		if (Prompt.bCanInteract)
+		{
+			if (HasGeneralInteractionAction(TargetActor, AimHit))
+			{
+				OutlineTarget = TargetActor;
+			}
 			InteractionTargetWidget->SetKeyboardPrompt(Prompt.ActionText, Prompt.TargetName);
+		}
 		else
 			InteractionTargetWidget->ClearTarget();
 		return;
@@ -2351,6 +2397,10 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 	if (const auto* Paper = Cast<ABotanicusDeliveryOrderPaper>(TargetActor);
 		Paper && Paper->CanInteract_Implementation(GetPawn()))
 	{
+		if (HasGeneralInteractionAction(TargetActor, AimHit))
+		{
+			OutlineTarget = TargetActor;
+		}
 		InteractionTargetWidget->SetKeyboardPrompt(
 			NSLOCTEXT("Deliveroohrooh", "PickUpPaperAction", "pour ramasser la commande"),
 			NSLOCTEXT("Deliveroohrooh", "PaperName", "Commande Deliveroohrooh"));
@@ -2358,6 +2408,7 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 	}
 	if (Cast<ABotanicusComputerActor>(TargetActor))
 	{
+		OutlineTarget = TargetActor;
 		InteractionTargetWidget->SetKeyboardPrompt(
 			NSLOCTEXT(
 				"BotanicusInteraction",
@@ -2378,6 +2429,7 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 			InteractionTargetWidget->ClearTarget();
 			return;
 		}
+		OutlineTarget = TargetActor;
 		InteractionTargetWidget->SetKeyboardPrompt(
 			NSLOCTEXT(
 				"BotanicusInteraction",
@@ -2395,6 +2447,7 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 			InteractionTargetWidget->ClearTarget();
 			return;
 		}
+		OutlineTarget = TargetActor;
 		InteractionTargetWidget->SetKeyboardPrompt(
 			NSLOCTEXT("BotanicusIllegalTrade", "SellNightOrder", "VENDRE"),
 			FText::Format(
@@ -2406,17 +2459,31 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 	if (const auto* Supply = Cast<ABotanicusCarnivoreSupply>(TargetActor))
 	{
 		const auto Prompt = Supply->GetInteractionPrompt_Implementation(GetPawn());
+		if (Prompt.bCanInteract && AimHit.GetActor() == TargetActor &&
+			FVector::DistSquared2D(GetPawn()->GetActorLocation(), AimHit.ImpactPoint) <=
+			FMath::Square(FMath::Min(CarnivoreSupplyUseDistance, MaximumWorldInteractionDistance)))
+		{
+			OutlineTarget = TargetActor;
+		}
 		InteractionTargetWidget->SetKeyboardPrompt(Prompt.ActionText, Prompt.TargetName);
 		return;
 	}
 	if (Cast<ABotanicusHuntingRifle>(TargetActor))
 	{
+		if (HasGeneralInteractionAction(TargetActor, AimHit))
+		{
+			OutlineTarget = TargetActor;
+		}
 		InteractionTargetWidget->SetKeyboardPrompt(NSLOCTEXT("BotanicusHunting", "PickupRifle", "Ramasser"),
 			NSLOCTEXT("BotanicusHunting", "SlingshotTarget", "Lance-pierre"));
 		return;
 	}
 	if (Cast<ABotanicusMeatBlockout>(TargetActor))
 	{
+		if (HasGeneralInteractionAction(TargetActor, AimHit))
+		{
+			OutlineTarget = TargetActor;
+		}
 		InteractionTargetWidget->SetKeyboardPrompt(NSLOCTEXT("Carnivore", "PickupMeat", "Ramasser"),
 			NSLOCTEXT("Carnivore", "RoastTarget", "Pigeon rôti"));
 		return;
@@ -2424,6 +2491,10 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 	if (const auto* Mobile = Cast<ABotanicusCarnivoreMobile>(TargetActor))
 	{
 		const auto Prompt = Mobile->GetInteractionPrompt_Implementation(GetPawn());
+		if (Prompt.bCanInteract && !Prompt.ActionText.IsEmpty())
+		{
+			OutlineTarget = TargetActor;
+		}
 		if (Prompt.ActionText.IsEmpty())
 			InteractionTargetWidget->SetTargetName(Prompt.TargetName);
 		else
@@ -2446,6 +2517,9 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 		}
 		if (!FoodPrompt.IsEmpty())
 		{
+			OutlineTarget = TargetActor;
+			OutlineScope = TEXT("BotanicusInteractionHighlightPlant");
+			Pot->GetPlantInteractionMeshes(OutlineMeshes);
 			InteractionTargetWidget->SetLeftMousePrompt(FoodPrompt, NSLOCTEXT("Carnivore", "PlantTarget", "Plante"), false);
 			return;
 		}
@@ -2474,6 +2548,10 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 		const bool bHold = QuickBar &&
 			(QuickBar->GetSelectedSlot().ItemKey == TEXT("PottingSoil") ||
 			 QuickBar->HasSelectedWateringCan());
+		if (Prompt.bCanInteract)
+		{
+			OutlineTarget = TargetActor;
+		}
 		InteractionTargetWidget->SetLeftMousePrompt(
 			Prompt.ActionText, Prompt.TargetName, bHold);
 		return;
@@ -2493,6 +2571,13 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 	}
 	if (DisplayedSalePot && !DisplayedSalePot->IsEmpty())
 	{
+		if (DisplayedSalePot->CanRetrieveDisplayedSalePot())
+		{
+			OutlineTarget = TargetActor;
+			OutlineScope = TEXT("BotanicusInteractionHighlightSalePot");
+			DisplayedSalePot->GetSalePresentationMeshes(OutlineMeshes);
+		}
+
 		InteractionTargetWidget->SetTargetName(
 			NSLOCTEXT(
 				"BotanicusInteraction",
@@ -2512,6 +2597,16 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 		const FName SelectedItemKey = QuickBar
 			? QuickBar->GetSelectedSlot().ItemKey
 			: NAME_None;
+		if (const auto* Planter = Cast<ABotanicusMultiPlantPotActor>(PlantPot))
+		{
+			const auto* Context = GetWorld()->GetSubsystem<UBotanicusPlantContextSubsystem>();
+			const int32 Slot = Context ? Context->GetAimedPlantSlot(Planter) : INDEX_NONE;
+			if (Slot != INDEX_NONE && Planter->GetActionablePlantMeshes(Slot, GetPawn(), OutlineMeshes))
+			{
+				OutlineTarget = TargetActor;
+				OutlineScope = FName(TEXT("BotanicusInteractionHighlightPlant"), Slot + 1);
+			}
+		}
 		const bool bHasPlant = !PlantPot->GetPlantKey().IsNone();
 		const UBotanicusPlantSubsystem* Plants = GetGameInstance()
 			? GetGameInstance()->GetSubsystem<UBotanicusPlantSubsystem>()
@@ -2525,6 +2620,9 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 		if ((SelectedItemKey == TEXT("GardenTrowel") || UBotanicusMultiToolComponent::HasTool(BotanicusCharacter,TEXT("GardenTrowel"),PlantPot)) && bHasPlant)
 		{
 			const bool bMature = PlantPot->IsMature();
+			OutlineTarget = TargetActor;
+			OutlineScope = TEXT("BotanicusInteractionHighlightPlant");
+			PlantPot->GetPlantInteractionMeshes(OutlineMeshes);
 			InteractionTargetWidget->SetLeftMousePrompt(
 				bMature
 					? NSLOCTEXT("BotanicusInteraction", "HarvestPlant", "RECOLTER LA PLANTE")
@@ -2543,6 +2641,7 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 		if (SelectedItemKey == TEXT("GardenTrowel") &&
 			!bHasPlant && PlantPot->HasSoil())
 		{
+			OutlineTarget = TargetActor;
 			InteractionTargetWidget->SetLeftMousePrompt(
 				NSLOCTEXT("BotanicusInteraction", "RemoveSoil", "MAINTENIR POUR RETIRER LE TERREAU"),
 				NSLOCTEXT("BotanicusInteraction", "GrowingPot", "Pot de culture"),
@@ -2551,6 +2650,7 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 		}
 		if (SelectedItemKey == TEXT("PottingSoil") && !PlantPot->HasSoil())
 		{
+			OutlineTarget = TargetActor;
 			InteractionTargetWidget->SetLeftMousePrompt(
 				NSLOCTEXT("BotanicusInteraction", "FillSoil", "MAINTENIR POUR VERSER LE TERREAU"),
 				NSLOCTEXT("BotanicusInteraction", "GrowingPot", "Pot de culture"),
@@ -2559,6 +2659,9 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 		}
 		if (bHasPlant && QuickBar && QuickBar->HasSelectedWateringCan())
 		{
+			OutlineTarget = TargetActor;
+			OutlineScope = TEXT("BotanicusInteractionHighlightPlant");
+			PlantPot->GetPlantInteractionMeshes(OutlineMeshes);
 			InteractionTargetWidget->SetLeftMousePrompt(
 				NSLOCTEXT("BotanicusInteraction", "WaterPlantHold", "MAINTENIR POUR ARROSER LA PLANTE"),
 				PlantName,
@@ -2567,6 +2670,10 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 		}
 		if (SelectedItemKey.IsNone() && bHasPlant)
 		{
+			if (HasGeneralInteractionAction(TargetActor, AimHit))
+			{
+				OutlineTarget = TargetActor;
+			}
 			InteractionTargetWidget->SetPassivePlantPrompt(
 				PlantName);
 			return;
@@ -2584,6 +2691,10 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 		const bool bCutterSelected =
 			QuickBar &&
 			UBotanicusMultiToolComponent::HasTool(const_cast<ABotanicusCharacter*>(BotanicusCharacter),TEXT("BoxCutter"),Parcel);
+		if (bCutterSelected || HasGeneralInteractionAction(TargetActor, AimHit))
+		{
+			OutlineTarget = TargetActor;
+		}
 		if (!bCutterSelected)
 		{
 			const auto Prompt = Parcel->GetInteractionPrompt_Implementation(GetPawn());
@@ -2619,6 +2730,7 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 	}
 	if (Cast<ABotanicusBrokenFlowerPotActor>(TargetActor))
 	{
+		OutlineTarget = TargetActor;
 		InteractionTargetWidget->SetLeftMousePrompt(
 			NSLOCTEXT(
 				"BotanicusInteraction",
@@ -2677,6 +2789,11 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 	{
 		TargetName = FText::FromString(
 			TargetActor->GetClass()->GetName().Replace(TEXT("_C"), TEXT("")));
+	}
+
+	if (HasGeneralInteractionAction(TargetActor, AimHit))
+	{
+		OutlineTarget = TargetActor;
 	}
 
 	if (bIsStoredShelfItem)
@@ -3567,8 +3684,7 @@ ClientOpenOrderCatalogFromComputer_Implementation(
 	bShowMouseCursor = false;
 	SetInputMode(FInputModeGameOnly());
 
-	SetInteractionTargetHighlighted(
-		LocalInteractionHighlightActor.Get(), false);
+	InteractionHighlight->Clear();
 	LocalInteractionHighlightActor.Reset();
 	if (InteractionTargetWidget)
 	{
@@ -7659,6 +7775,15 @@ bool ABotanicusPlayerController::TryBreakNearbyBrokenFlowerPot()
 	return true;
 }
 
+bool ABotanicusPlayerController::CanSelectPlaceableItemForMove(
+	const ABotanicusPlaceableItemActor* Item, float DistanceSquared) const
+{
+	return IsValid(Item) && Item->GetItemKey() != TEXT("CashRegister") &&
+		!Item->IsA<ABotanicusCashRegisterActor>() && !Item->ActorHasTag(TEXT("BotanicusPlacementPreview")) &&
+		!IsFurnitureActor(Item) && GetPawn() &&
+		FVector::DistSquared(GetPawn()->GetActorLocation(), Item->GetActorLocation()) <= DistanceSquared;
+}
+
 bool ABotanicusPlayerController::TryMoveNearbyPlaceableItem()
 {
 	if (!IsLocalPlayerController() || !GetPawn() || !GetWorld() ||
@@ -7669,7 +7794,7 @@ bool ABotanicusPlayerController::TryMoveNearbyPlaceableItem()
 
 	ABotanicusPlaceableItemActor* NearestItem = nullptr;
 	const float FurnitureSelectionDistance =
-		bFurnitureMoveModeActive ? 650.0f : 400.0f;
+		bFurnitureMoveModeActive ? 650.0f : PlaceableItemSelectionDistance;
 	float BestDistanceSquared =
 		FMath::Square(FurnitureSelectionDistance);
 	if (!bFurnitureMoveModeActive)
@@ -7677,16 +7802,7 @@ bool ABotanicusPlayerController::TryMoveNearbyPlaceableItem()
 		ABotanicusPlaceableItemActor* HighlightedItem =
 			Cast<ABotanicusPlaceableItemActor>(
 				LocalInteractionHighlightActor.Get());
-		if (IsValid(HighlightedItem) &&
-			HighlightedItem->GetItemKey() != TEXT("CashRegister") &&
-			!HighlightedItem->IsA<ABotanicusCashRegisterActor>() &&
-			!HighlightedItem->ActorHasTag(
-				TEXT("BotanicusPlacementPreview")) &&
-			!IsFurnitureActor(HighlightedItem) &&
-			FVector::DistSquared(
-				GetPawn()->GetActorLocation(),
-				HighlightedItem->GetActorLocation()) <=
-				BestDistanceSquared)
+		if (CanSelectPlaceableItemForMove(HighlightedItem, BestDistanceSquared))
 		{
 			NearestItem = HighlightedItem;
 			BestDistanceSquared = FVector::DistSquared(
@@ -10821,7 +10937,7 @@ void ABotanicusPlayerController::
 void ABotanicusPlayerController::ServerUseCarnivoreSupply_Implementation(ABotanicusCarnivoreSupply* Supply)
 {
 	if (IsValid(Supply) && GetPawn() && !AreRobotEmoteControlsLocked() && !bFurnitureMoveModeActive &&
-		IsLookingAtWorldItem(Supply, 230.f))
+		IsLookingAtWorldItem(Supply, CarnivoreSupplyUseDistance))
 		IBotanicusInteractable::Execute_Interact(Supply, GetPawn());
 }
 
@@ -10857,7 +10973,7 @@ void ABotanicusPlayerController::
 		(CommercialPlant && CommercialPlant->HasReservedCarnivore()) ||
 		(bTestDisplay && !bDirectPickup) ||
 		(!bDirectPickup && ServerMovedPlaceableItem != WorldItem) ||
-		!IsLookingAtWorldItem(WorldItem, bDirectPickup ? 200.f : 450.f) ||
+		!IsLookingAtWorldItem(WorldItem, bDirectPickup ? DirectWorldItemPickupDistance : 450.f) ||
 		Quantity <= 0 ||
 		Quantity > WorldItem->GetQuantity())
 	{

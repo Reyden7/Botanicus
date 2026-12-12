@@ -4,6 +4,7 @@
 #include "BotanicusCameraManager.h"
 #include "GameFramework/PlayerController.h"
 #include "BotanicusCharacter.h"
+#include "BotanicusPlayerController.h"
 #include "Environment/BotanicusGameplayPostProcessEffects.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -36,4 +37,8 @@ void ABotanicusCameraManager::UpdateCamera(float DeltaTime)
 			AddCachedPPBlend(DepthOfField, 1.f, VTBlendOrder_Override);
 	}
 	ApplyGameplayPostProcessEffects();
+	if (auto* Controller = Cast<ABotanicusPlayerController>(PCOwner); Controller && Controller->IsLocalPlayerController())
+	{
+		Controller->ApplyInteractionHighlightPostProcess(*this, DeltaTime);
+	}
 }

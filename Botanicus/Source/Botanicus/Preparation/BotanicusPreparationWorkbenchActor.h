@@ -73,6 +73,7 @@ public:
 		TArray<ABotanicusSalePotActor*>& OutPots) const;
 	void SetMoveContentsWithFurniture(bool bEnabled);
 	bool CanAccessUpgradeTerminal(const AActor* Interactor) const;
+	UMeshComponent* GetUpgradeTerminalMesh() const;
 	bool IsUpgradeTerminalTargeted(const AActor* Interactor) const;
 
 protected:

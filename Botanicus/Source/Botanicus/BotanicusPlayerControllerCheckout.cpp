@@ -116,14 +116,18 @@ void ABotanicusPlayerController::ServerCollectCheckoutCoins_Implementation(ABota
     FHitResult Hit;if(!IsValid(Coins) || !Coins->GetRegister() || !TraceCheckoutAim(Hit) || Hit.GetActor()!=Coins) return;
     Coins->GetRegister()->TryCollectPayment(this,ExpectedTransaction);
 }
-bool ABotanicusPlayerController::TryRefreshCheckoutContext()
+bool ABotanicusPlayerController::TryRefreshCheckoutContext(AActor*& OutlineTarget)
 {
     if(bCheckoutContextBlocked || !InteractionTargetWidget || !GetPawn() || bFurnitureMoveModeActive || IsValid(LocalMovedPlaceableItem) || IsValid(LocalQuickBarItemPreview) || IsValid(LocalLargeEquipmentPlacement) || IsValid(LocalMovedDeliveryParcel)) return false;
     FHitResult Hit;if(!TraceCheckoutAim(Hit)) return false;
     auto* Held=GetCheckoutScanner();ABotanicusCashRegisterActor* Register=nullptr;
     if(auto* Scanner=Cast<ABotanicusCheckoutScanner>(Hit.GetActor()))
     {
-        if(!Scanner->GetCarrier()) InteractionTargetWidget->SetKeyboardPrompt(FText::FromString(TEXT("Prendre la scanette")),FText::FromString(TEXT("Scanette")));
+        if(!Scanner->GetCarrier())
+        {
+            OutlineTarget = Scanner;
+            InteractionTargetWidget->SetKeyboardPrompt(FText::FromString(TEXT("Prendre la scanette")),FText::FromString(TEXT("Scanette")));
+        }
         else InteractionTargetWidget->SetContextStatus(FText::FromString(TEXT("Scanette utilisée")));
         return true;
     }
@@ -132,9 +136,9 @@ bool ABotanicusPlayerController::TryRefreshCheckoutContext()
     {
         Register=Cash;
         if(Cash->IsScannerDockHit(Hit.GetComponent()) && Held && Held->GetRegister()==Cash)
-        {InteractionTargetWidget->SetKeyboardPrompt(FText::FromString(TEXT("Reposer la scanette")),FText::FromString(TEXT("Support")));return true;}
+        {OutlineTarget = Cash; InteractionTargetWidget->SetKeyboardPrompt(FText::FromString(TEXT("Reposer la scanette")),FText::FromString(TEXT("Support")));return true;}
         if(Cash->IsScannerDockHit(Hit.GetComponent()) && !Held && Cash->GetDockScanner() && !Cash->GetDockScanner()->GetCarrier())
-        {InteractionTargetWidget->SetKeyboardPrompt(FText::FromString(TEXT("Prendre la scanette")),FText::FromString(TEXT("Support")));return true;}
+        {OutlineTarget = Cash->GetDockScanner(); InteractionTargetWidget->SetKeyboardPrompt(FText::FromString(TEXT("Prendre la scanette")),FText::FromString(TEXT("Support")));return true;}
     }
     if(auto* Customer=Cast<ABotanicusVisitorCharacter>(Hit.GetActor());Customer && Customer->CanUsePlayerCheckout())
     {
@@ -153,7 +157,11 @@ bool ABotanicusPlayerController::TryRefreshCheckoutContext()
     if(R.Phase==EBotanicusCheckoutPhase::AwaitingCollection)
     {
         const FString Value=FString::Printf(TEXT("%d crédits (%d pièces de 10%s)"),R.Amount,R.VisibleGoldCoins,R.VoucherCredits>0 ? *FString::Printf(TEXT(" + bon exact de %d"),R.VoucherCredits) : TEXT(""));
-        if(Cast<ABotanicusPaymentCoins>(Hit.GetActor())) InteractionTargetWidget->SetLeftMousePrompt(FText::FromString(TEXT("Encaisser toutes les pièces")),FText::FromString(Value),false);
+        if(Cast<ABotanicusPaymentCoins>(Hit.GetActor()))
+        {
+            OutlineTarget = Hit.GetActor();
+            InteractionTargetWidget->SetLeftMousePrompt(FText::FromString(TEXT("Encaisser toutes les pièces")),FText::FromString(Value),false);
+        }
         else InteractionTargetWidget->SetContextStatus(FText::FromString(FString::Printf(TEXT("%d crédits en attente — vous pouvez continuer à scanner"),R.Amount)));
     }
     else if(R.Phase==EBotanicusCheckoutPhase::Opening) InteractionTargetWidget->SetContextStatus(FText::FromString(TEXT("Paiement en cours...")));

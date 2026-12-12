@@ -32,6 +32,8 @@ class UBotanicusDaySummaryWidget;
 class UBotanicusClockWidget;
 class UBotanicusStorageQuantityWidget;
 class UBotanicusInteractionTargetWidget;
+class UBotanicusInteractionHighlightComponent;
+class UMeshComponent;
 class UBotanicusClimateDeviceControlWidget;
 class UBotanicusHudMessageWidget;
 class UBotanicusHudLayoutWidget;
@@ -108,6 +110,8 @@ public:
     friend class UBotanicusCashRegisterValidation;
     friend class UBotanicusPlantContextValidation;
     ABotanicusCheckoutScanner* GetCheckoutScanner() const;
+	void ApplyInteractionHighlightPostProcess(APlayerCameraManager& Camera, float DeltaTime);
+
     float GetWorldInteractionDistance() const {return MaximumWorldInteractionDistance;}
     bool IsMultiToolContextBlocked() const;
 	virtual void SetPawn(APawn* InPawn) override;
@@ -120,8 +124,8 @@ public:
     bool TryWaterReserveInput(const FInputKeyEventArgs& Params);
     bool HasSalePotForDeposit() const;
     bool FindAimedSalesDisplay(ABotanicusSalesDisplayActor*& Out) const;
-    bool TryRefreshSalesDepositContext();
-    bool TryRefreshRefillStationContext();
+    bool TryRefreshSalesDepositContext(AActor*& OutlineTarget);
+    bool TryRefreshRefillStationContext(AActor*& OutlineTarget);
     bool TraceRefillStationAim(FHitResult& Hit) const;
     bool WantsRefillZone(const ABotanicusWaterReserveActor* Station) const;
     UFUNCTION(Server,Reliable) void ServerSetRefillFaucet(ABotanicusWaterReserveActor* Station,ABotanicusWateringCanActor* ExpectedCan,bool bOpen);
@@ -129,7 +133,7 @@ public:
     bool TryCheckoutInput(const FInputKeyEventArgs& Params);
     bool TraceCheckoutAim(FHitResult& Hit) const;
     bool CanScanCheckoutCustomer(ABotanicusCheckoutScanner* Scanner,ABotanicusVisitorCharacter* Customer,FGuid ExpectedCustomer,FName ExpectedPlant,bool bRequireAim=true) const;
-    bool TryRefreshCheckoutContext();
+    bool TryRefreshCheckoutContext(AActor*& OutlineTarget);
     void UpdateCheckoutEquipmentPresentation();
     UFUNCTION(Server,Reliable) void ServerTakeCheckoutScanner(ABotanicusCheckoutScanner* Scanner);
     UFUNCTION(Server,Reliable) void ServerReturnCheckoutScanner(ABotanicusCheckoutScanner* Scanner);
@@ -577,6 +581,7 @@ protected:
 	bool TryOpenNearbyWorkbenchUpgrade();
 	bool TryUseNearbyComputer();
 	bool TryMoveNearbyPlaceableItem();
+	bool CanSelectPlaceableItemForMove(const ABotanicusPlaceableItemActor* Item, float DistanceSquared) const;
 	bool TryBreakNearbyBrokenFlowerPot();
 	void BeginPlaceableItemMoveCharge(
 		ABotanicusPlaceableItemActor* WorldItem);
@@ -610,12 +615,12 @@ protected:
 		AActor* Actor,
 		bool bHighlighted) const;
 	void RefreshInteractionTargetHighlight();
-	void RefreshInteractionTargetName(AActor* TargetActor);
+	void RefreshInteractionTargetName(AActor* TargetActor, const FHitResult& AimHit,
+		AActor*& OutlineTarget, FName& OutlineScope, TArray<UMeshComponent*>& OutlineMeshes);
+	bool IsInteractionHighlightBlocked() const;
+	bool HasGeneralInteractionAction(AActor* TargetActor, const FHitResult& AimHit) const;
 	void DismissInteractionPromptAfterConfirmation();
 	void OpenClimateDeviceControl(ABotanicusClimateDeviceActor* ClimateDevice);
-	void SetInteractionTargetHighlighted(
-		AActor* Actor,
-		bool bHighlighted) const;
 	void BeginLargeEquipmentPlacement(
 		ABotanicusLargeEquipmentActor* Equipment);
 	void UpdateLargeEquipmentPlacement(float DeltaTime);
@@ -888,7 +893,7 @@ protected:
 	bool TryUpdateDeliveryPlatformPlacement();
 	bool TryConfirmDeliveryPlatformPlacement();
 	bool TryRecoverAimedDeliveryItem();
-	bool TryRefreshDeliveryPlatformContext(AActor* TargetActor);
+	bool TryRefreshDeliveryPlatformContext(AActor* TargetActor, AActor*& OutlineTarget);
 	FText GetDeliveryPlacementFeedback(ABotanicusDeliveryPickupZone& Zone, int32 Slot,
 		const ABotanicusPlaceableItemActor* MovedItem, int32 InventorySlot, bool& bAllowed) const;
 	FText LocalDeliveryPlacementFeedback;
@@ -901,7 +906,7 @@ protected:
 	ABotanicusDeliveryOrderBoard* TraceDeliveryBoard(bool bPlacement, int32& Slot) const;
 	bool TryBeginDeliveryBoardPlacement();
 	bool HandleDeliveryBoardInput(const FInputKeyEventArgs& Params);
-	bool UpdateDeliveryBoardContext(AActor* TargetActor);
+	bool UpdateDeliveryBoardContext(AActor* TargetActor, AActor*& OutlineTarget);
 	ABotanicusDeliveryOrderPaper* FindDeliveryBoardNote(ABotanicusDeliveryOrderBoard* Board, int32 Slot) const;
 	void UpdateDeliveryBoardReading();
 	void CancelDeliveryNoteHold();
@@ -1174,7 +1179,7 @@ protected:
 	TObjectPtr<UMaterialInstanceDynamic> FurnitureHighlightMaterial;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInstanceDynamic> InteractionHighlightMaterial;
+	TObjectPtr<UBotanicusInteractionHighlightComponent> InteractionHighlight;
 
 
 	UPROPERTY(Transient)

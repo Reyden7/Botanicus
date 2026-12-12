@@ -23,6 +23,7 @@ class BOTANICUS_API UBotanicusPlantContextSubsystem : public UWorldSubsystem
 public:
     void RegisterPlant(AActor* Plant);
     void ObserveAim(APlayerController& Player,const FHitResult& Hit);
+    int32 GetAimedPlantSlot(const AActor* Plant) const;
     void Update(APlayerController& Player,float DeltaSeconds);
     void UpdateCameraLayout(APlayerController& Player);
     virtual void Deinitialize() override;

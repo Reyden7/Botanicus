@@ -299,7 +299,7 @@ void ABotanicusPlayerController::ServerRecoverDeliveryItem_Implementation(ABotan
 		Mode->ScheduleInventoryAutosave();
 }
 
-bool ABotanicusPlayerController::TryRefreshDeliveryPlatformContext(AActor* TargetActor)
+bool ABotanicusPlayerController::TryRefreshDeliveryPlatformContext(AActor* TargetActor, AActor*& OutlineTarget)
 {
 	const auto* Item = Cast<ABotanicusPlaceableItemActor>(TargetActor);
 	if (IsValid(LocalQuickBarItemPreview) && !LocalDeliveryPlacementFeedback.IsEmpty())
@@ -318,8 +318,11 @@ bool ABotanicusPlayerController::TryRefreshDeliveryPlatformContext(AActor* Targe
 			if (Reservation && Reservation->bLocked)
 				InteractionTargetWidget->SetContextStatus(Zone->GetDepositMessage(EDeposit::Locked));
 			else
+			{
+				OutlineTarget = TargetActor;
 				InteractionTargetWidget->SetKeyboardPrompt(LOCTEXT("Recover", "pour reprendre"),
 					LOCTEXT("Deposit", "Dépôt Deliveroohrooh"));
+			}
 			return true;
 		}
 	}

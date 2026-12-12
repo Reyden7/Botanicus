@@ -812,25 +812,6 @@ bool ABotanicusSalesDisplayActor::
 		Hit.GetComponent() == PotVisual;
 }
 
-void ABotanicusSalesDisplayActor::
-	SetDisplayedSalePotHighlighted(
-		bool bHighlighted,
-		UMaterialInterface* HighlightMaterial)
-{
-	for (UStaticMeshComponent* Visual :
-		 {PotVisual.Get(), StemVisual.Get(), PlantVisual.Get()})
-	{
-		if (!Visual)
-		{
-			continue;
-		}
-		Visual->SetRenderCustomDepth(bHighlighted);
-		Visual->SetCustomDepthStencilValue(bHighlighted ? 2 : 0);
-		Visual->SetOverlayMaterial(
-			bHighlighted ? HighlightMaterial : nullptr);
-	}
-}
-
 bool ABotanicusSalesDisplayActor::TryRetrieveDisplayedSalePot(
 	AActor* Interactor)
 {

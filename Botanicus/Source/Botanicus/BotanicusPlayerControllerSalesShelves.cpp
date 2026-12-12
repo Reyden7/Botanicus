@@ -31,9 +31,10 @@ bool ABotanicusPlayerController::FindAimedSalesDisplay(ABotanicusSalesDisplayAct
     if(auto* Shelf=Cast<ABotanicusSalesShelfActor>(Hit.GetActor()))Out=Shelf->FindSlotAtPoint(Hit.ImpactPoint);
     return IsValid(Out) && Out->IsDurableSaleDestination() && FVector::DistSquared(GetPawn()->GetActorLocation(),Out->GetSalePotPlacementTransform().GetLocation())<=FMath::Square(450.f);
 }
-bool ABotanicusPlayerController::TryRefreshSalesDepositContext()
+bool ABotanicusPlayerController::TryRefreshSalesDepositContext(AActor*& OutlineTarget)
 {
     if(!HasSalePotForDeposit() || !InteractionTargetWidget)return false;
     ABotanicusSalesDisplayActor* Display=nullptr;if(!FindAimedSalesDisplay(Display))return false;
+    if (Display->IsEmpty()) OutlineTarget = Display;
     InteractionTargetWidget->SetContextStatus(FText::FromString(Display->IsEmpty() ? TEXT("Clic gauche — Poser le pot"):TEXT("Emplacement occupé")));return true;
 }

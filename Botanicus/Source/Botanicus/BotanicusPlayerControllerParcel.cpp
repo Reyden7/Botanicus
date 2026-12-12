@@ -1,4 +1,5 @@
 #include "BotanicusPlayerController.h"
+#include "Interaction/BotanicusInteractionHighlightComponent.h"
 
 #include "BotanicusGameMode.h"
 #include "Delivery/BotanicusDeliveryParcelActor.h"
@@ -142,7 +143,7 @@ void ABotanicusPlayerController::ClientBeginDeliveryParcelInspection_Implementat
 		return;
 
 	LocalMovedDeliveryParcel = Parcel;
-	SetInteractionTargetHighlighted(LocalInteractionHighlightActor.Get(), false);
+	InteractionHighlight->Clear();
 	LocalInteractionHighlightActor.Reset();
 	if (LocalActiveParcelCut == Parcel)
 	{

@@ -173,6 +173,11 @@ void UBotanicusPlantContextSubsystem::ObserveAim(APlayerController& Player,const
     if(Next!=Candidate) {Candidate=Next;CandidateSince=GetWorld()->GetTimeSeconds();}
 }
 
+int32 UBotanicusPlantContextSubsystem::GetAimedPlantSlot(const AActor* Plant) const
+{
+    return Plant && Candidate.Plant.Get() == Plant ? Candidate.Slot : INDEX_NONE;
+}
+
 bool UBotanicusPlantContextSubsystem::CanSee(APlayerController& Player,const FVector& Point,AActor* Plant,float Distance) const
 {
     FVector Eye;FRotator Rotation;Player.GetPlayerViewPoint(Eye,Rotation);

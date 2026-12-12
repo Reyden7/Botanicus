@@ -127,6 +127,7 @@ public:
     FVector GetSoilSurfaceForSlot(int32 Slot) const override;
 	const TArray<FBotanicusMultiPlantSlotState>&
 		GetPlantSlots() const { return PlantSlots; }
+	bool GetActionablePlantMeshes(int32 SlotIndex, AActor* Interactor, TArray<UMeshComponent*>& Out) const;
 	UFUNCTION(BlueprintPure, Category="Botanicus|Growing|Environment")
 	FBotanicusPlantEnvironmentState GetSlotEnvironmentState(
 		int32 SlotIndex) const;

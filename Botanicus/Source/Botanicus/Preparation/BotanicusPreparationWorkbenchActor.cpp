@@ -564,6 +564,11 @@ CanAccessUpgradeTerminal(const AActor* Interactor) const
 			FMath::Square(230.0f);
 }
 
+UMeshComponent* ABotanicusPreparationWorkbenchActor::GetUpgradeTerminalMesh() const
+{
+	return UpgradeTerminal;
+}
+
 bool ABotanicusPreparationWorkbenchActor::
 IsUpgradeTerminalTargeted(const AActor* Interactor) const
 {

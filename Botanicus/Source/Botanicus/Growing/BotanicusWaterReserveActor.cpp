@@ -38,6 +38,7 @@ ABotanicusWaterReserveActor::ABotanicusWaterReserveActor()
     auto Visual=[&](FName Name,UStaticMesh* Asset)
     {
         auto* C=CreateDefaultSubobject<UStaticMeshComponent>(Name);C->SetupAttachment(FillZone);C->SetStaticMesh(Asset);
+        C->ComponentTags.Add(TEXT("BotanicusInteractionHighlightExclude"));
         C->SetCollisionEnabled(ECollisionEnabled::NoCollision);C->SetCanEverAffectNavigation(false);C->SetCastShadow(false);C->SetVisibility(false);return C;
     };
     ZoneFloor=Visual(TEXT("Refill Area"),Plane.Object);

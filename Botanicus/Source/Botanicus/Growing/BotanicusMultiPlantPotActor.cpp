@@ -943,6 +943,43 @@ bool ABotanicusMultiPlantPotActor::IsMature(
 		PlantSlots[SlotIndex].GrowthProgress >= 0.999f;
 }
 
+bool ABotanicusMultiPlantPotActor::GetActionablePlantMeshes(
+	int32 SlotIndex, AActor* Interactor, TArray<UMeshComponent*>& Out) const
+{
+	const auto* Character = Cast<ABotanicusCharacter>(Interactor);
+	const auto* QuickBar = Character ? Character->GetQuickBarComponent() : nullptr;
+	if (!QuickBar || !PlantSlots.IsValidIndex(SlotIndex) || PlantSlots[SlotIndex].PlantKey.IsNone() ||
+		PlantSlots[SlotIndex].bElementalDead || PlantSlots[SlotIndex].Carnivore.bOutside ||
+		!IsSlotSoilFull(SlotIndex) || (ActiveUser.IsValid() && ActiveUser.Get() != Interactor) ||
+		QuickBar->GetSelectedSlot().ItemKey == TEXT("PottingSoil"))
+	{
+		return false;
+	}
+
+	const bool bCanWater = QuickBar->HasSelectedWateringCan() &&
+		QuickBar->GetSelectedWateringCanWaterLevel() > KINDA_SMALL_NUMBER;
+	if (!bCanWater && !CanHarvest(SlotIndex, Interactor))
+	{
+		return false;
+	}
+
+	if (MultiStemMeshes.IsValidIndex(SlotIndex))
+	{
+		Out.Add(MultiStemMeshes[SlotIndex]);
+	}
+	if (MultiFlowerMeshes.IsValidIndex(SlotIndex))
+	{
+		Out.Add(MultiFlowerMeshes[SlotIndex]);
+	}
+	if (const auto* Carnivore = GetCarnivoreVisual(SlotIndex))
+	{
+		TInlineComponentArray<UMeshComponent*> Parts;
+		Carnivore->GetComponents(Parts);
+		Out.Append(Parts);
+	}
+	return true;
+}
+
 bool ABotanicusMultiPlantPotActor::CanHarvest(
 	int32 SlotIndex,
 	AActor* Interactor) const
