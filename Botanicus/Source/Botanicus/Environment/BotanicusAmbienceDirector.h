@@ -10,6 +10,8 @@ class AExponentialHeightFog;
 class APostProcessVolume;
 class ALight;
 class UCurveFloat;
+class UDirectionalLightComponent;
+class USkyLightComponent;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class ABotanicusClandestineDoor;
@@ -27,6 +29,24 @@ struct FBotanicusSkyPalette
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Color")
 	FLinearColor Clouds = FLinearColor::White;
+};
+
+UENUM(BlueprintType)
+enum class EBotanicusSunShadowPreview : uint8
+{
+	Original,
+	SoftStylized,
+	Cartoon,
+	StrongCartoon
+};
+
+UENUM(BlueprintType)
+enum class EBotanicusShadowTintPreview : uint8
+{
+	Original,
+	Light,
+	Cartoon,
+	StrongCartoon
 };
 
 /** One placed, non-replicated presentation controller per level, on every peer. */
@@ -67,6 +87,45 @@ public:
 	/** Optional normalized daylight -> intensity multiplier, does not change clock. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ambience|Sun")
 	TObjectPtr<UCurveFloat> SunIntensityCurve;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ambience|Stylized Shadows")
+	bool bEnableStylizedShadows = false;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ambience|Stylized Shadows", meta=(ClampMin="0.0", ClampMax="90.0", Units="deg"))
+	float SoftSunShadowSourceAngle = .5f;
+	/** Source angle used when stylized shadows are enabled on this director. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ambience|Stylized Shadows", meta=(ClampMin="0.0", ClampMax="90.0", Units="deg"))
+	float SunShadowSourceAngle = .25f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ambience|Stylized Shadows", meta=(ClampMin="0.0", ClampMax="90.0", Units="deg"))
+	float StrongSunShadowSourceAngle = .1f;
+
+	/** Applies a local play-session preview. Original restores the authored light angle. */
+	UFUNCTION(BlueprintCallable, Category="Ambience|Stylized Shadows")
+	bool SetSunShadowPreview(EBotanicusSunShadowPreview Profile);
+	EBotanicusSunShadowPreview GetSunShadowPreview() const;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ambience|Stylized Shadows")
+	bool bEnableStylizedShadowTint = false;
+	/** Linear RGB multiplier for the existing ambient fill before brightness normalization. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ambience|Stylized Shadows|Tint", meta=(HideAlphaChannel))
+	FLinearColor DawnShadowTint = FLinearColor(.98f, .87f, 1.f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ambience|Stylized Shadows|Tint", meta=(HideAlphaChannel))
+	FLinearColor DayShadowTint = FLinearColor(.86f, .94f, 1.f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ambience|Stylized Shadows|Tint", meta=(HideAlphaChannel))
+	FLinearColor SunsetShadowTint = FLinearColor(1.f, .81f, .94f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ambience|Stylized Shadows|Tint", meta=(HideAlphaChannel))
+	FLinearColor NightShadowTint = FLinearColor(.86f, .78f, 1.f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ambience|Stylized Shadows|Tint", meta=(ClampMin="0.0", ClampMax="1.0"))
+	float ShadowTintIntensity = 1.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ambience|Stylized Shadows|Tint", meta=(ClampMin="0.0", ClampMax="1.0"))
+	float LightTintPresetStrength = .25f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ambience|Stylized Shadows|Tint", meta=(ClampMin="0.0", ClampMax="1.0"))
+	float CartoonTintPresetStrength = .5f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ambience|Stylized Shadows|Tint", meta=(ClampMin="0.0", ClampMax="1.0"))
+	float StrongTintPresetStrength = 1.f;
+
+	UFUNCTION(BlueprintCallable, Category="Ambience|Stylized Shadows")
+	bool SetShadowTintPreview(EBotanicusShadowTintPreview Profile);
+	EBotanicusShadowTintPreview GetShadowTintPreview() const;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Ambience|Sky", meta=(ClampMin="0.0"))
 	float DaySkyIntensity = 0.75f;
@@ -166,6 +225,16 @@ public:
 	void ApplyExposureSettings();
 private:
 	void InitializeBindings();
+	bool ApplySunShadowSourceAngle(TOptional<float> SourceAngle);
+	TWeakObjectPtr<UDirectionalLightComponent> PreviewSunLight;
+	float OriginalSunShadowSourceAngle = 0.f;
+	TOptional<EBotanicusSunShadowPreview> SunShadowPreview;
+
+	float GetShadowTintStrength() const;
+	FLinearColor GetTemporalShadowTint() const;
+	void ApplySkyLightColor(USkyLightComponent& Light, const FLinearColor& BaseColor) const;
+	TOptional<EBotanicusShadowTintPreview> ShadowTintPreview;
+	TOptional<FLinearColor> BaseSkyLightColor;
 	FVector GetSolarLightDirection(float SolarAngle) const;
 	bool UpdateStylizedSky(float Sunrise, float Sunset);
 	void ApplyPresentation(float Minutes, int32 DayNumber, bool bClandestine, bool bForceSky);

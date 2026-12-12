@@ -15,6 +15,9 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
+#include "Environment/BotanicusAmbienceDirector.h"
+#include "Engine/DirectionalLight.h"
+#include "EngineUtils.h"
 #include "Input/Events.h"
 #include "Input/Reply.h"
 #include "InputCoreTypes.h"
@@ -154,7 +157,16 @@ void UBotanicusDevelopmentPanelWidget::BuildLayout()
 	PanelSlot->SetAlignment(FVector2D(0.5f, 0.5f));
 	PanelSlot->SetPosition(FVector2D::ZeroVector);
 	const bool bDeliveryDevelopment = ABotanicusDeliveryOrderManager::CanUseDevelopmentButton(GetWorld());
-	PanelSlot->SetSize(FVector2D(560.f, bDeliveryDevelopment ? 490.f : 440.f));
+	for (TActorIterator<ABotanicusAmbienceDirector> It(GetWorld()); It; ++It)
+	{
+		if (It->Sun != nullptr)
+		{
+			AmbienceDirector = *It;
+			break;
+		}
+	}
+	const float BaseHeight = bDeliveryDevelopment ? 490.f : 440.f;
+	PanelSlot->SetSize(FVector2D(560.f, BaseHeight + (AmbienceDirector.IsValid() ? 85.f : 0.f)));
 
 	UVerticalBox* Column =
 		WidgetTree->ConstructWidget<UVerticalBox>();
@@ -294,6 +306,50 @@ void UBotanicusDevelopmentPanelWidget::BuildLayout()
 		GenerateDeliveryOrderButton->OnPressed.AddDynamic(this, &UBotanicusDevelopmentPanelWidget::HandleGenerateDeliveryOrderClicked);
 	}
 
+	if (auto* Director = AmbienceDirector.Get())
+	{
+		auto* ShadowRow = WidgetTree->ConstructWidget<UHorizontalBox>();
+		Column->AddChildToVerticalBox(ShadowRow)->SetPadding(FMargin(0.f, 16.f, 0.f, 0.f));
+
+		auto* ShadowTitle = WidgetTree->ConstructWidget<UTextBlock>();
+		ShadowTitle->SetText(NSLOCTEXT("BotanicusShadows", "Heading", "Stylized Shadows"));
+		ShadowTitle->SetColorAndOpacity(FSlateColor(FLinearColor(.8f, .9f, .7f)));
+		SetDevelopmentTextSize(ShadowTitle, 18);
+		auto* TitleCell = ShadowRow->AddChildToHorizontalBox(ShadowTitle);
+		TitleCell->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		TitleCell->SetVerticalAlignment(VAlign_Center);
+
+		SunShadowPreviewSelector = WidgetTree->ConstructWidget<UComboBoxString>(
+			UComboBoxString::StaticClass(), TEXT("SunShadowPreviewSelector"));
+		SunShadowPreviewSelector->AddOption(NSLOCTEXT("BotanicusShadows", "Original", "Original").ToString());
+		SunShadowPreviewSelector->AddOption(NSLOCTEXT("BotanicusShadows", "Soft", "Stylisé doux").ToString());
+		SunShadowPreviewSelector->AddOption(NSLOCTEXT("BotanicusShadows", "Cartoon", "Cartoon").ToString());
+		SunShadowPreviewSelector->AddOption(NSLOCTEXT("BotanicusShadows", "Strong", "Cartoon prononcé").ToString());
+		SunShadowPreviewSelector->SetSelectedIndex(static_cast<int32>(Director->GetSunShadowPreview()));
+		SunShadowPreviewSelector->OnSelectionChanged.AddDynamic(this, &UBotanicusDevelopmentPanelWidget::HandleSunShadowPreviewChanged);
+		ShadowRow->AddChildToHorizontalBox(SunShadowPreviewSelector)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+
+		auto* TintRow = WidgetTree->ConstructWidget<UHorizontalBox>();
+		Column->AddChildToVerticalBox(TintRow)->SetPadding(FMargin(0.f, 6.f, 0.f, 0.f));
+		auto* TintTitle = WidgetTree->ConstructWidget<UTextBlock>();
+		TintTitle->SetText(NSLOCTEXT("BotanicusShadows", "TintHeading", "Coloration des ombres"));
+		TintTitle->SetColorAndOpacity(FSlateColor(FLinearColor(.8f, .9f, .7f)));
+		SetDevelopmentTextSize(TintTitle, 16);
+		auto* TintCell = TintRow->AddChildToHorizontalBox(TintTitle);
+		TintCell->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		TintCell->SetVerticalAlignment(VAlign_Center);
+
+		ShadowTintPreviewSelector = WidgetTree->ConstructWidget<UComboBoxString>(
+			UComboBoxString::StaticClass(), TEXT("ShadowTintPreviewSelector"));
+		ShadowTintPreviewSelector->AddOption(NSLOCTEXT("BotanicusShadows", "Original", "Original").ToString());
+		ShadowTintPreviewSelector->AddOption(NSLOCTEXT("BotanicusShadows", "TintLight", "Coloration légère").ToString());
+		ShadowTintPreviewSelector->AddOption(NSLOCTEXT("BotanicusShadows", "Cartoon", "Cartoon").ToString());
+		ShadowTintPreviewSelector->AddOption(NSLOCTEXT("BotanicusShadows", "Strong", "Cartoon prononcé").ToString());
+		ShadowTintPreviewSelector->SetSelectedIndex(static_cast<int32>(Director->GetShadowTintPreview()));
+		ShadowTintPreviewSelector->OnSelectionChanged.AddDynamic(this, &UBotanicusDevelopmentPanelWidget::HandleShadowTintPreviewChanged);
+		TintRow->AddChildToHorizontalBox(ShadowTintPreviewSelector)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	}
+
 	ActionFeedbackLabel =
 		WidgetTree->ConstructWidget<UTextBlock>();
 	ActionFeedbackLabel->SetText(
@@ -306,6 +362,26 @@ void UBotanicusDevelopmentPanelWidget::BuildLayout()
 	ActionFeedbackLabel->SetJustification(ETextJustify::Center);
 	SetDevelopmentTextSize(ActionFeedbackLabel, 12);
 	Column->AddChildToVerticalBox(ActionFeedbackLabel);
+}
+
+void UBotanicusDevelopmentPanelWidget::HandleSunShadowPreviewChanged(FString SelectedItem, ESelectInfo::Type SelectionType)
+{
+	if (auto* Director = AmbienceDirector.Get())
+	{
+		const int32 Index = SunShadowPreviewSelector->FindOptionIndex(SelectedItem);
+		if (Index != INDEX_NONE)
+			Director->SetSunShadowPreview(static_cast<EBotanicusSunShadowPreview>(Index));
+	}
+}
+
+void UBotanicusDevelopmentPanelWidget::HandleShadowTintPreviewChanged(FString SelectedItem, ESelectInfo::Type SelectionType)
+{
+	if (auto* Director = AmbienceDirector.Get())
+	{
+		const int32 Index = ShadowTintPreviewSelector->FindOptionIndex(SelectedItem);
+		if (Index != INDEX_NONE)
+			Director->SetShadowTintPreview(static_cast<EBotanicusShadowTintPreview>(Index));
+	}
 }
 
 void UBotanicusDevelopmentPanelWidget::OpenGraphicsPage()
