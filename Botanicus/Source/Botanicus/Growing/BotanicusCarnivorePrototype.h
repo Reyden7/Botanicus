@@ -14,6 +14,7 @@ struct FBotanicusHuntingDropSettings;
 namespace BotanicusCarnivorePrototype
 {
 	FName MeatKey();
+	void ApplySeedPacketAppearance(FBotanicusItemDefinition& Seeds);
 	bool IsValidationWorld(const UWorld* World);
 	APlayerStart* FindValidationStart(UWorld& World);
 	const FBotanicusItemDefinition* FindItem(const UWorld* World, FName ItemKey);

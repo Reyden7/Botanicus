@@ -423,10 +423,17 @@ void ABotanicusPlaceableItemActor::ApplyItemDefinition()
 		return;
 	}
 
-	UStaticMesh* ResolvedMesh = nullptr;
+	const UGameInstance* GameInstance = GetGameInstance();
+	const auto* Catalog = GameInstance ? GameInstance->GetSubsystem<UBotanicusItemCatalogSubsystem>() : nullptr;
+	const auto* Definition = Catalog ? Catalog->FindItem(ItemKey) : nullptr;
+
+	// An explicit material goes with the catalogue mesh and its slot layout.
+	UStaticMesh* ResolvedMesh = Definition && !Definition->WorldMaterialOverride.IsNull()
+		? Definition->WorldMesh.LoadSynchronous() : nullptr;
+	UMaterialInterface* Material = ResolvedMesh ? Definition->WorldMaterialOverride.LoadSynchronous() : nullptr;
 	bool bUsesItemDataMesh = false;
 
-	if (!ItemKey.IsNone())
+	if (!ResolvedMesh && !ItemKey.IsNone())
 	{
 		const UItemDataAsset* ItemData =
 			UItemDataSubsystem::Get(this).GetItemDataAsset(ItemKey);
@@ -438,15 +445,6 @@ void ABotanicusPlaceableItemActor::ApplyItemDefinition()
 		}
 	}
 
-	UGameInstance* GameInstance = GetGameInstance();
-	const UBotanicusItemCatalogSubsystem* Catalog =
-		GameInstance
-			? GameInstance->GetSubsystem<
-				UBotanicusItemCatalogSubsystem>()
-			: nullptr;
-	const FBotanicusItemDefinition* Definition =
-		Catalog ? Catalog->FindItem(ItemKey) : nullptr;
-
 	if (!ResolvedMesh && Definition)
 	{
 		ResolvedMesh = Definition->WorldMesh.LoadSynchronous();
@@ -457,8 +455,15 @@ void ABotanicusPlaceableItemActor::ApplyItemDefinition()
 		Mesh->SetStaticMesh(ResolvedMesh);
 	}
 
-	// Imported ItemData meshes are authored at their real in-game size. The
-	// native catalog scale only exists to resize its primitive fallback meshes.
+	if (Material || bAppliedCatalogueAppearance)
+	{
+		Mesh->SetMaterial(0, Material);
+		Mesh->SetRelativeLocation(Material ? Definition->WorldMeshOffset : FVector::ZeroVector);
+		bAppliedCatalogueAppearance = Material != nullptr;
+	}
+
+	// Imported ItemData meshes are already authored at their in-game size.
+	// Catalogue meshes use the scale from their own definition.
 	Mesh->SetRelativeScale3D(
 		bUsesItemDataMesh || !Definition
 			? FVector::OneVector

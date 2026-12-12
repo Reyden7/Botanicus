@@ -9,6 +9,7 @@
 #include "BotanicusItemCatalog.generated.h"
 
 class AActor;
+class UMaterialInterface;
 class UStaticMesh;
 class UTexture2D;
 
@@ -82,6 +83,13 @@ struct BOTANICUS_API FBotanicusItemDefinition
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation")
 	TSoftObjectPtr<UStaticMesh> WorldMesh;
+
+	/** Optional slot-zero material for the catalogue's WorldMesh. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation")
+	TSoftObjectPtr<UMaterialInterface> WorldMaterialOverride;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation")
+	FVector WorldMeshOffset = FVector::ZeroVector;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation")
 	FVector WorldScale = FVector(1.0f);

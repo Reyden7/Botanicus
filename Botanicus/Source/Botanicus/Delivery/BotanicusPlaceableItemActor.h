@@ -98,6 +98,8 @@ private:
 	UFUNCTION()
 	void OnRep_ItemKey();
 
+	bool bAppliedCatalogueAppearance = false;
+
 	UPROPERTY(ReplicatedUsing=OnRep_ItemKey)
 	FName ItemKey = NAME_None;
 	UPROPERTY(Replicated) FName DeliveryPlatform;

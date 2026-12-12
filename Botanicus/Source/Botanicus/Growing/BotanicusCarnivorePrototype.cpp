@@ -39,6 +39,16 @@ FName BotanicusCarnivorePrototype::MeatKey()
 	return Key;
 }
 
+void BotanicusCarnivorePrototype::ApplySeedPacketAppearance(FBotanicusItemDefinition& Seeds)
+{
+	Seeds.WorldMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(
+		TEXT("/Game/Botanicus/Items/itemsMesh/graines/sachetDeGraineCarnivore.sachetDeGraineCarnivore")));
+	Seeds.WorldMaterialOverride = TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(
+		TEXT("/Game/Botanicus/Items/itemsMesh/graines/carnivor.carnivor")));
+	Seeds.WorldScale = FVector(.11);
+	Seeds.WorldMeshOffset = FVector(0., 0., -11.77);
+}
+
 bool BotanicusCarnivorePrototype::IsValidationWorld(const UWorld* World)
 {
 #if WITH_EDITOR
@@ -84,8 +94,7 @@ const FBotanicusItemDefinition* BotanicusCarnivorePrototype::FindItem(const UWor
 			Item.bPurchasable = false;
 			Item.MaximumStack = 20;
 			Item.Icon = TSoftObjectPtr<UTexture2D>(FSoftObjectPath(TEXT("/Game/Botanicus/UI/Command/Textures/T_Command_Seeds.T_Command_Seeds")));
-			Item.WorldMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Game/Botanicus/Carnivores/Hunting/pigeon_dead/poulet_Roti.poulet_Roti")));
-			Item.WorldScale = FVector(.15, .12, .03);
+			ApplySeedPacketAppearance(Item);
 			Item.HeldItemSettings = {EBotanicusHeldItemProfile::RightHand, FVector(28., 18., 2.)};
 			Item.HeldItemSettings.FingerGrip = EBotanicusFingerGrip::SmallObject;
 			return Item;

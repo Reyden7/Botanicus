@@ -4,6 +4,7 @@
 #include "Growing/BotanicusPlantSubsystem.h"
 #include "Growing/BotanicusCarnivorePrototype.h"
 #include "Hunting/BotanicusHuntingRifle.h"
+#include "Materials/MaterialInterface.h"
 #include "Delivery/BotanicusBotanistBookActor.h"
 
 #include "Decoration/BotanicusBrokenFlowerPotActor.h"
@@ -48,6 +49,28 @@ void MigrateCareAndMaintenanceTab(FBotanicusItemDefinition& Definition)
 		~static_cast<int32>(EBotanicusCatalogTab::GardeningTools);
 	Definition.CatalogTabs |=
 		static_cast<int32>(EBotanicusCatalogTab::CareAndMaintenance);
+}
+
+void ApplyStandardSeedPacketAppearance(FBotanicusItemDefinition& Seed, FName PlantType)
+{
+	static const TMap<FName, const TCHAR*> ElementMaterials
+	{
+		{TEXT("ElementalWater"), TEXT("normal")},
+		{TEXT("ElementalFire"), TEXT("MI_SachetGraineFeu")},
+		{TEXT("ElementalIce"), TEXT("MI_SachetGraineGlace")},
+		{TEXT("ElementalShadow"), TEXT("MI_SachetGraineTenebre")}
+	};
+	const TCHAR* Material = ElementMaterials.FindRef(PlantType);
+	if (!Material)
+		Material = TEXT("MI_SachetGraineVert");
+
+	Seed.WorldMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(
+		TEXT("/Game/Botanicus/Items/itemsMesh/graines/sachetDeGraineNormal.sachetDeGraineNormal")));
+	Seed.WorldMaterialOverride = TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(FString::Printf(
+		TEXT("/Game/Botanicus/Items/itemsMesh/graines/%s.%s"), Material, Material)));
+	// Apply the same uniform scale to each texture variant and keep the original centred pivot.
+	Seed.WorldScale = FVector(.11);
+	Seed.WorldMeshOffset = FVector(0., 0., -11.86);
 }
 
 struct FNativePlantItemEntry
@@ -548,7 +571,7 @@ void UBotanicusItemCatalogSubsystem::Initialize(
 			FName ItemKey,
 			const FText& DisplayName,
 			int32 Price,
-			int32 Quantity)
+			int32 Quantity) -> FBotanicusItemDefinition&
 		{
 			FBotanicusItemDefinition& Seeds =
 				NativeFallbackItems.AddDefaulted_GetRef();
@@ -559,9 +582,8 @@ void UBotanicusItemCatalogSubsystem::Initialize(
 			Seeds.Category = EBotanicusItemCategory::Supply;
 			Seeds.CatalogTabs =
 				static_cast<int32>(EBotanicusCatalogTab::Seeds);
-			Seeds.WorldMesh = TSoftObjectPtr<UStaticMesh>(
-				FSoftObjectPath(TEXT("/Engine/BasicShapes/Cube.Cube")));
-			Seeds.WorldScale = FVector(0.18f, 0.08f, 0.24f);
+			// Preserve the original packet envelope used to size delivery parcels.
+			Seeds.CollisionHalfExtentOverride = FVector(9., 4., 12.);
 			Seeds.MaximumStack = 20;
 			Seeds.WeightClass =
 				EBotanicusItemWeightClass::Hotbar;
@@ -569,22 +591,25 @@ void UBotanicusItemCatalogSubsystem::Initialize(
 			Seeds.DeliveryQuantity = Quantity;
 			Seeds.DeliveryDelaySeconds = 2.5f;
 			Seeds.AllowedPlacementSurfaces = 0;
+			return Seeds;
 		};
 	for (const FNativePlantItemEntry& Entry : NativePlantItems)
 	{
-		AddSeedDefinition(
+		auto& Seeds = AddSeedDefinition(
 			FName(*(FString(TEXT("SeedPacket_")) + Entry.Key)),
 			FText::FromString(Entry.SeedDisplayName),
 			Entry.SeedPrice,
 			5);
+		ApplyStandardSeedPacketAppearance(Seeds, FName(Entry.TypeTag));
 	}
 
 	if (Carnivore)
 	{
-		AddSeedDefinition(Carnivore->SeedItemKey, NSLOCTEXT("BotanicusCatalog", "DioneaSeeds", "Graine de Dionée"),
-			Carnivore->CarnivoreSeedPrice, 1);
-		NativeFallbackItems.Last().CatalogTabs = static_cast<int32>(EBotanicusCatalogTab::CarnivoreSeeds);
-		NativeFallbackItems.Last().PlantTypeTag = TEXT("Carnivore");
+		auto& Seeds = AddSeedDefinition(Carnivore->SeedItemKey,
+			NSLOCTEXT("BotanicusCatalog", "DioneaSeeds", "Graine de Dionée"), Carnivore->CarnivoreSeedPrice, 1);
+		Seeds.CatalogTabs = static_cast<int32>(EBotanicusCatalogTab::CarnivoreSeeds);
+		Seeds.PlantTypeTag = TEXT("Carnivore");
+		BotanicusCarnivorePrototype::ApplySeedPacketAppearance(Seeds);
 	}
 
 	FBotanicusItemDefinition& WateringCan =
