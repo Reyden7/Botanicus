@@ -65,3 +65,35 @@ Réponse courte, en français :
 - **À tester dans Unreal :** seulement les validations manuelles restantes.
 - **Blocage :** uniquement si nécessaire.
 Pas de rapport d'audit, de détail des recherches ou de suggestions non sollicitées.
+
+
+
+## Serena MCP
+
+- Activer Serena uniquement si une navigation sémantique
+  est nécessaire.
+- Privilégier Serena pour les classes, méthodes,
+  références et dépendances C++ complexes.
+- Récupérer uniquement les symboles nécessaires.
+- Utiliser RTK ou rg pour les recherches textuelles simples.
+- En cas d'échec ou de lenteur excessive de Serena,
+  basculer immédiatement vers RTK ou rg.
+- Ne pas multiplier les tentatives infructueuses.
+- Ne pas démarrer une seconde instance Serena.
+- Ne pas relancer l'indexation automatiquement.
+- Ne pas effectuer d'onboarding systématique.
+- Activer Serena avec le chemin absolu du projet Unreal actif.
+- Après une première recherche infructueuse, basculer vers RTK ou rg.
+- Les diagnostics clangd ne remplacent pas une validation UnrealBuildTool.
+
+
+## Index des systèmes de gameplay
+
+- Consulter GAMEPLAY_INDEX.md pour identifier les
+  fichiers et symboles associés à la tâche.
+- Lire uniquement la section pertinente.
+- Vérifier les informations dans le code si nécessaire.
+- Ne pas redécouvrir une architecture déjà documentée.
+- Mettre à jour uniquement les entrées affectées par
+  une modification structurelle du gameplay.
+- Ne jamais régénérer l'index complet sans nécessité.

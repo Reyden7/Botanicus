@@ -1,0 +1,1502 @@
+[
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/BotanicusAnimEditor/Module.BotanicusAnimEditor.gen.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/BotanicusAnimEditor/Module.BotanicusAnimEditor.gen.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/BotanicusAnimEditor/Module.BotanicusAnimEditor.gen.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/BotanicusAnimEditor/PerModuleInline.gen.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/BotanicusAnimEditor/PerModuleInline.gen.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/BotanicusAnimEditor/PerModuleInline.gen.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/Module.Botanicus.gen.1.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/Module.Botanicus.gen.1.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/Module.Botanicus.gen.1.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/Module.Botanicus.gen.2.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/Module.Botanicus.gen.2.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/Module.Botanicus.gen.2.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/PerModuleInline.gen.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/PerModuleInline.gen.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/PerModuleInline.gen.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLinkInterface/Module.CascLiveLinkInterface.gen.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLinkInterface/Module.CascLiveLinkInterface.gen.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLinkInterface/Module.CascLiveLinkInterface.gen.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLinkInterface/PerModuleInline.gen.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLinkInterface/PerModuleInline.gen.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLinkInterface/PerModuleInline.gen.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLinkTimeline/Module.CascLiveLinkTimeline.gen.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLinkTimeline/Module.CascLiveLinkTimeline.gen.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLinkTimeline/Module.CascLiveLinkTimeline.gen.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLinkTimeline/PerModuleInline.gen.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLinkTimeline/PerModuleInline.gen.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLinkTimeline/PerModuleInline.gen.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLink/Module.CascLiveLink.gen.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLink/Module.CascLiveLink.gen.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLink/Module.CascLiveLink.gen.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLink/PerModuleInline.gen.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLink/PerModuleInline.gen.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLink/PerModuleInline.gen.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Source/ThirdParty/CascLiveLinkInterface/Private/CascLiveLinkInterface.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLinkInterface/CascLiveLinkInterface.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLinkInterface/CascLiveLinkInterface.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Source/ThirdParty/CascLiveLinkInterface/Private/CascLiveLinkMessages.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLinkInterface/CascLiveLinkMessages.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLinkInterface/CascLiveLinkMessages.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Source/ThirdParty/CascLiveLinkInterface/Private/Roles/CascLiveLinkAnimSequenceRole.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLinkInterface/CascLiveLinkAnimSequenceRole.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLinkInterface/CascLiveLinkAnimSequenceRole.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Source/ThirdParty/CascLiveLinkTimeline/Private/CascLiveLinkAnimSequenceHelper.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLinkTimeline/CascLiveLinkAnimSequenceHelper.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLinkTimeline/CascLiveLinkAnimSequenceHelper.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Source/ThirdParty/CascLiveLinkTimeline/Private/CascLiveLinkTimelineModule.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLinkTimeline/CascLiveLinkTimelineModule.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLinkTimeline/CascLiveLinkTimelineModule.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Source/ThirdParty/CascLiveLinkTimeline/Private/CascLiveLinkUtils.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLinkTimeline/CascLiveLinkUtils.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLinkTimeline/CascLiveLinkUtils.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Source/ThirdParty/CascLiveLink/Private/CascLiveLinkMessageBusSource.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLink/CascLiveLinkMessageBusSource.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLink/CascLiveLinkMessageBusSource.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Source/ThirdParty/CascLiveLink/Private/CascLiveLinkModule.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLink/CascLiveLinkModule.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLink/CascLiveLinkModule.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Source/ThirdParty/CascLiveLink/Private/CascLiveLinkPresenceDetector.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLink/CascLiveLinkPresenceDetector.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLink/CascLiveLinkPresenceDetector.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Source/ThirdParty/CascLiveLink/Private/CascLiveLinkPreviewController.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLink/CascLiveLinkPreviewController.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLink/CascLiveLinkPreviewController.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Source/ThirdParty/CascLiveLink/Private/CascLiveLinkSourceFactory.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLink/CascLiveLinkSourceFactory.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLink/CascLiveLinkSourceFactory.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Source/ThirdParty/CascLiveLink/Private/SCascLiveLinkSourceFactory.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLink/SCascLiveLinkSourceFactory.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Plugins/Marketplace/CascLiveLink/Intermediate/Build/Win64/x64/UnrealEditor/Development/CascLiveLink/SCascLiveLinkSourceFactory.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/BotanicusAnimEditor/BotanicusAnimNodes.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/BotanicusAnimEditor/BotanicusAnimNodes.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/BotanicusAnimEditor/BotanicusAnimNodes.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Audio/BotanicusAudioCatalog.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusAudioCatalog.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusAudioCatalog.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Audio/BotanicusAudioRelay.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusAudioRelay.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusAudioRelay.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Audio/BotanicusAudioTests.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusAudioTests.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusAudioTests.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Audio/BotanicusAudioValidation.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusAudioValidation.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusAudioValidation.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Audio/BotanicusAudioWorldSubsystem.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusAudioWorldSubsystem.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusAudioWorldSubsystem.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Audio/BotanicusSurfaceContactAudio.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusSurfaceContactAudio.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusSurfaceContactAudio.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Botanicus.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/Botanicus.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/Botanicus.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusCameraManager.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCameraManager.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCameraManager.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusCameraManagerEffects.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCameraManagerEffects.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCameraManagerEffects.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusCharacter.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCharacter.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCharacter.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusCharacterEmoteCamera.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCharacterEmoteCamera.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCharacterEmoteCamera.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusCharacterEmotes.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCharacterEmotes.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCharacterEmotes.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusCharacterFlashlight.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCharacterFlashlight.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCharacterFlashlight.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusCharacterHeldItems.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCharacterHeldItems.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCharacterHeldItems.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusCharacterInteractions.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCharacterInteractions.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCharacterInteractions.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusGameMode.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusGameMode.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusGameMode.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusGameModeBook.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusGameModeBook.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusGameModeBook.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusGameState.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusGameState.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusGameState.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusLocalPlayer.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusLocalPlayer.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusLocalPlayer.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusPlayerController.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerController.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerController.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusPlayerControllerBook.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerControllerBook.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerControllerBook.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusPlayerControllerCheckout.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerControllerCheckout.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerControllerCheckout.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusPlayerControllerDeliveryBoard.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerControllerDeliveryBoard.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerControllerDeliveryBoard.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusPlayerControllerDeliveryPlatform.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerControllerDeliveryPlatform.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerControllerDeliveryPlatform.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusPlayerControllerEmotes.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerControllerEmotes.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerControllerEmotes.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusPlayerControllerFurniturePlacement.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerControllerFurniturePlacement.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerControllerFurniturePlacement.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusPlayerControllerHuntingProgression.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerControllerHuntingProgression.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerControllerHuntingProgression.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusPlayerControllerHuntingView.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerControllerHuntingView.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerControllerHuntingView.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusPlayerControllerMultiTool.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerControllerMultiTool.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerControllerMultiTool.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusPlayerControllerParcel.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerControllerParcel.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerControllerParcel.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusPlayerControllerRefill.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerControllerRefill.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerControllerRefill.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusPlayerControllerSalesShelves.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerControllerSalesShelves.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerControllerSalesShelves.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusPlayerControllerSoilStack.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerControllerSoilStack.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerControllerSoilStack.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusPlayerControllerVendor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerControllerVendor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerControllerVendor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusPlayerControllerWaterSources.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerControllerWaterSources.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlayerControllerWaterSources.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusRobotAnimInstance.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusRobotAnimInstance.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusRobotAnimInstance.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusRobotAnimInstanceCarry.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusRobotAnimInstanceCarry.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusRobotAnimInstanceCarry.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusRobotAnimInstanceEmotes.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusRobotAnimInstanceEmotes.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusRobotAnimInstanceEmotes.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/BotanicusRobotAnimInstanceInteraction.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusRobotAnimInstanceInteraction.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusRobotAnimInstanceInteraction.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Building/BotanicusCatalogBuildingActor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCatalogBuildingActor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCatalogBuildingActor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Building/BotanicusCommunicationDoorActor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCommunicationDoorActor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCommunicationDoorActor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Building/BotanicusElementalGreenhouseActor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusElementalGreenhouseActor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusElementalGreenhouseActor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Building/BotanicusPlacementSurfaceComponent.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlacementSurfaceComponent.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlacementSurfaceComponent.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Catalog/BotanicusBuildingCatalog.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusBuildingCatalog.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusBuildingCatalog.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Catalog/BotanicusBuildingCatalogSubsystem.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusBuildingCatalogSubsystem.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusBuildingCatalogSubsystem.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Catalog/BotanicusItemCatalog.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusItemCatalog.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusItemCatalog.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Catalog/BotanicusItemCatalogSubsystem.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusItemCatalogSubsystem.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusItemCatalogSubsystem.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Decoration/BotanicusBrokenFlowerPotActor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusBrokenFlowerPotActor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusBrokenFlowerPotActor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Deliveroohrooh/BotanicusDeliveryDrone.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryDrone.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryDrone.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Deliveroohrooh/BotanicusDeliveryOrderActors.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryOrderActors.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryOrderActors.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Deliveroohrooh/BotanicusDeliveryOrderBoard.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryOrderBoard.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryOrderBoard.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Deliveroohrooh/BotanicusDeliveryOrderGeneration.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryOrderGeneration.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryOrderGeneration.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Deliveroohrooh/BotanicusDeliveryOrderManager.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryOrderManager.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryOrderManager.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Deliveroohrooh/BotanicusDeliveryOrderPaper.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryOrderPaper.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryOrderPaper.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Deliveroohrooh/BotanicusDeliveryOrderPersistence.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryOrderPersistence.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryOrderPersistence.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Deliveroohrooh/BotanicusDeliveryOrderPigeon.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryOrderPigeon.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryOrderPigeon.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Deliveroohrooh/BotanicusDeliveryOrderSettings.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryOrderSettings.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryOrderSettings.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Deliveroohrooh/BotanicusDeliveryOrderShipment.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryOrderShipment.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryOrderShipment.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Deliveroohrooh/BotanicusDeliveryPickupZone.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryPickupZone.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryPickupZone.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Delivery/BotanicusBotanistBookActor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusBotanistBookActor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusBotanistBookActor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Delivery/BotanicusCartonLabel.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCartonLabel.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCartonLabel.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Delivery/BotanicusDeliveryParcelActor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryParcelActor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryParcelActor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Delivery/BotanicusDeliveryShip.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryShip.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryShip.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Delivery/BotanicusDeliveryZoneActor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryZoneActor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryZoneActor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Delivery/BotanicusDeliveryZoneProgression.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryZoneProgression.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryZoneProgression.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Delivery/BotanicusLargeEquipmentActor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusLargeEquipmentActor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusLargeEquipmentActor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Delivery/BotanicusParcelOpeningVisualActor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusParcelOpeningVisualActor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusParcelOpeningVisualActor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Delivery/BotanicusParcelPackagingSettings.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusParcelPackagingSettings.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusParcelPackagingSettings.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Delivery/BotanicusPlaceableItemActor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlaceableItemActor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlaceableItemActor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Delivery/BotanicusProgressionCourier.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusProgressionCourier.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusProgressionCourier.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Economy/BotanicusRefundZoneActor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusRefundZoneActor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusRefundZoneActor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Editor/BotanicusCarnivoreEscapeTests.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCarnivoreEscapeTests.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCarnivoreEscapeTests.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Editor/BotanicusCarnivoreTests.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCarnivoreTests.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCarnivoreTests.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Editor/BotanicusCashRegisterValidation.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCashRegisterValidation.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCashRegisterValidation.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Editor/BotanicusCommandWidgetBuilder.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCommandWidgetBuilder.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCommandWidgetBuilder.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Editor/BotanicusDeliveryShipValidation.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryShipValidation.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryShipValidation.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Editor/BotanicusEquipmentValidation.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusEquipmentValidation.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusEquipmentValidation.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Editor/BotanicusHuntingTests.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusHuntingTests.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusHuntingTests.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Editor/BotanicusJuiceAssetTools.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusJuiceAssetTools.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusJuiceAssetTools.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Editor/BotanicusJuiceValidation.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusJuiceValidation.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusJuiceValidation.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Editor/BotanicusNightValidation.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusNightValidation.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusNightValidation.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Editor/BotanicusNoctifloreValidation.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusNoctifloreValidation.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusNoctifloreValidation.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Editor/BotanicusPlacementValidation.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlacementValidation.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlacementValidation.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Editor/BotanicusPlantContextValidation.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlantContextValidation.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlantContextValidation.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Editor/BotanicusRefillValidation.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusRefillValidation.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusRefillValidation.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Editor/BotanicusSalesShelfValidation.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusSalesShelfValidation.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusSalesShelfValidation.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Editor/BotanicusSeedPacketTests.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusSeedPacketTests.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusSeedPacketTests.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Editor/BotanicusVendorValidation.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusVendorValidation.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusVendorValidation.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Environment/BotanicusAmbienceDirector.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusAmbienceDirector.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusAmbienceDirector.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Environment/BotanicusClandestineDoor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusClandestineDoor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusClandestineDoor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Environment/BotanicusClimateDeviceActor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusClimateDeviceActor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusClimateDeviceActor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Environment/BotanicusDayNightTests.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDayNightTests.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDayNightTests.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Environment/BotanicusEnvironmentSubsystem.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusEnvironmentSubsystem.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusEnvironmentSubsystem.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Environment/BotanicusPostProcessProfiles.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPostProcessProfiles.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPostProcessProfiles.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Environment/BotanicusSeasonSettings.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusSeasonSettings.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusSeasonSettings.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Gardening/BotanicusGardeningAnimInstance.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusGardeningAnimInstance.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusGardeningAnimInstance.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Gardening/BotanicusGardeningRobot.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusGardeningRobot.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusGardeningRobot.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Gardening/BotanicusGardeningRobotBase.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusGardeningRobotBase.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusGardeningRobotBase.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Gardening/BotanicusGardeningRobotPresentation.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusGardeningRobotPresentation.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusGardeningRobotPresentation.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Gardening/BotanicusGardeningRobotWhip.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusGardeningRobotWhip.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusGardeningRobotWhip.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Gardening/BotanicusGardeningSubsystem.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusGardeningSubsystem.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusGardeningSubsystem.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Gardening/BotanicusRobotAudioComponent.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusRobotAudioComponent.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusRobotAudioComponent.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Gardening/BotanicusRobotBatteryWidget.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusRobotBatteryWidget.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusRobotBatteryWidget.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Gardening/BotanicusRobotContactSurface.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusRobotContactSurface.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusRobotContactSurface.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Gardening/BotanicusRobotFaceComponent.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusRobotFaceComponent.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusRobotFaceComponent.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Gardening/BotanicusRobotVoice.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusRobotVoice.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusRobotVoice.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Growing/BotanicusAutomaticWatering.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusAutomaticWatering.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusAutomaticWatering.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Growing/BotanicusCarnivore.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCarnivore.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCarnivore.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Growing/BotanicusCarnivoreBlockout.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCarnivoreBlockout.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCarnivoreBlockout.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Growing/BotanicusCarnivoreMobile.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCarnivoreMobile.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCarnivoreMobile.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Growing/BotanicusCarnivorePrototype.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCarnivorePrototype.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCarnivorePrototype.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Growing/BotanicusMultiPlantPotActor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusMultiPlantPotActor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusMultiPlantPotActor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Growing/BotanicusPlantCatalog.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlantCatalog.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlantCatalog.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Growing/BotanicusPlantCompatibility.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlantCompatibility.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlantCompatibility.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Growing/BotanicusPlantPotActor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlantPotActor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlantPotActor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Growing/BotanicusPlantPotCarnivore.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlantPotCarnivore.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlantPotCarnivore.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Growing/BotanicusPlantSubsystem.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlantSubsystem.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlantSubsystem.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Growing/BotanicusWaterReserveActor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusWaterReserveActor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusWaterReserveActor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Growing/BotanicusWaterSource.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusWaterSource.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusWaterSource.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Growing/BotanicusWateringCanActor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusWateringCanActor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusWateringCanActor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Hunting/BotanicusHuntingProgressionActors.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusHuntingProgressionActors.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusHuntingProgressionActors.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Hunting/BotanicusHuntingRifle.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusHuntingRifle.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusHuntingRifle.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Hunting/BotanicusHuntingRifleFirstPerson.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusHuntingRifleFirstPerson.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusHuntingRifleFirstPerson.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Hunting/BotanicusPigeon.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPigeon.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPigeon.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Hunting/BotanicusPigeonHitFeedback.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPigeonHitFeedback.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPigeonHitFeedback.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Hunting/BotanicusPigeonHunting.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPigeonHunting.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPigeonHunting.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Hunting/BotanicusSlingshot.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusSlingshot.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusSlingshot.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Hunting/BotanicusSlingshotStone.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusSlingshotStone.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusSlingshotStone.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/IllegalTrade/BotanicusIllegalCustomerCharacter.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusIllegalCustomerCharacter.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusIllegalCustomerCharacter.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/IllegalTrade/BotanicusIllegalCustomerSpawnPoint.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusIllegalCustomerSpawnPoint.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusIllegalCustomerSpawnPoint.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/IllegalTrade/BotanicusIllegalPlanterActor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusIllegalPlanterActor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusIllegalPlanterActor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/IllegalTrade/BotanicusIllegalTradeManager.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusIllegalTradeManager.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusIllegalTradeManager.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/IllegalTrade/BotanicusIllegalTradeSettings.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusIllegalTradeSettings.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusIllegalTradeSettings.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/IllegalTrade/BotanicusIllegalTradeTests.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusIllegalTradeTests.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusIllegalTradeTests.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Interaction/BotanicusInteractableActor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusInteractableActor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusInteractableActor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Interaction/BotanicusInteractionComponent.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusInteractionComponent.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusInteractionComponent.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Interaction/BotanicusInteractionHighlightComponent.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusInteractionHighlightComponent.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusInteractionHighlightComponent.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Online/BotanicusMultiplayerSubsystem.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusMultiplayerSubsystem.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusMultiplayerSubsystem.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Path/BotanicusPathActor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPathActor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPathActor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Path/BotanicusRoadNetwork.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusRoadNetwork.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusRoadNetwork.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Ping/BotanicusPingMarker.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPingMarker.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPingMarker.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Preparation/BotanicusComputerActor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusComputerActor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusComputerActor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Preparation/BotanicusPreparationWorkbenchActor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPreparationWorkbenchActor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPreparationWorkbenchActor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Preparation/BotanicusTerminalEyesComponent.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusTerminalEyesComponent.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusTerminalEyesComponent.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Preparation/BotanicusWorkSurfaceActor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusWorkSurfaceActor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusWorkSurfaceActor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Presentation/BotanicusEmoteCatalog.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusEmoteCatalog.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusEmoteCatalog.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Presentation/BotanicusEmoteMotion.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusEmoteMotion.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusEmoteMotion.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Presentation/BotanicusHeldItemComponent.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusHeldItemComponent.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusHeldItemComponent.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Presentation/BotanicusRobotFingers.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusRobotFingers.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusRobotFingers.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Presentation/BotanicusRobotGrounding.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusRobotGrounding.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusRobotGrounding.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Progression/BotanicusUpgradeShopWidget.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusUpgradeShopWidget.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusUpgradeShopWidget.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Progression/BotanicusUpgradeVendor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusUpgradeVendor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusUpgradeVendor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Progression/BotanicusVendorProgression.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusVendorProgression.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusVendorProgression.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/QuickBar/BotanicusQuickBarComponent.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusQuickBarComponent.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusQuickBarComponent.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Sales/BotanicusCashRegisterActor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCashRegisterActor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCashRegisterActor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Sales/BotanicusCashRegisterCheckout.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCashRegisterCheckout.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCashRegisterCheckout.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Sales/BotanicusCommercialCarnivore.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCommercialCarnivore.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCommercialCarnivore.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Sales/BotanicusSalePotActor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusSalePotActor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusSalePotActor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Sales/BotanicusSalesDisplayActor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusSalesDisplayActor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusSalesDisplayActor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Sales/BotanicusSalesShelfActor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusSalesShelfActor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusSalesShelfActor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Sales/BotanicusSelfCheckoutActor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusSelfCheckoutActor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusSelfCheckoutActor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Sales/Checkout/BotanicusCheckoutScanner.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCheckoutScanner.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCheckoutScanner.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Sales/Checkout/BotanicusCheckoutSettings.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCheckoutSettings.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCheckoutSettings.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Sales/Checkout/BotanicusPaymentCoins.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPaymentCoins.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPaymentCoins.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Storage/BotanicusStorageShelfActor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusStorageShelfActor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusStorageShelfActor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Tools/BotanicusMultiToolActor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusMultiToolActor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusMultiToolActor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Tools/BotanicusMultiToolComponent.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusMultiToolComponent.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusMultiToolComponent.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusBotanistNotebookWidget.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusBotanistNotebookWidget.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusBotanistNotebookWidget.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusCarryProgressWidget.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCarryProgressWidget.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCarryProgressWidget.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusClimateDeviceControlWidget.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusClimateDeviceControlWidget.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusClimateDeviceControlWidget.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusClockWidget.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusClockWidget.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusClockWidget.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusCommandPanelSettings.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCommandPanelSettings.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCommandPanelSettings.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusCrosshairWidget.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCrosshairWidget.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCrosshairWidget.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusDaySummaryWidget.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDaySummaryWidget.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDaySummaryWidget.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusDeliveryOrderPaperWidget.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryOrderPaperWidget.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDeliveryOrderPaperWidget.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusDevelopmentPanelWidget.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDevelopmentPanelWidget.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusDevelopmentPanelWidget.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusGraphicsSettingsLayout.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusGraphicsSettingsLayout.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusGraphicsSettingsLayout.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusGraphicsSettingsWidget.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusGraphicsSettingsWidget.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusGraphicsSettingsWidget.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusHudEditorLibrary.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusHudEditorLibrary.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusHudEditorLibrary.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusHudLayoutWidget.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusHudLayoutWidget.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusHudLayoutWidget.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusHudMessageWidget.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusHudMessageWidget.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusHudMessageWidget.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusIllegalOrderWidget.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusIllegalOrderWidget.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusIllegalOrderWidget.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusInteractionHudTests.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusInteractionHudTests.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusInteractionHudTests.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusInteractionTargetWidget.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusInteractionTargetWidget.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusInteractionTargetWidget.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusNotebookBoldDecorator.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusNotebookBoldDecorator.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusNotebookBoldDecorator.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusOrderCatalogIndex.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusOrderCatalogIndex.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusOrderCatalogIndex.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusOrderCatalogTests.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusOrderCatalogTests.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusOrderCatalogTests.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusOrderCatalogWidget.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusOrderCatalogWidget.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusOrderCatalogWidget.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusOutdoorEnvironmentWidget.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusOutdoorEnvironmentWidget.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusOutdoorEnvironmentWidget.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusPlantContextSubsystem.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlantContextSubsystem.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlantContextSubsystem.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusPlantEnvironmentAlertWidget.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlantEnvironmentAlertWidget.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlantEnvironmentAlertWidget.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusPlantEnvironmentDebugWidget.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlantEnvironmentDebugWidget.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlantEnvironmentDebugWidget.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusPlantGrowthWidget.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlantGrowthWidget.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlantGrowthWidget.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusPlantInspectionWidget.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlantInspectionWidget.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlantInspectionWidget.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusQuickBarWidget.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusQuickBarWidget.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusQuickBarWidget.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusRadialEmoteMenu.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusRadialEmoteMenu.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusRadialEmoteMenu.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusReputationWidget.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusReputationWidget.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusReputationWidget.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusSalesDisplayEmptyWidget.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusSalesDisplayEmptyWidget.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusSalesDisplayEmptyWidget.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusSalesDisplayOccupiedWidget.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusSalesDisplayOccupiedWidget.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusSalesDisplayOccupiedWidget.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusSharedFundsWidget.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusSharedFundsWidget.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusSharedFundsWidget.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusShopObjectivesWidget.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusShopObjectivesWidget.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusShopObjectivesWidget.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusStorageQuantityWidget.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusStorageQuantityWidget.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusStorageQuantityWidget.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusThrowPowerWidget.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusThrowPowerWidget.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusThrowPowerWidget.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusVisitorSpeechBubbleWidget.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusVisitorSpeechBubbleWidget.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusVisitorSpeechBubbleWidget.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/UI/BotanicusWorkbenchUpgradeWidget.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusWorkbenchUpgradeWidget.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusWorkbenchUpgradeWidget.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Visitors/BotanicusVisitorCharacter.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusVisitorCharacter.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusVisitorCharacter.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Visitors/BotanicusVisitorManager.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusVisitorManager.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusVisitorManager.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Visitors/BotanicusVisitorManagerShuttles.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusVisitorManagerShuttles.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusVisitorManagerShuttles.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Visitors/BotanicusVisitorManagerStreet.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusVisitorManagerStreet.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusVisitorManagerStreet.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Visitors/BotanicusVisitorMeshComponent.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusVisitorMeshComponent.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusVisitorMeshComponent.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Visitors/BotanicusVisitorShuttle.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusVisitorShuttle.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusVisitorShuttle.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Visitors/BotanicusVisitorStreet.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusVisitorStreet.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusVisitorStreet.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Visitors/BotanicusVisitorZoneActor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusVisitorZoneActor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusVisitorZoneActor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Visuals/BotanicusCartoonWorldSubsystem.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCartoonWorldSubsystem.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCartoonWorldSubsystem.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Visuals/BotanicusCheckoutJuice.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCheckoutJuice.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusCheckoutJuice.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Visuals/BotanicusJuiceRelay.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusJuiceRelay.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusJuiceRelay.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Visuals/BotanicusJuiceSettings.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusJuiceSettings.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusJuiceSettings.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Visuals/BotanicusJuiceWorldSubsystem.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusJuiceWorldSubsystem.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusJuiceWorldSubsystem.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Visuals/BotanicusNoctifloreJuice.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusNoctifloreJuice.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusNoctifloreJuice.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Visuals/BotanicusNoctifloreSettings.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusNoctifloreSettings.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusNoctifloreSettings.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Visuals/BotanicusPickupJuice.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPickupJuice.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPickupJuice.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Visuals/BotanicusPlacementJuice.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlacementJuice.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlacementJuice.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Visuals/BotanicusPlacementJuiceSettings.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlacementJuiceSettings.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPlacementJuiceSettings.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Visuals/BotanicusPotSoilVisualActor.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPotSoilVisualActor.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusPotSoilVisualActor.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Visuals/BotanicusReservoirVisualComponent.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusReservoirVisualComponent.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusReservoirVisualComponent.cpp.obj"
+	},
+	{
+		"file": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Source/Botanicus/Visuals/BotanicusSoilPourComponent.cpp",
+		"command": "\"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe\" @\"C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusSoilPourComponent.cpp.obj.rsp\" ",
+		"directory": "C:/Program Files/Epic Games/UE_5.8/Engine/Source",
+		"output": "C:/Users/quent/Documents/repos/Botanicus/Botanicus/Intermediate/Build/Win64/x64/UnrealEditor/Development/Botanicus/BotanicusSoilPourComponent.cpp.obj"
+	}
+]
