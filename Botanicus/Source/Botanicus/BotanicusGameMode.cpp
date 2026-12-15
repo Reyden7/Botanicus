@@ -1,6 +1,10 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "BotanicusGameMode.h"
+#include "Components/CapsuleComponent.h"
+#include "Engine/PlayerStartPIE.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerStart.h"
 #include "Growing/BotanicusCarnivorePrototype.h"
 #include "Growing/BotanicusPlantSubsystem.h"
@@ -27,6 +31,8 @@
 #include "Growing/BotanicusPlantPotActor.h"
 #include "Growing/BotanicusMultiPlantPotActor.h"
 #include "Growing/BotanicusWateringCanActor.h"
+#include "Growing/BotanicusWaterSource.h"
+#include "Growing/BotanicusWaterReserveActor.h"
 #include "IllegalTrade/BotanicusIllegalPlanterActor.h"
 #include "IllegalTrade/BotanicusIllegalTradeManager.h"
 #include "Sales/BotanicusSalesDisplayActor.h"
@@ -121,9 +127,11 @@ void ABotanicusGameMode::BeginPlay()
 	if (HasAuthority())
 	{
 		WorldTeardownHandle = FWorldDelegates::OnWorldBeginTearDown.AddUObject(this, &ABotanicusGameMode::SaveBeforeWorldTeardown);
-		LoadAutosave();
+		const bool bLoadedAutosave = LoadAutosave();
 		InitializeSharedEconomy();
 		RestoreWorldState();
+		if (!bLoadedAutosave)
+			SpawnStarterBucket();
 		if (UWorld* World = GetWorld())
 		{
 			auto* DeliveryOrders = ABotanicusDeliveryOrderManager::Find(World);
@@ -521,7 +529,8 @@ void ABotanicusGameMode::TryGrantCarnivoreRifle(APlayerController* EligiblePlaye
 	auto* Shop = GetGameState<ABotanicusGameState>();
 	auto* Hunter = EligiblePlayer ? Cast<ABotanicusCharacter>(EligiblePlayer->GetPawn()) : nullptr;
 	auto* Inventory = Hunter ? Hunter->GetQuickBarComponent() : nullptr;
-	if (!HasAuthority() || !bAutosaveReady || !Shop || !Inventory || Shop->HasGrantedCarnivoreRifle() ||
+	if (!HasAuthority() || !BotanicusCarnivorePrototype::IsValidationWorld(GetWorld()) ||
+		!bAutosaveReady || !Shop || !Inventory || Shop->HasGrantedCarnivoreRifle() ||
 		!UBotanicusPlantSubsystem::AreCarnivoresUnlocked(GetWorld(), false))
 		return;
 
@@ -572,10 +581,14 @@ APawn* ABotanicusGameMode::SpawnDefaultPawnAtTransform_Implementation(AControlle
 void ABotanicusGameMode::RestartPlayer(AController* NewPlayer)
 {
 	Super::RestartPlayer(NewPlayer);
+	RestoreRestartedPlayer(NewPlayer, true);
+}
 
+void ABotanicusGameMode::RestoreRestartedPlayer(AController* NewPlayer, bool bRestorePosition)
+{
 	if (HasAuthority())
 	{
-		RestorePlayerInventory(NewPlayer);
+		RestorePlayerInventory(NewPlayer, bRestorePosition);
 		if (auto* Orders = ABotanicusDeliveryOrderManager::Find(GetWorld()))
 			Orders->RestorePaperHolder(NewPlayer);
 		RestorePlayerEconomy(NewPlayer);
@@ -586,6 +599,97 @@ void ABotanicusGameMode::RestartPlayer(AController* NewPlayer)
 			EnsureStarterFixtures(NewPlayer);
 		}
 	}
+}
+
+bool ABotanicusGameMode::ResetPlayerPosition(APlayerController& Player)
+{
+	UWorld* World = GetWorld();
+	if (!HasAuthority() || !World)
+		return false;
+
+	APawn* Pawn = Player.GetPawn();
+	ACharacter* Character = Cast<ACharacter>(Pawn);
+	const UClass* PawnClass = GetDefaultPawnClassForController(&Player);
+	const ACharacter* CharacterTemplate = Character;
+	if (!Pawn && PawnClass)
+		CharacterTemplate = Cast<ACharacter>(PawnClass->GetDefaultObject());
+	if (!CharacterTemplate)
+		return false;
+
+	const UCapsuleComponent* Capsule = CharacterTemplate->GetCapsuleComponent();
+	const UCharacterMovementComponent* Movement = CharacterTemplate->GetCharacterMovement();
+	const float Radius = Capsule->GetScaledCapsuleRadius();
+	const float HalfHeight = Capsule->GetScaledCapsuleHalfHeight();
+	const float Spacing = 2.f * Radius + 35.f;
+	const FCollisionShape Shape = FCollisionShape::MakeCapsule(Radius, HalfHeight);
+	const FCollisionResponseParams Responses(Capsule->GetCollisionResponseToChannels());
+	const FCollisionQueryParams Query(SCENE_QUERY_STAT(BotanicusResetPlayerPosition), false, Pawn);
+	const FCollisionObjectQueryParams GroundObjects(ECC_WorldStatic);
+	const FVector Offsets[] = {
+		FVector::ZeroVector, FVector::ForwardVector, FVector::BackwardVector,
+		FVector::RightVector, FVector::LeftVector, FVector(1, 1, 0), FVector(1, -1, 0),
+		FVector(-1, 1, 0), FVector(-1, -1, 0)
+	};
+	const auto TryAroundStart = [&](const AActor& Start)
+	{
+		const FRotator Rotation(0.f, Start.GetActorRotation().Yaw, 0.f);
+		for (const FVector& Offset : Offsets)
+		{
+			const FVector Point = Start.GetActorLocation() + Rotation.RotateVector(Offset * Spacing);
+			FHitResult Floor;
+			if (!World->LineTraceSingleByObjectType(Floor, Point + FVector(0, 0, 200),
+				Point - FVector(0, 0, 350), GroundObjects, Query) || !Movement->IsWalkable(Floor))
+			{
+				continue;
+			}
+
+			const FVector Destination = Floor.ImpactPoint + FVector(0, 0, HalfHeight + 4.f);
+			if (World->OverlapBlockingTestByChannel(Destination, FQuat::Identity,
+				Capsule->GetCollisionObjectType(), Shape, Query, Responses))
+			{
+				continue;
+			}
+
+			if (Character)
+			{
+				if (!Character->TeleportTo(Destination, Rotation))
+					continue;
+
+				UCharacterMovementComponent* CharacterMovement = Character->GetCharacterMovement();
+				Character->ConsumeMovementInputVector();
+				CharacterMovement->StopMovementImmediately();
+				CharacterMovement->ClearAccumulatedForces();
+				CharacterMovement->SetMovementMode(MOVE_Falling);
+				CharacterMovement->ForceClientAdjustment();
+				Character->ForceNetUpdate();
+				Player.SetControlRotation(Rotation);
+				if (!Player.IsLocalPlayerController())
+					Player.ClientSetLocation(Character->GetActorLocation(), Rotation);
+			}
+			else
+			{
+				RestartPlayerAtTransform(&Player, FTransform(Rotation, Destination));
+				if (!IsValid(Player.GetPawn()))
+					continue;
+
+				RestoreRestartedPlayer(&Player, false);
+			}
+
+			ScheduleInventoryAutosave();
+			return true;
+		}
+		return false;
+	};
+
+	// Prefer the map's start to the temporary "Play From Here" location.
+	for (TActorIterator<APlayerStart> It(World); It; ++It)
+	{
+		if (!It->IsA<APlayerStartPIE>() && TryAroundStart(**It))
+			return true;
+	}
+
+	const AActor* Start = FindPlayerStart(&Player);
+	return Start && TryAroundStart(*Start);
 }
 
 void ABotanicusGameMode::Logout(AController* Exiting)
@@ -667,6 +771,7 @@ bool ABotanicusGameMode::BotanicusSaveNow()
 		CurrentSaveGame->bGrantedCarnivoreRifle = BotanicusGameState->HasGrantedCarnivoreRifle();
 		CurrentSaveGame->SharedFunds =
 			BotanicusGameState->GetSharedFunds();
+		CurrentSaveGame->VendorProgression = BotanicusGameState->GetVendorProgression();
 		CurrentSaveGame->MainShopLevel =
 			BotanicusGameState->GetMainShopLevel();
 		CurrentSaveGame->bMainShopOpen =
@@ -832,6 +937,9 @@ bool ABotanicusGameMode::BotanicusSaveNow()
 		 ItemIt;
 		 ++ItemIt)
 	{
+		// The level owns the lake and the scattered starter stones.
+		if (ItemIt->ActorHasTag(TEXT("BotanicusUpgradeDistrict")))
+			continue;
 		if ((ItemIt->IsA<ABotanicusHuntingRifle>() || ItemIt->IsA<ABotanicusMeatBlockout>()) && !ItemIt->GetIsReplicated())
 			continue;
 		if (const auto* Rifle = Cast<ABotanicusHuntingRifle>(*ItemIt); Rifle && Rifle->IsValidationPickup())
@@ -951,6 +1059,12 @@ bool ABotanicusGameMode::BotanicusSaveNow()
 				SalesDisplay->GetDisplayedPotItemKey();
 		}
         else if(const auto* Shelf=Cast<ABotanicusSalesShelfActor>(*ItemIt))SavedItem.SalesShelfSlots=Shelf->CaptureSlots();
+		else if (const auto* Reserve = Cast<ABotanicusWaterReserveActor>(*ItemIt))
+		{
+			SavedItem.ReserveStoredWater = Reserve->GetStoredWater();
+			SavedItem.bReserveLakeHose = Reserve->HasLakeHose();
+			SavedItem.ReserveHoseEnd = Reserve->GetLakeHoseEnd();
+		}
 		else if (const ABotanicusWateringCanActor* WateringCan =
 			Cast<ABotanicusWateringCanActor>(*ItemIt))
 		{
@@ -1090,7 +1204,7 @@ FString ABotanicusGameMode::GetPlayerSaveKey(
 	return Controller->GetName();
 }
 
-void ABotanicusGameMode::LoadAutosave()
+bool ABotanicusGameMode::LoadAutosave()
 {
 	const FString SlotName = GetAutosaveSlotName();
 	CurrentSaveGame =
@@ -1108,7 +1222,7 @@ void ABotanicusGameMode::LoadAutosave()
 			Display,
 			TEXT("No Botanicus autosave found for slot '%s'; starting fresh."),
 			*SlotName);
-		return;
+		return false;
 	}
 
 	UE_LOG(
@@ -1122,6 +1236,40 @@ void ABotanicusGameMode::LoadAutosave()
 		CurrentSaveGame->PlayerEconomies.Num(),
 		CurrentSaveGame->Paths.Num(),
 		CurrentSaveGame->WorldItems.Num());
+	return true;
+}
+
+void ABotanicusGameMode::SpawnStarterBucket()
+{
+	UWorld* World = GetWorld();
+	for (TActorIterator<ABotanicusWaterSource> It(World); It; ++It)
+	{
+		if (!It->IsLake())
+			continue;
+
+		FVector Center, Extent;
+		It->GetActorBounds(true, Center, Extent);
+		// Use the approach from the nursery, outside the water and within reach of the shore.
+		const FVector Shore = Center - FVector(Extent.X + 75.f, 0.f, 0.f);
+		const FCollisionQueryParams Query(SCENE_QUERY_STAT(StarterBucketShore), false, *It);
+		FHitResult Floor;
+		if (!World->LineTraceSingleByChannel(Floor, Shore + FVector(0,0,100), Shore - FVector(0,0,150),
+			ECC_Visibility, Query) || Floor.ImpactNormal.Z < .7f)
+		{
+			continue;
+		}
+
+		FActorSpawnParameters Spawn;
+		Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		auto* Bucket = World->SpawnActor<ABotanicusWateringCanActor>(Floor.ImpactPoint, FRotator::ZeroRotator, Spawn);
+		if (Bucket)
+		{
+			Bucket->InitializePlacedItem(TEXT("WaterBucket"));
+			Bucket->RestoreWaterLevel(0.f);
+			Bucket->SetActorLocation(Floor.ImpactPoint + FVector(0,0,Bucket->GetPlacementPivotToBottomOffset() + 1.f));
+		}
+		return;
+	}
 }
 
 void ABotanicusGameMode::InitializeSharedEconomy()
@@ -1176,6 +1324,7 @@ void ABotanicusGameMode::InitializeSharedEconomy()
 	}
 
 	BotanicusGameState->InitializeSharedFunds(RestoredSharedFunds);
+	BotanicusGameState->RestoreVendorProgression(CurrentSaveGame->VendorProgression);
 	BotanicusGameState->InitializeMainShopProgression(
 		CurrentSaveGame->SaveVersion >= 12
 			? CurrentSaveGame->MainShopLevel
@@ -1313,7 +1462,8 @@ void ABotanicusGameMode::RestoreWorldState()
 	{
 		if (const auto* Rifle = Cast<ABotanicusHuntingRifle>(*ItemIt); Rifle && Rifle->IsValidationPickup())
 			continue;
-		ExistingWorldItems.Add(*ItemIt);
+		if (!ItemIt->ActorHasTag(TEXT("BotanicusUpgradeDistrict")))
+			ExistingWorldItems.Add(*ItemIt);
 	}
 	for (AActor* ExistingWorldItem : ExistingWorldItems)
 	{
@@ -1606,6 +1756,10 @@ void ABotanicusGameMode::RestoreWorldState()
                 SalesDisplay->RestoreSaleLotId(SavedItem.SaleLotId);SalesDisplay->RestoreDisplayedPotInstanceId(SavedItem.DisplayedPotInstanceId);
 			}
             else if(auto* Shelf=Cast<ABotanicusSalesShelfActor>(PlacedItem))Shelf->RestoreSlots(SavedItem.SalesShelfSlots);
+			else if (auto* Reserve = Cast<ABotanicusWaterReserveActor>(PlacedItem))
+			{
+				Reserve->RestoreSupply(SavedItem.ReserveStoredWater, SavedItem.bReserveLakeHose, SavedItem.ReserveHoseEnd);
+			}
 			else if (ABotanicusWateringCanActor* WateringCan =
 				Cast<ABotanicusWateringCanActor>(PlacedItem))
 			{
@@ -1859,7 +2013,7 @@ void ABotanicusGameMode::CapturePlayerInventory(
 			: TEXT("none"));
 }
 
-void ABotanicusGameMode::RestorePlayerInventory(AController* Controller)
+void ABotanicusGameMode::RestorePlayerInventory(AController* Controller, bool bRestorePosition)
 {
 	if (!CurrentSaveGame || !Controller)
 	{
@@ -1887,7 +2041,7 @@ void ABotanicusGameMode::RestorePlayerInventory(AController* Controller)
 		GrantStarterMultiTool();
 		return;
 	}
-	if (SavedInventory->bHasPawnTransform)
+	if (bRestorePosition && SavedInventory->bHasPawnTransform)
 	{
 		Character->SetActorTransform(
 			SavedInventory->PawnTransform,
@@ -1998,6 +2152,7 @@ void ABotanicusGameMode::CapturePlayerEconomy(
 			SavedEconomy->PendingOrders.AddDefaulted_GetRef();
 		SavedOrder.OrderId = PendingOrder.OrderId;
 		SavedOrder.ItemKey = PendingOrder.ItemKey;
+		SavedOrder.DeliveryTier = PendingOrder.DeliveryTier;
 		SavedOrder.Quantity = FMath::Max(1, PendingOrder.Quantity);
 		SavedOrder.ChargedPrice =
 			FMath::Max(0, PendingOrder.ChargedPrice);
@@ -2067,6 +2222,7 @@ void ABotanicusGameMode::RestorePlayerEconomy(
 				RestoredOrders.AddDefaulted_GetRef();
 			RestoredOrder.OrderId = SavedOrder.OrderId;
 			RestoredOrder.ItemKey = SavedOrder.ItemKey;
+			RestoredOrder.DeliveryTier = SavedOrder.DeliveryTier;
 			RestoredOrder.Quantity = SavedOrder.Quantity;
 			RestoredOrder.ChargedPrice = SavedOrder.ChargedPrice;
 			// RestoreCatalogOrderState interprets this field as duration.

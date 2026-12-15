@@ -12,6 +12,7 @@
 #include "Sales/BotanicusSalesDisplayActor.h"
 #include "Sales/BotanicusSelfCheckoutActor.h"
 #include "Visitors/BotanicusVisitorCharacter.h"
+#include "Visitors/BotanicusVisitorShuttle.h"
 #include "Visitors/BotanicusVisitorZoneActor.h"
 
 ABotanicusVisitorManager::ABotanicusVisitorManager()
@@ -19,6 +20,7 @@ ABotanicusVisitorManager::ABotanicusVisitorManager()
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.TickInterval = 0.25f;
 	bReplicates = false;
+	ShuttleMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(ABotanicusVisitorShuttle::GetDefaultMeshPath()));
 }
 
 void ABotanicusVisitorManager::Tick(float DeltaSeconds)
@@ -32,7 +34,9 @@ void ABotanicusVisitorManager::Tick(float DeltaSeconds)
 	if (!IsShopOpen())
 	{
 		SendAllVisitorsHome();
-		SpawnRemaining = 0.5f;
+		UpdateStreetCar(DeltaSeconds, false, {}, INDEX_NONE, {}, {});
+		UpdateShuttles(DeltaSeconds, false, {}, INDEX_NONE, {}, {});
+		SpawnRemaining = 7.f;
 		AdmissionRemaining = 0.0f;
 		return;
 	}
@@ -48,11 +52,16 @@ void ABotanicusVisitorManager::Tick(float DeltaSeconds)
 			VisitorCircuit,
 			CheckoutWaypointIndex,
 			ArrivalRoute,
-			DirectReturnRoute))
+			DirectReturnRoute) || ArrivalRoute.Num() < 2 || DirectReturnRoute.Num() < 2)
 	{
+		UpdateStreetCar(DeltaSeconds, false, {}, INDEX_NONE, {}, {});
+		UpdateShuttles(DeltaSeconds, false, {}, INDEX_NONE, {}, {});
 		return;
 	}
 
+	const int32 PendingPassengers = UpdateShuttles(DeltaSeconds, true, VisitorCircuit, CheckoutWaypointIndex,
+		ArrivalRoute, DirectReturnRoute) + UpdateStreetCar(DeltaSeconds, true, VisitorCircuit, CheckoutWaypointIndex,
+		ArrivalRoute, DirectReturnRoute);
 	WaitingVisitors.RemoveAll(
 		[](const TWeakObjectPtr<ABotanicusVisitorCharacter>& Visitor)
 		{
@@ -96,19 +105,14 @@ void ABotanicusVisitorManager::Tick(float DeltaSeconds)
 		VisitorCircuit,
 		CheckoutWaypointIndex);
 
-	if (SpawnRemaining <= 0.0f &&
-		TotalVisitorCount < GetTargetVisitorPopulation())
+	const int32 AvailableCapacity = GetTargetVisitorPopulation() - TotalVisitorCount - PendingPassengers;
+	if (SpawnRemaining <= 0.f && AvailableCapacity > 0)
 	{
-		SpawnQueuedVisitor(
-			VisitorCircuit,
-			CheckoutWaypointIndex,
-			ArrivalRoute,
-			DirectReturnRoute);
-		SpawnRemaining =
-			FMath::FRandRange(
-				VisitorSpawnInterval * 0.7f,
-				VisitorSpawnInterval * 1.35f) *
-			GetReputationSpawnMultiplier();
+		const bool bStarted = TryStartVisitorArrival(VisitorCircuit, CheckoutWaypointIndex,
+			ArrivalRoute, DirectReturnRoute, AvailableCapacity);
+		SpawnRemaining = bStarted
+			? FMath::Max(15.f, ShuttleArrivalInterval * FMath::FRandRange(.70f, 1.35f) * GetReputationSpawnMultiplier())
+			: FMath::FRandRange(3.f, 6.f);
 	}
 }
 
@@ -382,23 +386,25 @@ bool ABotanicusVisitorManager::BuildVisitorCircuit(
 			CandidatePoints = MoveTemp(ConnectedRoute);
 		}
 
-		bool bHasReachedSalesArea = false;
+		int32 CandidateSalesIndex = INDEX_NONE;
 		int32 CandidateCheckoutIndex = INDEX_NONE;
 		for (int32 PointIndex = 1;
 			 PointIndex < CandidatePoints.Num();
 			 ++PointIndex)
 		{
 			FVector SalesCrossingPoint;
-			if (FindZonePointOnSegment(
+			if (CandidateSalesIndex == INDEX_NONE && FindZonePointOnSegment(
 					SalesZone,
 					CandidatePoints[PointIndex - 1],
 					CandidatePoints[PointIndex],
 					SalesCrossingPoint))
 			{
-				bHasReachedSalesArea = true;
+				if (!SalesZone->ContainsPoint2D(CandidatePoints[PointIndex]))
+					CandidatePoints.Insert(SalesCrossingPoint, PointIndex);
+				CandidateSalesIndex = PointIndex;
 			}
 			FVector CheckoutCrossingPoint;
-			if (bHasReachedSalesArea &&
+			if (CandidateSalesIndex != INDEX_NONE &&
 				FindZonePointOnSegment(
 					CheckoutZone,
 					CandidatePoints[PointIndex - 1],
@@ -420,7 +426,7 @@ bool ABotanicusVisitorManager::BuildVisitorCircuit(
 				break;
 			}
 		}
-		if (CandidateCheckoutIndex == INDEX_NONE)
+		if (CandidateCheckoutIndex <= CandidateSalesIndex || CandidateSalesIndex == INDEX_NONE)
 		{
 			continue;
 		}
@@ -500,6 +506,10 @@ bool ABotanicusVisitorManager::BuildVisitorCircuit(
 		if (CandidateLength > LongestRouteLength)
 		{
 			LongestRouteLength = CandidateLength;
+			OutArrivalRoute.Reset();
+			OutArrivalRoute.Append(CandidatePoints.GetData(), CandidateSalesIndex + 1);
+			OutDirectReturnRoute = OutArrivalRoute;
+			Algo::Reverse(OutDirectReturnRoute);
 			OutCircuit = MoveTemp(CandidatePoints);
 			OutCheckoutWaypointIndex = CandidateCheckoutIndex;
 		}
@@ -510,9 +520,10 @@ bool ABotanicusVisitorManager::BuildVisitorCircuit(
 		return false;
 	}
 
-	for (FVector& Point : OutCircuit)
+	for (TArray<FVector>* Route : {&OutCircuit, &OutArrivalRoute, &OutDirectReturnRoute})
 	{
-		Point.Z += 84.0f;
+		for (FVector& Point : *Route)
+			Point.Z += 84.0f;
 	}
 	return true;
 }
@@ -638,7 +649,7 @@ void ABotanicusVisitorManager::RefreshQueuePositions(
 		 QueueIndex < WaitingVisitors.Num();
 		 ++QueueIndex)
 	{
-		if (WaitingVisitors[QueueIndex].IsValid())
+		if (WaitingVisitors[QueueIndex].IsValid() && !WaitingVisitors[QueueIndex]->HasOutsideAccess())
 		{
 			FVector Destination;
 			if (QueueIndex < VisibleQueueLength || !ParkingZone)
@@ -812,18 +823,20 @@ void ABotanicusVisitorManager::RefreshCheckoutQueue(
 	}
 }
 
-void ABotanicusVisitorManager::SpawnQueuedVisitor(
+ABotanicusVisitorCharacter* ABotanicusVisitorManager::SpawnQueuedVisitor(
 	const TArray<FVector>& VisitorCircuit,
 	int32 CheckoutWaypointIndex,
 	const TArray<FVector>& ArrivalRoute,
-	const TArray<FVector>& DirectReturnRoute)
+	const TArray<FVector>& DirectReturnRoute,
+	const FVisitorOutsideAccess* OutsideAccess)
 {
 	UWorld* World = GetWorld();
 	if (!World ||
 		VisitorCircuit.Num() < 2 ||
-		!VisitorCircuit.IsValidIndex(CheckoutWaypointIndex))
+		!VisitorCircuit.IsValidIndex(CheckoutWaypointIndex) ||
+		ArrivalRoute.Num() < 2 || DirectReturnRoute.Num() < 2)
 	{
-		return;
+		return nullptr;
 	}
 
 	FVector QueueDirection =
@@ -838,7 +851,9 @@ void ABotanicusVisitorManager::SpawnQueuedVisitor(
 		VisitorCircuit[0] +
 		QueueDirection *
 			(110.0f + WaitingVisitors.Num() * 95.0f);
-	if (WaitingVisitors.Num() >= 6)
+	if (OutsideAccess)
+		QueueLocation = OutsideAccess->Queue;
+	else if (WaitingVisitors.Num() >= 6)
 	{
 		for (TActorIterator<ABotanicusVisitorZoneActor> ZoneIt(World);
 			 ZoneIt;
@@ -860,8 +875,9 @@ void ABotanicusVisitorManager::SpawnQueuedVisitor(
 	ABotanicusVisitorCharacter* Visitor =
 		World->SpawnActor<ABotanicusVisitorCharacter>(
 			ABotanicusVisitorCharacter::StaticClass(),
-			QueueLocation,
-			(VisitorCircuit[1] - VisitorCircuit[0]).Rotation(),
+			OutsideAccess ? OutsideAccess->Spawn : QueueLocation,
+			OutsideAccess ? (OutsideAccess->Queue - OutsideAccess->Spawn).GetSafeNormal2D().Rotation()
+				: (VisitorCircuit[1] - VisitorCircuit[0]).Rotation(),
 			SpawnParameters);
 	if (Visitor)
 	{
@@ -871,6 +887,10 @@ void ABotanicusVisitorManager::SpawnQueuedVisitor(
 			QueueLocation,
 			ArrivalRoute,
 			DirectReturnRoute);
+		if (OutsideAccess)
+			Visitor->SetOutsideAccess(OutsideAccess->Arrival, OutsideAccess->Boarding,
+				OutsideAccess->ParkingFront, OutsideAccess->FirstRoadPoint, OutsideAccess->bGroundAccess);
 		WaitingVisitors.Add(Visitor);
 	}
+	return Visitor;
 }

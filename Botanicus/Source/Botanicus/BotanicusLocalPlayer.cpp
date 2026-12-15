@@ -52,8 +52,12 @@ void UBotanicusLocalPlayer::LoadVisualPreferences()
 		GConfig->GetBool(*Section, TEXT("EmoteDepthOfField"), Preferences.bEmoteDepthOfField, GGameUserSettingsIni);
 		GConfig->GetFloat(*Section, TEXT("Sharpness"), Preferences.Sharpness, GGameUserSettingsIni);
 		GConfig->GetFloat(*Section, TEXT("GameplayEffects"), Preferences.GameplayEffects, GGameUserSettingsIni);
+		GConfig->GetFloat(*Section, TEXT("CelShadingStrength"), CelShadingStrength, GGameUserSettingsIni);
+		GConfig->GetFloat(*Section, TEXT("OutlineStrength"), OutlineStrength, GGameUserSettingsIni);
+		GConfig->GetFloat(*Section, TEXT("OutlineWidthMm"), OutlineWidthMm, GGameUserSettingsIni);
 	}
 	ApplyVisualPreferences(Preferences, false);
+	SetCartoonSettings(CelShadingStrength, OutlineStrength, OutlineWidthMm, false);
 }
 
 void UBotanicusLocalPlayer::ApplyVisualPreferences(const FBotanicusVisualPreferences& Preferences, bool bSave)
@@ -72,6 +76,21 @@ void UBotanicusLocalPlayer::ApplyVisualPreferences(const FBotanicusVisualPrefere
 	GConfig->SetBool(*Section, TEXT("EmoteDepthOfField"), VisualPreferences.bEmoteDepthOfField, GGameUserSettingsIni);
 	GConfig->SetFloat(*Section, TEXT("Sharpness"), VisualPreferences.Sharpness, GGameUserSettingsIni);
 	GConfig->SetFloat(*Section, TEXT("GameplayEffects"), VisualPreferences.GameplayEffects, GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
+}
+
+void UBotanicusLocalPlayer::SetCartoonSettings(float CelShading, float Outline, float WidthMm, bool bSave)
+{
+	CelShadingStrength = FMath::Clamp(CelShading, 0.f, 1.f);
+	OutlineStrength = FMath::Clamp(Outline, 0.f, 1.f);
+	OutlineWidthMm = FMath::Clamp(WidthMm, 0.f, MaxOutlineWidthMm);
+	if (!bSave || !GConfig)
+		return;
+
+	const FString Section = GetPreferencesSection();
+	GConfig->SetFloat(*Section, TEXT("CelShadingStrength"), CelShadingStrength, GGameUserSettingsIni);
+	GConfig->SetFloat(*Section, TEXT("OutlineStrength"), OutlineStrength, GGameUserSettingsIni);
+	GConfig->SetFloat(*Section, TEXT("OutlineWidthMm"), OutlineWidthMm, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 }
 

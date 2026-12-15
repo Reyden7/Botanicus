@@ -18,7 +18,7 @@ UENUM(BlueprintType)
 enum class EBotanicusPigeonState : uint8
 {
 	Flying, Gliding, Grounded, Hit, Despawning, Falling, Landed, Transforming,
-	Landing, TakingOff
+	Landing, TakingOff, Stunned
 };
 
 USTRUCT()
@@ -80,6 +80,7 @@ public:
 
 	void SetFlight(ABotanicusPigeonManager& Manager, const FBotanicusPigeonRoute& NewRoute);
 	bool IsHuntingTarget() const;
+	bool TryLandInTrap(const FVector& TrapGround);
 	bool TryStartHuntingFall(const FVector& StoneVelocity);
 	bool CaptureHuntingState(FBotanicusSavedHuntedPigeon& Saved) const;
 	void RestoreHuntingState(const FBotanicusSavedHuntedPigeon& Saved);
@@ -231,6 +232,8 @@ private:
 	FVector StopoverGround = FVector::ZeroVector;
 	double NextStopoverAt = 0.;
 	double TakeoffAt = 0.;
+	double TrapImmuneUntil = 0.;
+	bool bTrapLanding = false;
 	double StopoverProgress = 0.;
 	double StopoverDuration = 1.;
 	float WingAngle = 0.f;

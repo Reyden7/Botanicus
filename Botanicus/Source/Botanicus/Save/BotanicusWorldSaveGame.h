@@ -9,6 +9,7 @@
 #include "Deliveroohrooh/BotanicusDeliveryOrderTypes.h"
 #include "Growing/BotanicusPlantCatalog.h"
 #include "QuickBar/BotanicusQuickBarComponent.h"
+#include "Progression/BotanicusVendorProgression.h"
 #include "Hunting/BotanicusPigeon.h"
 #include "Sales/Checkout/BotanicusCheckoutTypes.h"
 #include "Sales/BotanicusSalesShelfTypes.h"
@@ -111,6 +112,9 @@ struct BOTANICUS_API FBotanicusSavedPendingOrder
 	/** Duration still to wait when the save was captured. */
 	UPROPERTY()
 	float RemainingDeliverySeconds = 0.1f;
+
+	UPROPERTY()
+	uint8 DeliveryTier = 0;
 };
 
 USTRUCT()
@@ -277,6 +281,10 @@ struct BOTANICUS_API FBotanicusSavedWorldItem
 	UPROPERTY()
 	float WateringCanWaterLevel = 1.0f;
 
+	UPROPERTY() float ReserveStoredWater = 4.f;
+	UPROPERTY() bool bReserveLakeHose = false;
+	UPROPERTY() FVector ReserveHoseEnd = FVector::ZeroVector;
+
 	UPROPERTY()
 	FName SalePotSoilItemKey = NAME_None;
 
@@ -343,6 +351,9 @@ public:
 
 	UPROPERTY()
 	int32 MainShopLevel = 1;
+
+	UPROPERTY()
+	FBotanicusVendorProgression VendorProgression;
 
 	UPROPERTY()
 	bool bMainShopOpen = false;

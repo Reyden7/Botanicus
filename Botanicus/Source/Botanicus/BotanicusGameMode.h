@@ -34,6 +34,7 @@ public:
 	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
 	virtual APawn* SpawnDefaultPawnAtTransform_Implementation(AController* NewPlayer, const FTransform& SpawnTransform) override;
 	virtual void RestartPlayer(AController* NewPlayer) override;
+	bool ResetPlayerPosition(APlayerController& Player);
 	virtual void Logout(AController* Exiting) override;
 
 	/** Saves the current authoritative state immediately. */
@@ -66,14 +67,16 @@ private:
 	friend class ABotanicusDeliveryOrderManager;
 	FString GetAutosaveSlotName() const;
 	FString GetPlayerSaveKey(const AController* Controller);
-	void LoadAutosave();
+	bool LoadAutosave();
+	void SpawnStarterBucket();
 	void InitializeSharedEconomy();
 	void RestoreWorldState();
 	int32 RestoreBotanistBook();
 	static bool IsSavedBotanistBook(const FBotanicusSavedWorldItem& Item);
 	bool HasSavedBotanistBookInInventory() const;
 	void CapturePlayerInventory(const AController* Controller);
-	void RestorePlayerInventory(AController* Controller);
+	void RestoreRestartedPlayer(AController* Controller, bool bRestorePosition);
+	void RestorePlayerInventory(AController* Controller, bool bRestorePosition = true);
 	void CapturePlayerEconomy(const AController* Controller);
 	void RestorePlayerEconomy(AController* Controller);
 	void EnsureStarterFixtures(AController* Controller);

@@ -8,6 +8,8 @@
 
 class UTextBlock;
 class UImage;
+class UOverlay;
+class UProgressBar;
 class UCanvasPanel;
 class UBotanicusHudLayoutWidget;
 
@@ -57,8 +59,9 @@ private:
     ESlateVisibility ContextBackgroundVisibility=ESlateVisibility::HitTestInvisible;
 	void UpdateAdaptiveHeight();
 	void ApplyPanelSize(float NewWidth, float NewHeight);
-	void EnsureHoldRing();
-	void RefreshHoldRing();
+	void SetPromptIcon(bool bLeftMouse);
+	void EnsureHoldIndicators();
+	void RefreshHoldIndicators();
 
 	UPROPERTY(Transient, meta=(BindWidgetOptional))
 	TObjectPtr<UTextBlock> TargetNameText;
@@ -76,7 +79,15 @@ private:
 	TObjectPtr<UBotanicusHudLayoutWidget> LayoutOwner;
 
 	UPROPERTY(Transient)
+	TObjectPtr<UOverlay> KeyboardHoldBadge;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UProgressBar> KeyboardHoldFill;
+
+	UPROPERTY(Transient)
 	TArray<TObjectPtr<UImage>> HoldRingSegments;
+
+	bool bLeftMousePrompt = false;
 
 	float HoldProgress = 0.0f;
 	bool bShowHoldProgress = false;

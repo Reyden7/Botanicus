@@ -28,6 +28,9 @@ class BOTANICUS_API UBotanicusInteractionComponent : public UActorComponent
 public:
 	UBotanicusInteractionComponent();
 
+	static bool TracePastEquippedPreviews(UWorld& World, const AActor& Interactor, ECollisionChannel Channel,
+		const FVector& Start, const FVector& End, FHitResult& OutHit);
+
 	/** Actor currently targeted by the owning local player. */
 	UFUNCTION(BlueprintPure, Category="Botanicus|Interaction")
 	AActor* GetFocusedActor() const;

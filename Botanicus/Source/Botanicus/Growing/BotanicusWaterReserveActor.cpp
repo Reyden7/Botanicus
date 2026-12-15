@@ -1,6 +1,7 @@
 #include "Growing/BotanicusWaterReserveActor.h"
 #include "Visuals/BotanicusReservoirVisualComponent.h"
 #include "Growing/BotanicusWateringCanActor.h"
+#include "Growing/BotanicusWaterSource.h"
 #include "BotanicusPlayerController.h"
 #include "BotanicusGameMode.h"
 #include "Audio/BotanicusAudioWorldSubsystem.h"
@@ -42,6 +43,12 @@ ABotanicusWaterReserveActor::ABotanicusWaterReserveActor()
         C->SetCollisionEnabled(ECollisionEnabled::NoCollision);C->SetCanEverAffectNavigation(false);C->SetCastShadow(false);C->SetVisibility(false);return C;
     };
     ZoneFloor=Visual(TEXT("Refill Area"),Plane.Object);
+    SupplyHose=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Lake Supply Hose"));
+    SupplyHose->SetupAttachment(SceneRoot);
+    SupplyHose->SetStaticMesh(Cube.Object);
+    SupplyHose->SetAbsolute(true, true, true);
+    SupplyHose->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    SupplyHose->SetVisibility(false);
     for(int32 I=0;I<4;++I)ZoneBorder.Add(Visual(*FString::Printf(TEXT("Refill Border %d"),I),Cube.Object));
     Stream=CreateDefaultSubobject<UNiagaraComponent>(TEXT("Refill Stream"));Stream->SetupAttachment(FaucetOutlet);
     Splash=CreateDefaultSubobject<UNiagaraComponent>(TEXT("Refill Splash"));Splash->SetupAttachment(SceneRoot);
@@ -81,8 +88,14 @@ void ABotanicusWaterReserveActor::ApplyItemDefinition()
     Super::ApplyItemDefinition();
     if(FillZone)BuildZone();
     if(ReservoirVisual && Mesh && Mesh->GetStaticMesh() && Mesh->GetStaticMesh()->GetPathName()==TEXT("/Game/Botanicus/Items/itemsMesh/ReservoirEau/cuve_d_eau.cuve_d_eau"))
-    {ReservoirVisual->Configure(Mesh,true);ReservoirVisual->SetFillFraction(1);}
+    {ReservoirVisual->Configure(Mesh,true);ReservoirVisual->SetFillFraction(StoredWater / 4.f);}
     else if(ReservoirVisual)ReservoirVisual->SetReservoirVisible(false);
+    if (HasAuthority() && IsRealStation() && !bSupplyInitialized && !GetItemKey().IsNone())
+    {
+        bSupplyInitialized = true;
+        StoredWater = UsesLakeWater() ? 0.f : 4.f;
+    }
+    UpdateSupplyVisual();
 }
 void ABotanicusWaterReserveActor::OnConstruction(const FTransform& Transform){Super::OnConstruction(Transform);BuildZone();}
 bool ABotanicusWaterReserveActor::IsRealStation() const
@@ -179,7 +192,7 @@ bool ABotanicusWaterReserveActor::RequestFaucet(ABotanicusWateringCanActor* Expe
 {
     if(!HasAuthority() || !IsRealStation() || bEnding)return false;
     if(bOpen==State.bOpen)return true;
-    if(bOpen && (!State.Can || State.Can!=ExpectedCan || !ContainsCan(State.Can) || State.Can->IsFull()))return false;
+    if(bOpen && (!State.Can || State.Can!=ExpectedCan || !ContainsCan(State.Can) || State.Can->IsFull() || StoredWater <= KINDA_SMALL_NUMBER))return false;
     SetOpen(bOpen);return true;
 }
 void ABotanicusWaterReserveActor::SetOpen(bool bOpen)
@@ -199,6 +212,11 @@ void ABotanicusWaterReserveActor::UpdateStation()
     if(HasAuthority())
     {
         const double Now=GetWorld()->GetTimeSeconds();const float Delta=FMath::Clamp(float(Now-LastTransferTime),0.f,.15f);LastTransferTime=Now;
+        const float OldWater = StoredWater;
+        const float Inflow = UsesLakeWater() ? (bLakeHose ? .035f : 0.f) : .6f;
+        StoredWater = FMath::Min(4.f, StoredWater + Delta * Inflow);
+        if (!FMath::IsNearlyEqual(OldWater, StoredWater))
+            UpdateSupplyVisual();
         if(State.Can && !ContainsCan(State.Can))ReleaseCan(State.Can);
         if(!State.Can)
         {
@@ -210,11 +228,69 @@ void ABotanicusWaterReserveActor::UpdateStation()
         if(State.bOpen)
         {
             if(!State.Can || State.Can->IsFull())SetOpen(false);
-            else {bWaterChanged|=State.Can->AddWater(.4f*Delta);if(State.Can->IsFull())SetOpen(false);}
+            else
+            {
+                const float Capacity = State.Can->GetItemKey() == TEXT("WaterBucket") ? 1.f / 3.f : 1.f;
+                const float Transfer = WithdrawStoredWater(FMath::Min(.4f * Delta, (1.f - State.Can->GetWaterLevel()) * Capacity));
+                bWaterChanged |= State.Can->AddWater(Transfer / Capacity);
+                if (State.Can->IsFull() || Transfer <= KINDA_SMALL_NUMBER)
+                    SetOpen(false);
+            }
         }
     }
     UpdateCosmetics();
 }
+void ABotanicusWaterReserveActor::RestoreSupply(float Water, bool bConnected, const FVector& HoseEnd)
+{
+    StoredWater = FMath::Clamp(Water, 0.f, 4.f);
+    bLakeHose = UsesLakeWater() && bConnected;
+    LakeHoseEnd = HoseEnd;
+    bSupplyInitialized = true;
+    UpdateSupplyVisual();
+}
+
+bool ABotanicusWaterReserveActor::ConnectToLake(const ABotanicusWaterSource& Lake)
+{
+    if (!HasAuthority() || !IsRealStation() || !UsesLakeWater() || bLakeHose || !Lake.IsLake())
+        return false;
+    FVector Center, Extent;
+    Lake.GetActorBounds(true, Center, Extent);
+    const FVector From = GetActorLocation();
+    const FVector Direction = (From - Center).GetSafeNormal2D();
+    LakeHoseEnd = Center + Direction * (FMath::Min(Extent.X, Extent.Y) * .85);
+    LakeHoseEnd.Z = Center.Z + Extent.Z;
+    bLakeHose = true;
+    UpdateSupplyVisual();
+    ForceNetUpdate();
+    return true;
+}
+
+float ABotanicusWaterReserveActor::WithdrawStoredWater(float Requested)
+{
+    if (!HasAuthority() || !IsRealStation())
+        return 0.f;
+    const float Taken = FMath::Clamp(Requested, 0.f, StoredWater);
+    StoredWater -= Taken;
+    UpdateSupplyVisual();
+    return Taken;
+}
+
+void ABotanicusWaterReserveActor::UpdateSupplyVisual()
+{
+    if (ReservoirVisual)
+        ReservoirVisual->SetFillFraction(StoredWater / 4.f);
+    if (!SupplyHose)
+        return;
+
+    SupplyHose->SetVisibility(bLakeHose && IsRealStation());
+    if (!bLakeHose)
+        return;
+    const FVector Start = GetActorLocation() + FVector(0, 0, 8);
+    const FVector Offset = LakeHoseEnd - Start;
+    SupplyHose->SetWorldLocationAndRotation(Start + Offset * .5, Offset.Rotation());
+    SupplyHose->SetWorldScale3D(FVector(Offset.Length() * .01, .035, .035));
+}
+
 void ABotanicusWaterReserveActor::OnRep_Station(){UpdateCosmetics();}
 void ABotanicusWaterReserveActor::UpdateCosmetics()
 {
@@ -262,7 +338,11 @@ void ABotanicusWaterReserveActor::EndPlay(const EEndPlayReason::Type Reason)
 }
 void ABotanicusWaterReserveActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
-    Super::GetLifetimeReplicatedProps(OutLifetimeProps);DOREPLIFETIME(ABotanicusWaterReserveActor,State);
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME(ABotanicusWaterReserveActor, State);
+    DOREPLIFETIME(ABotanicusWaterReserveActor, StoredWater);
+    DOREPLIFETIME(ABotanicusWaterReserveActor, bLakeHose);
+    DOREPLIFETIME(ABotanicusWaterReserveActor, LakeHoseEnd);
 }
 
 ABotanicusWateringCanActor* ABotanicusWaterReserveActor::GetDockedCan() const {return State.Can;}

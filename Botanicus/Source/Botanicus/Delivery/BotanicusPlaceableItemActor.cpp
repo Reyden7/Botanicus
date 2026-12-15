@@ -9,6 +9,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/StaticMesh.h"
+#include "Growing/BotanicusPlantSubsystem.h"
 #include "ItemDataAsset.h"
 #include "ItemDataSubsystem.h"
 #include "Materials/MaterialInterface.h"
@@ -220,6 +221,20 @@ void ABotanicusPlaceableItemActor::EquipForRobot(ABotanicusCharacter* Carrier, E
 		? static_cast<UPrimitiveComponent*>(SkeletalMeshVisual) : Mesh.Get();
 	HeldItemGrip->Bind(Carrier, *SceneRoot, *Geometry, LeftHandGrip, RightHandGrip, Source,
 		HeldItemGrip->ResolveSettings(Catalogue));
+}
+
+void ABotanicusPlaceableItemActor::ConfigureAsEquippedQuickBarPreview()
+{
+	ConfigureAsLocalPreview(true);
+	ConfigureAsLocalInspection();
+
+	const UGameInstance* GameInstance = GetGameInstance();
+	const auto* Plants = GameInstance ? GameInstance->GetSubsystem<UBotanicusPlantSubsystem>() : nullptr;
+	if (Plants && Plants->FindPlantByHarvestItem(ItemKey))
+	{
+		// The full-size plant mesh is reduced to hand scale in both player views.
+		SetActorScale3D(GetActorScale3D() * 0.25f);
+	}
 }
 
 void ABotanicusPlaceableItemActor::ConfigureAsLocalInspection()

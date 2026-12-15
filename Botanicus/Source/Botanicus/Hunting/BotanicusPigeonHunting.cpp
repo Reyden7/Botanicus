@@ -54,7 +54,7 @@ bool ABotanicusPigeon::IsHuntingTarget() const
 {
 	return State == EBotanicusPigeonState::Flying || State == EBotanicusPigeonState::Gliding ||
 		State == EBotanicusPigeonState::Landing || State == EBotanicusPigeonState::Grounded ||
-		State == EBotanicusPigeonState::TakingOff;
+		State == EBotanicusPigeonState::TakingOff || State == EBotanicusPigeonState::Stunned;
 }
 
 bool ABotanicusPigeon::TryStartHuntingFall(const FVector& StoneVelocity)

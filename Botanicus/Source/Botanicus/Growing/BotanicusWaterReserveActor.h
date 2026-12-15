@@ -3,6 +3,7 @@
 #include "Delivery/BotanicusPlaceableItemActor.h"
 #include "BotanicusWaterReserveActor.generated.h"
 class ABotanicusWateringCanActor;
+class ABotanicusWaterSource;
 class ABotanicusPlayerController;
 class UBoxComponent;
 class UTextRenderComponent;
@@ -42,6 +43,13 @@ public:
     uint32 GetOpenCount() const {return State.OpenCount;}
     FVector GetDockGroundLocation() const;
     bool IsRealStation() const;
+    bool UsesLakeWater() const { return GetItemKey() == TEXT("LakeWaterReserve"); }
+    bool HasLakeHose() const { return bLakeHose; }
+    float GetStoredWater() const { return StoredWater; }
+    FVector GetLakeHoseEnd() const { return LakeHoseEnd; }
+    void RestoreSupply(float Water, bool bConnected, const FVector& HoseEnd);
+    bool ConnectToLake(const ABotanicusWaterSource& Lake);
+    float WithdrawStoredWater(float Requested);
     UPROPERTY(EditAnywhere,Category="Refill|Zone") FVector ZoneOffset=FVector(95,0,0);
     /** cuve_d_eau calibration: XY in mesh space, Z clearance above its bottom. */
     UPROPERTY(EditAnywhere,Category="Refill|Zone") FVector FillZoneLocalOffset=FVector(0,105,0);
@@ -53,6 +61,12 @@ public:
     UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Category="Refill") TObjectPtr<UBoxComponent> FaucetInteraction;
 private:
     UFUNCTION() void OnRep_Station();
+    UFUNCTION() void UpdateSupplyVisual();
+    UPROPERTY(ReplicatedUsing=UpdateSupplyVisual) float StoredWater = 4.f;
+    UPROPERTY(ReplicatedUsing=UpdateSupplyVisual) bool bLakeHose = false;
+    UPROPERTY(ReplicatedUsing=UpdateSupplyVisual) FVector LakeHoseEnd = FVector::ZeroVector;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> SupplyHose;
+    bool bSupplyInitialized = false;
     virtual void ApplyItemDefinition() override;
     void BuildZone();
     void UpdateStation();

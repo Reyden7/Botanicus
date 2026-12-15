@@ -3,16 +3,65 @@
 
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Delivery/BotanicusDeliveryZoneActor.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Growing/BotanicusCarnivorePrototype.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 #include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Visitors/BotanicusVisitorZoneActor.h"
 
 namespace
 {
 	constexpr float PigeonCollisionRadius = 52.f;
+	constexpr double LandingClearance = 175.;
+
+	struct FLandingFootprint
+	{
+		FTransform Frame;
+		FVector2D HalfExtent;
+
+		bool OverlapsFlight(const FBotanicusPigeonRoute& Route) const
+		{
+			const FVector Center = Frame.InverseTransformPositionNoScale(Route.Center);
+			const FVector Side(-Route.Direction.Y, Route.Direction.X, 0.);
+			const FVector AlongAxis = Frame.InverseTransformVectorNoScale(Route.Direction)
+				* (Route.Radius * (Route.bCrossing ? .86 : 1.));
+			const FVector SideAxis = Frame.InverseTransformVectorNoScale(Side)
+				* (Route.Radius * (Route.bCrossing ? .17 : 1.));
+
+			// Project the whole loop onto each pad axis. The straight stopover
+			// leg between two points on this loop also stays within these bounds.
+			const double AlongExtent = FMath::Sqrt(FMath::Square(AlongAxis.X) + FMath::Square(SideAxis.X));
+			const double SideExtent = FMath::Sqrt(FMath::Square(AlongAxis.Y) + FMath::Square(SideAxis.Y));
+			return FMath::Abs(Center.X) <= HalfExtent.X + AlongExtent + LandingClearance
+				&& FMath::Abs(Center.Y) <= HalfExtent.Y + SideExtent + LandingClearance;
+		}
+	};
+
+	TArray<FLandingFootprint, TInlineAllocator<4>> GetLandingFootprints(UWorld& World)
+	{
+		TArray<FLandingFootprint, TInlineAllocator<4>> Footprints;
+		for (TActorIterator<ABotanicusVisitorZoneActor> Zone(&World); Zone; ++Zone)
+		{
+			if (Zone->GetZoneType() == EBotanicusVisitorZoneType::Parking)
+			{
+				const FRotator Heading(0., Zone->GetActorRotation().Yaw, 0.);
+				const FVector Extent = Zone->GetZoneExtent() * Zone->GetActorScale3D().GetAbs();
+				Footprints.Add({FTransform(Heading, Zone->GetActorLocation()), FVector2D(Extent.X, Extent.Y)});
+			}
+		}
+
+		for (TActorIterator<ABotanicusDeliveryZoneActor> Zone(&World); Zone; ++Zone)
+		{
+			FVector Center, Extent;
+			Zone->GetActorBounds(false, Center, Extent);
+			Footprints.Add({FTransform(Center), FVector2D(Extent.X, Extent.Y)});
+		}
+		return Footprints;
+	}
 }
 
 bool FBotanicusPigeonRoute::PlaceOutsideShop(const FTransform& Frame, const FVector2D& HalfExtent, float Range, int32 Side)
@@ -166,7 +215,7 @@ void ABotanicusPigeon::OnRep_State()
 {
 	const bool bFalling = State == EBotanicusPigeonState::Falling;
 	const bool bNearGround = State == EBotanicusPigeonState::Landing || State == EBotanicusPigeonState::Grounded ||
-		State == EBotanicusPigeonState::TakingOff;
+		State == EBotanicusPigeonState::TakingOff || State == EBotanicusPigeonState::Stunned;
 	const bool bHuntingVisualHidden = State == EBotanicusPigeonState::Hit || State == EBotanicusPigeonState::Despawning;
 	SetActorHiddenInGame(bHuntingVisualHidden);
 	SetActorEnableCollision(IsHuntingTarget() || bFalling);
@@ -203,7 +252,7 @@ void ABotanicusPigeon::Tick(float DeltaSeconds)
 	{
 		if (State == EBotanicusPigeonState::Landing || State == EBotanicusPigeonState::TakingOff)
 			TickStopover(DeltaSeconds);
-		else if (State == EBotanicusPigeonState::Grounded)
+		else if (State == EBotanicusPigeonState::Grounded || State == EBotanicusPigeonState::Stunned)
 		{
 			if (GetWorld()->GetTimeSeconds() >= TakeoffAt)
 				SetState(EBotanicusPigeonState::TakingOff);
@@ -253,6 +302,34 @@ void ABotanicusPigeon::TickFlight(float DeltaSeconds)
 	}
 }
 
+bool ABotanicusPigeon::TryLandInTrap(const FVector& TrapGround)
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (!HasAuthority() || !FlightManager.IsValid() || Now < TrapImmuneUntil
+		|| (State != EBotanicusPigeonState::Flying && State != EBotanicusPigeonState::Gliding)
+		|| FlightManager->IsInShopFootprint(TrapGround, 70.))
+		return false;
+
+	const FVector Air = GetActorLocation();
+	const float Radius = FMath::Max(22.f, FallCollisionRadius);
+	const FVector Endpoint = TrapGround + FVector::UpVector * (Radius + 14.);
+	const FCollisionQueryParams Query(SCENE_QUERY_STAT(PigeonTrap), false, this);
+	const FCollisionObjectQueryParams Surfaces(ECC_TO_BITFIELD(ECC_WorldStatic) | ECC_TO_BITFIELD(ECC_WorldDynamic));
+	FHitResult Obstacle;
+	if (GetWorld()->SweepSingleByObjectType(Obstacle, Air, Endpoint, FQuat::Identity, Surfaces,
+		FCollisionShape::MakeSphere(Radius), Query))
+		return false;
+
+	StopoverAir = Air;
+	StopoverGround = Endpoint;
+	StopoverProgress = 0.;
+	StopoverDuration = FMath::Clamp(FVector::Distance(Air, Endpoint) / 650., .5, 2.);
+	TrapImmuneUntil = Now + 30.;
+	bTrapLanding = true;
+	SetState(EBotanicusPigeonState::Landing);
+	return true;
+}
+
 bool ABotanicusPigeon::TryStartStopover()
 {
 	const auto& Manager = *FlightManager.Get();
@@ -298,6 +375,7 @@ void ABotanicusPigeon::TickStopover(float DeltaSeconds)
 	SetActorLocationAndRotation(Goal, Facing, true, &Hit);
 	if (Hit.bBlockingHit)
 	{
+		bTrapLanding = false;
 		SetState(bLanding ? EBotanicusPigeonState::TakingOff : EBotanicusPigeonState::Landing);
 		return;
 	}
@@ -306,8 +384,9 @@ void ABotanicusPigeon::TickStopover(float DeltaSeconds)
 	if (bLanding && Progress == 1.)
 	{
 		SetActorRotation(FRotator(0., Yaw, 0.));
-		TakeoffAt = GetWorld()->GetTimeSeconds() + FMath::FRandRange(3., 6.);
-		SetState(EBotanicusPigeonState::Grounded);
+		TakeoffAt = GetWorld()->GetTimeSeconds() + (bTrapLanding ? 12. : FMath::FRandRange(3., 6.));
+		SetState(bTrapLanding ? EBotanicusPigeonState::Stunned : EBotanicusPigeonState::Grounded);
+		bTrapLanding = false;
 	}
 	else if (!bLanding && Progress == 0.)
 	{
@@ -342,7 +421,8 @@ void ABotanicusPigeon::AnimateFlight(float DeltaSeconds)
 	const float Desired = !IsHuntingTarget() || State == EBotanicusPigeonState::Gliding ? 6.f
 		: 45.f * FMath::Sin((Time * WingbeatFrequency) * 2. * UE_PI + Phase);
 	WingAngle = FMath::FInterpTo(WingAngle, Desired, DeltaSeconds, 19.f);
-	WingFold = FMath::FInterpTo(WingFold, State == EBotanicusPigeonState::Grounded ? 1.f : 0.f, DeltaSeconds, 10.f);
+	const bool bResting = State == EBotanicusPigeonState::Grounded || State == EBotanicusPigeonState::Stunned;
+	WingFold = FMath::FInterpTo(WingFold, bResting ? 1.f : 0.f, DeltaSeconds, 10.f);
 	const float Flap = WingAngle * (1.f - WingFold);
 	LeftWing->SetRelativeRotation(FRotator(0., -55.f * WingFold, Flap));
 	RightWing->SetRelativeRotation(FRotator(0., 55.f * WingFold, -Flap));
@@ -430,6 +510,7 @@ bool ABotanicusPigeonManager::SpawnPigeon()
 	const FVector Origin = GetActorLocation();
 	const float MaxAltitude = FMath::Max(MinimumAltitude, MaximumAltitude);
 	const float Variation = FMath::Min(115.f, (MaxAltitude - MinimumAltitude) * .25f);
+	const auto LandingFootprints = GetLandingFootprints(*GetWorld());
 	for (int32 Attempt = 0; Attempt < 12; ++Attempt)
 	{
 		const float Heading = FMath::FRandRange(-180.f, 180.f);
@@ -448,6 +529,12 @@ bool ABotanicusPigeonManager::SpawnPigeon()
 				NewRoute.Direction = GetActorForwardVector().GetSafeNormal2D();
 			if (!NewRoute.bCrossing)
 				NewRoute.Center += FVector(NewRoute.Direction.Y, -NewRoute.Direction.X, 0.) * (FlightRadius * .10f);
+		}
+
+		if (LandingFootprints.ContainsByPredicate([&NewRoute](const FLandingFootprint& Footprint)
+			{ return Footprint.OverlapsFlight(NewRoute); }))
+		{
+			continue;
 		}
 
 		const FVector Start = NewRoute.PointAt(0.);

@@ -468,10 +468,10 @@ private:
 		CourierRoute->Exit->SetWorldLocation(FVector(1250., 17., 287.));
 		auto* Pigeon = World->SpawnActor<ABotanicusDeliveryOrderPigeon>(FVector(370., 17., 265.), FRotator::ZeroRotator);
 		Pigeon->HoverAmplitude = 0.f;
-		auto* Paper = World->SpawnActor<ABotanicusDeliveryOrderPaper>();
-		IncomingPaper = Paper;
+		auto* CourierPaper = World->SpawnActor<ABotanicusDeliveryOrderPaper>();
+		IncomingPaper = CourierPaper;
 		if (!Test.TestTrue(TEXT("Incoming courier is carrying a registered paper"),
-			Pigeon->BeginCourierFlight(*Orders, IncomingOrder, *CourierRoute, *Paper)))
+			Pigeon->BeginCourierFlight(*Orders, IncomingOrder, *CourierRoute, *CourierPaper)))
 			return false;
 		LaunchStone();
 		return true;
@@ -479,11 +479,11 @@ private:
 
 	bool LaunchAtDepartingCourier()
 	{
-		auto* Paper = World->SpawnActor<ABotanicusDeliveryOrderPaper>();
-		CollectedPaper = Paper;
+		auto* CourierPaper = World->SpawnActor<ABotanicusDeliveryOrderPaper>();
+		CollectedPaper = CourierPaper;
 		FBotanicusDeliveryOrder Order;
 		if (!Test.TestTrue(TEXT("A paper is present after handoff"),
-			Paper->BindOrder(CollectedOrder) && Orders->GetOrder(CollectedOrder, Order)))
+			CourierPaper->BindOrder(CollectedOrder) && Orders->GetOrder(CollectedOrder, Order)))
 			return false;
 		auto* Pigeon = World->SpawnActor<ABotanicusDeliveryOrderPigeon>(FVector(370., 17., 287.), FRotator::ZeroRotator);
 		Pigeon->DepartureSpeed = 40.f;

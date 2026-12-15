@@ -7,6 +7,7 @@
 #include "BotanicusDeliveryZoneActor.generated.h"
 
 class ABotanicusDeliveryShip;
+class ABotanicusProgressionCourier;
 struct FBotanicusPendingOrder;
 class ABotanicusDeliveryParcelActor;
 class USceneComponent;
@@ -28,10 +29,19 @@ public:
 	FVector GetParcelSpawnLocation(int32 ParcelIndex = 0) const;
 	/** Select an unobstructed drop inside the receiving deck; no post-impact teleport. */
 	bool StartParcelDelivery(ABotanicusDeliveryParcelActor* Parcel, int32 ParcelIndex,
-		bool& bOutGroundFallback) const;
+		bool& bOutGroundFallback, float OverrideDropHeight = -1.f) const;
 
     /** Unscaled reference based on the mesh receiving surface, not detection bounds. */
     FTransform GetDeliveryFrame() const;
+	void ScheduleProgressionCourier(const FBotanicusPendingOrder& Order, float Delay);
+	bool TryFulfillProgressionOrder(const FBotanicusPendingOrder& Order);
+
+	UPROPERTY(EditInstanceOnly, Category="Delivery|Progression")
+	FVector CourierRoadStop = FVector::ZeroVector;
+
+	UPROPERTY(EditInstanceOnly, Category="Delivery|Progression")
+	float CourierRoadYaw = 90.f;
+
     bool EnqueueOrder(const FBotanicusPendingOrder& Order);
     bool HasQueuedOrders() const { return DeliveryQueue.Num() > 0; }
     bool DropNextOrder(ABotanicusDeliveryShip* Ship);
@@ -52,6 +62,9 @@ private:
     TArray<FQueuedDelivery> DeliveryQueue;
     TSet<FGuid> QueuedOrderIds;
     UPROPERTY(Transient) TObjectPtr<ABotanicusDeliveryShip> ActiveShip;
+	TWeakObjectPtr<ABotanicusProgressionCourier> ProgressionCourier;
+	void StartProgressionCourier(FGuid OrderId, uint8 Tier, float ApproachSeconds);
+
     FTimerHandle ShipRestartTimer;
     void StartNextShip();
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Botanicus|Delivery",

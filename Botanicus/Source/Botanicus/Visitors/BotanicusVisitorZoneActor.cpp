@@ -2,6 +2,8 @@
 
 #include "Visitors/BotanicusVisitorZoneActor.h"
 #include "Sales/BotanicusCashRegisterActor.h"
+#include "Visitors/BotanicusVisitorShuttle.h"
+#include "Engine/StaticMeshActor.h"
 #include "EngineUtils.h"
 #include "TimerManager.h"
 
@@ -52,6 +54,22 @@ void ABotanicusVisitorZoneActor::BeginPlay()
 	Super::BeginPlay();
 	DynamicMaterial = nullptr;
 	RefreshVisuals();
+
+	if (ZoneType == EBotanicusVisitorZoneType::Parking)
+	{
+		// The Fab ship placed on the parking is the editor preview of the runtime shuttle.
+		for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
+		{
+			const UStaticMesh* Mesh = It->GetStaticMeshComponent()->GetStaticMesh();
+			if (Mesh && Mesh->GetPathName() == ABotanicusVisitorShuttle::GetDefaultMeshPath() &&
+				ContainsPoint2D(It->GetActorLocation()))
+			{
+				It->SetActorHiddenInGame(true);
+				It->SetActorEnableCollision(false);
+			}
+		}
+	}
+
 	if (HasAuthority())
 	{
 		SnapToUnderlyingGround();

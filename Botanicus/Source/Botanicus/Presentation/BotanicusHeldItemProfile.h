@@ -84,6 +84,10 @@ struct BOTANICUS_API FBotanicusHeldItemSettings
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Grip")
 	EBotanicusFingerGrip FingerGrip = EBotanicusFingerGrip::Automatic;
+
+	/** Support a plant near its stem, inside the outline of its foliage. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Grip")
+	bool bGripNearBaseCenter = false;
 };
 
 struct FBotanicusHeldItemPose

@@ -46,8 +46,16 @@ public:
 	void ApplyVisualPreferences(const FBotanicusVisualPreferences& Preferences, bool bSave = true);
 
 	void LoadVisualPreferences();
+	float GetCelShadingStrength() const { return CelShadingStrength; }
+	float GetOutlineStrength() const { return OutlineStrength; }
+	static constexpr float MaxOutlineWidthMm = 50.f;
+	float GetOutlineWidthMm() const { return OutlineWidthMm; }
+	void SetCartoonSettings(float CelShading, float Outline, float WidthMm, bool bSave);
 
 private:
 	FString GetPreferencesSection() const;
 	FBotanicusVisualPreferences VisualPreferences;
+	float CelShadingStrength = .48f;
+	float OutlineStrength = .58f;
+	float OutlineWidthMm = 5.f;
 };

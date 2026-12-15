@@ -157,8 +157,7 @@ void ABotanicusCharacter::SetObservedQuickBarItem(FName ItemKey)
 		return;
 	ObservedQuickBarItem = Item;
 	Item->InitializePlacedItem(ItemKey);
-	Item->ConfigureAsLocalPreview(true);
-	Item->ConfigureAsLocalInspection();
+	Item->ConfigureAsEquippedQuickBarPreview();
 	Item->SetActorTickEnabled(false);
 	Item->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepWorldTransform);
 	Item->EquipForRobot(this, EBotanicusHeldItemSource::QuickBar, Definition->HeldItemSettings);

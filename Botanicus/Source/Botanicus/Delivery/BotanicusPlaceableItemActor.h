@@ -41,6 +41,7 @@ public:
 
 	void InitializePlacedItem(FName InItemKey, int32 InQuantity = 1);
 	virtual void ConfigureAsLocalPreview(bool bIsValid);
+	void ConfigureAsEquippedQuickBarPreview();
 	void ApplyPlacementMaterial(UMaterialInterface* Material);
 	void ConfigureAsLocalInspection();
 	void LaunchItem(const FVector& InitialVelocity);

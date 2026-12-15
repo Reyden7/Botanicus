@@ -147,8 +147,8 @@ void UBotanicusInteractionHighlightComponent::RestoreStencil()
 	{
 		if (UMeshComponent* Mesh = State.Mesh.Get(); Mesh && Mesh->CustomDepthStencilValue == ActiveStencil)
 		{
-			Mesh->SetRenderCustomDepth(false);
 			Mesh->SetCustomDepthStencilValue(State.PreviousStencil);
+			Mesh->SetRenderCustomDepth(false);
 		}
 	}
 	MarkedMeshes.Reset();

@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
 #include "Path/BotanicusPathActor.h"
+#include "Progression/BotanicusVendorProgression.h"
 #include "QuickBar/BotanicusQuickBarComponent.h"
 #include "BotanicusPlayerController.generated.h"
 
@@ -64,6 +65,8 @@ class ABotanicusWaterReserveActor;
 class ABotanicusComputerActor;
 class ABotanicusStorageShelfActor;
 class ABotanicusPreparationWorkbenchActor;
+class ABotanicusUpgradeVendor;
+class UBotanicusUpgradeShopWidget;
 class UMaterialInterface;
 class UStaticMesh;
 class UMaterialInstanceDynamic;
@@ -92,6 +95,9 @@ struct BOTANICUS_API FBotanicusPendingOrder
 
 	UPROPERTY(BlueprintReadOnly)
 	float DeliveryServerTime = 0.0f;
+
+	UPROPERTY()
+	uint8 DeliveryTier = 0;
 };
 
 /**
@@ -103,6 +109,7 @@ UCLASS(abstract, config="Game")
 class BOTANICUS_API ABotanicusPlayerController : public APlayerController
 {
     friend class UBotanicusDeliveryShipValidation;
+	friend class UBotanicusVendorValidation;
 	GENERATED_BODY()
 	
 public:
@@ -345,6 +352,7 @@ public:
 	UFUNCTION(BlueprintPure, Category="Botanicus|Development")
 	float GetDevelopmentTimeScale() const;
 	void GenerateDeliveryOrderForDevelopment();
+	void ResetPlayerPositionForDevelopment();
 
 	UFUNCTION(BlueprintCallable, Category="Botanicus|Development")
 	void CycleDevelopmentTimeScale();
@@ -357,6 +365,12 @@ public:
 	{
 		return BuildingProgressionLevel;
 	}
+
+	UFUNCTION(Client, Reliable)
+	void ClientOpenUpgradeVendor(ABotanicusUpgradeVendor* Vendor);
+
+	UFUNCTION(Server, Reliable)
+	void ServerBuyVendorUpgrade(ABotanicusUpgradeVendor* Vendor, EBotanicusUpgradeTrack Track, int32 TargetLevel);
 
 	int32 GetDefaultStartingFunds() const
 	{
@@ -492,6 +506,26 @@ protected:
 	TObjectPtr<UBotanicusRadialEmoteMenu> RadialEmoteMenu;
 
 	void BindRobotEmoteInput(UEnhancedInputComponent& Input);
+	AActor* TraceWaterFixture() const;
+	bool TryWaterSourceInput(const FInputKeyEventArgs& Params);
+	bool ShowWaterSourcePrompt(AActor* AimActor) const;
+
+	bool TryStarterHuntingInput(const FInputKeyEventArgs& Params);
+	void ClearScopedHuntingAim();
+	bool bScopedHuntingAim = false;
+
+	UFUNCTION(Server, Reliable)
+	void ServerFireStarterHuntingTool(FGuid SlotId);
+
+	UFUNCTION(Server, Reliable)
+	void ServerFillContainerFromWaterSource(AActor* Source);
+
+	UFUNCTION(Server, Reliable)
+	void ServerConnectWaterHose(AActor* Source);
+
+	TWeakObjectPtr<ABotanicusWaterReserveActor> EditingWaterHose;
+	TWeakObjectPtr<ABotanicusWaterReserveActor> ServerWaterHoseStation;
+
 	bool HandleRobotEmoteInput(const FInputKeyEventArgs& Params);
 	bool AreRobotEmoteControlsLocked() const;
 	void ToggleRadialEmoteMenu();
@@ -650,6 +684,7 @@ protected:
 		const ABotanicusPlaceableItemActor* WorldItem,
 		ABotanicusPlaceableItemActor* Preview) const;
 	void UpdateEquippedQuickBarItem();
+	void UpdateEquippedQuickBarItemTransform(const FMinimalViewInfo& View);
 	void DestroyEquippedQuickBarItem();
 	void EquipHuntingRifleView(class ABotanicusCharacter& Hunter);
 	void ClearHuntingRifleView();
@@ -873,6 +908,12 @@ protected:
 
 	UFUNCTION(Server, Reliable)
 	void ServerGenerateDeliveryOrderForDevelopment();
+
+	UFUNCTION(Server, Reliable)
+	void ServerResetPlayerPositionForDevelopment();
+
+	UFUNCTION(Client, Reliable)
+	void ClientResetPlayerPositionResult(bool bSucceeded);
 
 	UFUNCTION(Server, Reliable)
 	void ServerPutDownDeliveryPaper();
@@ -1109,6 +1150,9 @@ protected:
 	/** Maximum player-to-target distance for every world interaction (230 cm = 2.30 m). */
 	UPROPERTY(EditDefaultsOnly, Category="Botanicus|Interaction", meta=(ClampMin="25.0", ClampMax="300.0", Units="cm"))
 	float MaximumWorldInteractionDistance = 230.0f;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UBotanicusUpgradeShopWidget> UpgradeShopWidget;
 
 	UPROPERTY(EditDefaultsOnly, Config, Category="Botanicus|Delivery", meta=(ClampMin="0"))
 	int32 StartingFunds = 2000;

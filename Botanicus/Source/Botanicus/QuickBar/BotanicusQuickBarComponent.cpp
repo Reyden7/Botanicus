@@ -418,7 +418,7 @@ bool UBotanicusQuickBarComponent::ConsumeSelectedItem(int32 Quantity)
 bool UBotanicusQuickBarComponent::HasSelectedWateringCan() const
 {
 	const FBotanicusQuickBarSlot Slot = GetSelectedSlot();
-	return !Slot.IsEmpty() && Slot.ItemKey == TEXT("WateringCan");
+	return !Slot.IsEmpty() && (Slot.ItemKey == TEXT("WateringCan") || Slot.ItemKey == TEXT("WaterBucket"));
 }
 
 float UBotanicusQuickBarComponent::GetSelectedWateringCanWaterLevel() const
@@ -458,8 +458,8 @@ bool UBotanicusQuickBarComponent::ConsumeSelectedWateringCanWater(
 	}
 
 	State.bHasWateringCanState = true;
-	State.WateringCanWaterLevel =
-		FMath::Clamp(PreviousLevel - Amount, 0.0f, 1.0f);
+	const float CapacityMultiplier = GetSelectedSlot().ItemKey == TEXT("WaterBucket") ? 3.f : 1.f;
+	State.WateringCanWaterLevel = FMath::Max(0.0f, PreviousLevel - Amount * CapacityMultiplier);
 	OnQuickBarChanged.Broadcast();
 	BroadcastSelection();
 	OwnerActor->ForceNetUpdate();

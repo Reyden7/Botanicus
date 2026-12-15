@@ -53,6 +53,9 @@ public:
 		const FVector& InQueueDestination,
 		const TArray<FVector>& InArrivalRoute,
 		const TArray<FVector>& InDirectReturnRoute);
+	void SetOutsideAccess(const TArray<FVector>& InArrival, const TArray<FVector>& InBoarding,
+		const FVector& ParkingFront, int32 FirstRoadPoint, bool bGroundAccess);
+	bool HasOutsideAccess() const { return !OutsideExitRoute.IsEmpty(); }
 	void SetQueueDestination(const FVector& InQueueDestination);
 	FVector GetVariedQueueDestination(
 		const FVector& BaseDestination,
@@ -146,6 +149,7 @@ private:
 	bool IsInsideSalesArea() const;
 	void FollowRoute(float DeltaSeconds);
 	void SwitchToDirectReturnRoute();
+	void FinishDepartureRoute();
 	void UpdateStuckDetection(float DeltaSeconds);
 	void RefreshStatusText();
 
@@ -180,6 +184,9 @@ private:
 	TArray<FVector> RoutePoints;
 	TArray<FVector> PurchaseRoute;
 	TArray<FVector> DirectReturnRoute;
+	TArray<FVector> OutsideExitRoute;
+	int32 GroundAccessWaypointCount = 0;
+	bool bFollowingOutsideExit = false;
 	int32 PurchaseCheckoutWaypointIndex = INDEX_NONE;
 	int32 RouteWaypointIndex = 0;
 	int32 CheckoutWaypointIndex = INDEX_NONE;

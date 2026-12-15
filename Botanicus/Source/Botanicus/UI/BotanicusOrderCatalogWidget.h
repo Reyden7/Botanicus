@@ -159,6 +159,7 @@ private:
 
 	FName ItemKey = NAME_None;
 	int32 Price = 0;
+	FText RegularOrderDetails;
 };
 
 /** Full native catalogue screen populated from the configured item data asset. */

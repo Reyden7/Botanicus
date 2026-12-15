@@ -20,6 +20,7 @@ ABotanicusHuntingRifle::ABotanicusHuntingRifle()
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	static ConstructorHelpers::FObjectFinderOptional<UStaticMesh> OpticShape(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Accent(
 		TEXT("/Game/Botanicus/Carnivores/Materials/MI_Meat_Blockout.MI_Meat_Blockout"));
 	const auto AddPart = [&](FName Name, UStaticMesh* Geometry, FVector Position, FVector Scale, bool bAccent)
@@ -41,6 +42,9 @@ ABotanicusHuntingRifle::ABotanicusHuntingRifle()
 	AddPart(TEXT("Tip"), Sphere.Object, FVector(52., 0., 2.), FVector(.10, .14, .14), true);
 	AddPart(TEXT("Handle"), Cube.Object, FVector(-8., 0., -10.), FVector(.125, .09, .18), true);
 	AddPart(TEXT("Support"), Cube.Object, FVector(20., 0., -7.), FVector(.24, .115, .085), true);
+	AddPart(TEXT("OpticMount"), Cube.Object, FVector(4., 0., 10.), FVector(.21, .075, .085), true);
+	AddPart(TEXT("Optic"), OpticShape.Get(), FVector(4., 0., 16.), FVector(.10, .10, .28), false);
+	LegacyRifleParts.Last()->SetRelativeRotation(FRotator(90., 0., 0.));
 
 	RightHandGrip->SetupAttachment(SceneRoot);
 	RightHandGrip->SetRelativeLocationAndRotation(FVector(-8., 1., -10.), FRotator(2., -10., 4.));
@@ -72,8 +76,10 @@ const FBotanicusItemDefinition* ABotanicusHuntingRifle::FindItem(FName ItemKey)
 		Item.Category = EBotanicusItemCategory::Supply;
 		Item.Icon = TSoftObjectPtr<UTexture2D>(FSoftObjectPath(TEXT("/Game/Botanicus/UI/Command/Textures/T_Command_TabTools.T_Command_TabTools")));
 		Item.WeightClass = EBotanicusItemWeightClass::Hotbar;
-		Item.CatalogTabs = 0;
-		Item.bPurchasable = false;
+		Item.CatalogTabs = static_cast<int32>(EBotanicusCatalogTab::GardeningTools);
+		Item.bPurchasable = true;
+		Item.Price = 95;
+		Item.AllowedPlacementSurfaces = static_cast<int32>(EBotanicusPlacementSurface::Floor);
 		Item.MaximumStack = 1;
 		Item.WorldScale = FVector::OneVector;
 		Item.WorldActorClass = TSoftClassPtr<AActor>(FSoftObjectPath(

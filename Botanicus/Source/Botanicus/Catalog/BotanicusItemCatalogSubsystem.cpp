@@ -4,6 +4,8 @@
 #include "Growing/BotanicusPlantSubsystem.h"
 #include "Growing/BotanicusCarnivorePrototype.h"
 #include "Hunting/BotanicusHuntingRifle.h"
+#include "Hunting/BotanicusHuntingProgressionActors.h"
+#include "Progression/BotanicusVendorProgression.h"
 #include "Materials/MaterialInterface.h"
 #include "Delivery/BotanicusBotanistBookActor.h"
 
@@ -13,6 +15,7 @@
 #include "Growing/BotanicusMultiPlantPotActor.h"
 #include "Growing/BotanicusWateringCanActor.h"
 #include "Growing/BotanicusWaterReserveActor.h"
+#include "Growing/BotanicusWaterSource.h"
 #include "Preparation/BotanicusPreparationWorkbenchActor.h"
 #include "Preparation/BotanicusWorkSurfaceActor.h"
 #include "Preparation/BotanicusComputerActor.h"
@@ -658,6 +661,75 @@ void UBotanicusItemCatalogSubsystem::Initialize(
 	WaterReserve.DeliveryQuantity = 1;
 	WaterReserve.DeliveryDelaySeconds = 3.0f;
 
+	FBotanicusItemDefinition LakeReserve = WaterReserve;
+	LakeReserve.ItemKey = TEXT("LakeWaterReserve");
+	LakeReserve.DisplayName = NSLOCTEXT("BotanicusCatalog", "LakeWaterReserve", "Réserve d’eau du lac");
+	LakeReserve.Price = 220;
+	WaterReserve.DisplayName = NSLOCTEXT("BotanicusCatalog", "MainsWaterReserve", "Réserve d’eau courante");
+	WaterReserve.Price = 350;
+	NativeFallbackItems.Add(MoveTemp(LakeReserve));
+
+	FBotanicusItemDefinition Bucket;
+	Bucket.ItemKey = TEXT("WaterBucket");
+	Bucket.DisplayName = NSLOCTEXT("BotanicusCatalog", "WaterBucket", "Seau");
+	Bucket.Category = EBotanicusItemCategory::Tool;
+	Bucket.WorldActorClass = ABotanicusWateringCanActor::StaticClass();
+	Bucket.WorldMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(
+		TEXT("/Game/Botanicus/Items/itemsMesh/sceau/sceau1.sceau1")));
+	Bucket.WorldScale = FVector(.04f);
+	Bucket.AllowedPlacementSurfaces = static_cast<int32>(EBotanicusPlacementSurface::Floor);
+	Bucket.bPurchasable = false;
+	Bucket.MaximumStack = 1;
+	NativeFallbackItems.Add(MoveTemp(Bucket));
+
+	FBotanicusItemDefinition Well;
+	Well.ItemKey = TEXT("WaterWellKit");
+	Well.DisplayName = NSLOCTEXT("BotanicusCatalog", "WaterWellKit", "Kit de puits");
+	Well.Category = EBotanicusItemCategory::Equipment;
+	Well.CatalogTabs = static_cast<int32>(EBotanicusCatalogTab::CareAndMaintenance);
+	Well.WorldActorClass = ABotanicusWaterSource::StaticClass();
+	Well.WorldMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Engine/BasicShapes/Cylinder.Cylinder")));
+	Well.WorldScale = FVector(1.05f,1.05f,.85f);
+	Well.AllowedPlacementSurfaces = static_cast<int32>(EBotanicusPlacementSurface::Floor);
+	Well.Price = 160;
+	Well.MaximumStack = 1;
+	NativeFallbackItems.Add(MoveTemp(Well));
+
+	NativeFallbackItems.Add(*ABotanicusHuntingRifle::FindItem(ABotanicusHuntingRifle::RifleKey()));
+	FBotanicusItemDefinition& Rifle = NativeFallbackItems.AddDefaulted_GetRef();
+	Rifle.ItemKey = TEXT("ScopedHuntingRifle");
+	Rifle.DisplayName = NSLOCTEXT("BotanicusCatalog", "ScopedHuntingRifle", "Fusil à lunette");
+	Rifle.Category = EBotanicusItemCategory::Tool;
+	Rifle.CatalogTabs = static_cast<int32>(EBotanicusCatalogTab::GardeningTools);
+	Rifle.WorldActorClass = TSoftClassPtr<AActor>(FSoftObjectPath(
+		TEXT("/Game/Botanicus/Carnivores/Hunting/BP_Item_HuntingRifle_Blockout.BP_Item_HuntingRifle_Blockout_C")));
+	Rifle.AllowedPlacementSurfaces = static_cast<int32>(EBotanicusPlacementSurface::Floor);
+	Rifle.MaximumStack = 1;
+	Rifle.Price = 320;
+
+	FBotanicusItemDefinition& Trap = NativeFallbackItems.AddDefaulted_GetRef();
+	Trap.ItemKey = TEXT("PigeonTrap");
+	Trap.DisplayName = NSLOCTEXT("BotanicusCatalog", "PigeonTrap", "Piège à pigeons");
+	Trap.Category = EBotanicusItemCategory::Equipment;
+	Trap.CatalogTabs = static_cast<int32>(EBotanicusCatalogTab::GardeningTools);
+	Trap.WorldActorClass = ABotanicusPigeonTrap::StaticClass();
+	Trap.WorldMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Engine/BasicShapes/Cube.Cube")));
+	Trap.WorldScale = FVector(1.12f,1.12f,.09f);
+	Trap.AllowedPlacementSurfaces = static_cast<int32>(EBotanicusPlacementSurface::Floor);
+	Trap.MaximumStack = 1;
+	Trap.Price = 400;
+
+	FBotanicusItemDefinition& Stone = NativeFallbackItems.AddDefaulted_GetRef();
+	Stone.ItemKey = TEXT("ThrowingStone");
+	Stone.DisplayName = NSLOCTEXT("BotanicusCatalog", "ThrowingStone", "Caillou");
+	Stone.Category = EBotanicusItemCategory::Supply;
+	Stone.WorldActorClass = ABotanicusLooseStone::StaticClass();
+	Stone.WorldMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Engine/BasicShapes/Sphere.Sphere")));
+	Stone.WorldScale = FVector(.16f,.12f,.09f);
+	Stone.MaximumStack = 10;
+	Stone.bPurchasable = false;
+	Stone.AllowedPlacementSurfaces = static_cast<int32>(EBotanicusPlacementSurface::Floor);
+
 	FBotanicusItemDefinition& GardenTrowel =
 		NativeFallbackItems.AddDefaulted_GetRef();
 	GardenTrowel.HeldItemSettings = {EBotanicusHeldItemProfile::RightHand, FVector(27, 19, 0), FRotator(0, 90, 0)};
@@ -716,6 +788,8 @@ void UBotanicusItemCatalogSubsystem::Initialize(
 		{
 			FBotanicusItemDefinition& Harvest =
 				NativeFallbackItems.AddDefaulted_GetRef();
+			Harvest.HeldItemSettings = {EBotanicusHeldItemProfile::TwoHandsLarge, FVector(29, 0, -4)};
+			Harvest.HeldItemSettings.bGripNearBaseCenter = true;
 			Harvest.ItemKey = ItemKey;
 			Harvest.DisplayName = DisplayName;
 			Harvest.Category = EBotanicusItemCategory::Supply;
@@ -1312,7 +1386,9 @@ UBotanicusItemCatalogSubsystem::GetAllItems() const
 				!Definition.ItemKey.ToString().StartsWith(
 					TEXT("SeedPacket_")))
 			{
-				FBotanicusItemDefinition MigratedDefinition = Definition;
+				const auto* Authoritative = FBotanicusVendorProgression{}.CanOrder(Definition.ItemKey)
+					? nullptr : FindItem(Definition.ItemKey);
+				FBotanicusItemDefinition MigratedDefinition = Authoritative ? *Authoritative : Definition;
 				MigrateCareAndMaintenanceTab(MigratedDefinition);
 				Result.Add(MoveTemp(MigratedDefinition));
 			}

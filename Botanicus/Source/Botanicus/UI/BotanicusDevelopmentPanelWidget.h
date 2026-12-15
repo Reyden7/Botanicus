@@ -12,7 +12,9 @@ class ABotanicusAmbienceDirector;
 class UButton;
 class UBorder;
 class UBotanicusGraphicsSettingsWidget;
+class USlider;
 class UTextBlock;
+class UVerticalBox;
 
 /** Separate development-only command panel toggled with N. */
 UCLASS()
@@ -26,7 +28,7 @@ public:
 		ABotanicusPlayerController* InController);
 	void Refresh();
 	void CloseGraphicsPage();
-	void SetDeliveryOrderFeedback(const FText& Message);
+	void SetActionFeedback(const FText& Message);
 
 protected:
 	virtual void NativeOnInitialized() override;
@@ -42,6 +44,36 @@ protected:
 
 private:
 	void BuildLayout();
+	void BuildCartoonControls(UVerticalBox& Column);
+
+	UFUNCTION()
+	void HandleCartoonSettingChanged(float Value);
+
+	UFUNCTION()
+	void BeginCartoonSliderDrag();
+
+	UFUNCTION()
+	void EndCartoonSliderDrag();
+
+	UPROPERTY(Transient)
+	TObjectPtr<USlider> CelShadingSlider;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USlider> OutlineSlider;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USlider> OutlineWidthSlider;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> CelShadingPercentage;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> OutlinePercentage;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> OutlineWidthLabel;
+
+	bool bDraggingCartoonSlider = false;
 
 	UFUNCTION()
 	void HandleSunShadowPreviewChanged(FString SelectedItem, ESelectInfo::Type SelectionType);
@@ -84,6 +116,9 @@ private:
 	UFUNCTION()
 	void HandleGenerateDeliveryOrderClicked();
 
+	UFUNCTION()
+	void HandleResetPlayerPositionClicked();
+
 	UPROPERTY(Transient)
 	TObjectPtr<ABotanicusPlayerController> BotanicusController;
 
@@ -113,4 +148,7 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UButton> GenerateDeliveryOrderButton;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> ResetPlayerPositionButton;
 };

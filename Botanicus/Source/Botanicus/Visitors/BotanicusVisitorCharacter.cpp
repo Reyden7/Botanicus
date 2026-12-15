@@ -249,6 +249,26 @@ void ABotanicusVisitorCharacter::InitializeQueuedCircuit(
 	RefreshStatusText();
 }
 
+void ABotanicusVisitorCharacter::SetOutsideAccess(const TArray<FVector>& InArrival, const TArray<FVector>& InBoarding,
+	const FVector& ParkingFront, int32 FirstRoadPoint, bool bGroundAccess)
+{
+	// Use the pedestrian strip instead of the original path through the parking centre.
+	const int32 SkipCount = FMath::Clamp(FirstRoadPoint, 0, RoutePoints.Num() - 1);
+	RoutePoints.RemoveAt(0, SkipCount);
+	RoutePoints.Insert(InArrival, 0);
+	CheckoutWaypointIndex += InArrival.Num() - SkipCount;
+	OutsideExitRoute = InBoarding;
+	GroundAccessWaypointCount = bGroundAccess ? InArrival.Num() : 0;
+
+	const auto TrimParkingTail = [&](TArray<FVector>& Route)
+	{
+		while (Route.Num() > 1 && FVector::DotProduct(Route.Last() - InBoarding[0], ParkingFront) < -75.0)
+			Route.Pop();
+	};
+	TrimParkingTail(DirectReturnRoute);
+	TrimParkingTail(PurchaseRoute);
+}
+
 void ABotanicusVisitorCharacter::SetQueueDestination(
 	const FVector& InQueueDestination)
 {
@@ -283,7 +303,7 @@ void ABotanicusVisitorCharacter::AdmitFromQueue()
 		return;
 	}
 
-	RouteWaypointIndex = 0;
+	RouteWaypointIndex = GroundAccessWaypointCount > 0 ? 1 : 0;
 	DisplaySearchRemaining = FMath::FRandRange(0.0f, 0.5f);
 	VisitorState = EBotanicusVisitorState::FollowingRoute;
 	LastMovementLocation = GetActorLocation();
@@ -569,26 +589,29 @@ void ABotanicusVisitorCharacter::Tick(float DeltaSeconds)
 		break;
 
 	case EBotanicusVisitorState::Leaving:
+	{
 		if (!RoutePoints.IsValidIndex(RouteWaypointIndex))
 		{
-			Destroy();
+			FinishDepartureRoute();
 			break;
 		}
 		MoveTowards(
 			RoutePoints[RouteWaypointIndex],
 			DeltaSeconds);
-		if (FVector::DistSquared2D(
-				GetActorLocation(),
-				RoutePoints[RouteWaypointIndex]) <=
-			FMath::Square(AcceptanceRadius))
+		float ArrivalRadius = AcceptanceRadius;
+		if (bFollowingOutsideExit)
+			ArrivalRadius = RouteWaypointIndex == RoutePoints.Num() - 1 ? 45.f
+				: (GroundAccessWaypointCount > 0 ? 70.f : AcceptanceRadius);
+		if (FVector::DistSquared2D(GetActorLocation(), RoutePoints[RouteWaypointIndex]) <= FMath::Square(ArrivalRadius))
 		{
 			++RouteWaypointIndex;
 			if (!RoutePoints.IsValidIndex(RouteWaypointIndex))
 			{
-				Destroy();
+				FinishDepartureRoute();
 			}
 		}
 		break;
+	}
 	}
 	UpdateStuckDetection(DeltaSeconds);
 }
@@ -1315,11 +1338,12 @@ void ABotanicusVisitorCharacter::FollowRoute(float DeltaSeconds)
 	}
 
 	const int32 DestinationWaypointIndex = RouteWaypointIndex;
+	const float ArrivalRadius = RouteWaypointIndex < GroundAccessWaypointCount ? 70.f : AcceptanceRadius;
 	MoveTowards(RoutePoints[RouteWaypointIndex], DeltaSeconds);
 	if (FVector::DistSquared2D(
 			GetActorLocation(),
 			RoutePoints[RouteWaypointIndex]) <=
-		FMath::Square(AcceptanceRadius))
+		FMath::Square(ArrivalRadius))
 	{
 		++RouteWaypointIndex;
 		if (DestinationWaypointIndex == CheckoutWaypointIndex &&
@@ -1357,6 +1381,25 @@ void ABotanicusVisitorCharacter::SwitchToDirectReturnRoute()
 	StuckDuration = 0.0f;
 	RefreshStatusText();
 	ForceNetUpdate();
+}
+
+void ABotanicusVisitorCharacter::FinishDepartureRoute()
+{
+	if (OutsideExitRoute.IsEmpty())
+	{
+		Destroy();
+		return;
+	}
+
+	// Shuttle passengers may already be at the lane opposite their ship.
+	if (GroundAccessWaypointCount == 0 && OutsideExitRoute.IsValidIndex(1) &&
+		FVector::DistSquared2D(GetActorLocation(), OutsideExitRoute[1]) < FMath::Square(170.f))
+		OutsideExitRoute.RemoveAt(0);
+	RoutePoints = MoveTemp(OutsideExitRoute);
+	bFollowingOutsideExit = true;
+	RouteWaypointIndex = 0;
+	LastMovementLocation = GetActorLocation();
+	StuckDuration = 0.f;
 }
 
 void ABotanicusVisitorCharacter::UpdateStuckDetection(
@@ -1474,6 +1517,11 @@ void ABotanicusVisitorCharacter::BeginShopClosureDeparture()
 			 --PointIndex)
 		{
 			RoutePoints.Add(ArrivalRoute[PointIndex]);
+		}
+		if (GroundAccessWaypointCount > 0)
+		{
+			OutsideExitRoute.Reset();
+			bFollowingOutsideExit = true;
 		}
 		RouteWaypointIndex = 0;
 		CheckoutWaypointIndex = INDEX_NONE;

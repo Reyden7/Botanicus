@@ -57,5 +57,6 @@ private:
 	FTransform OriginalRelativeTransform;
 	TOptional<FVector> PreviousVelocity;
 	FVector SwayResponse = FVector::ZeroVector;
+	float SmoothedAimPitch = 0.f;
 };
 

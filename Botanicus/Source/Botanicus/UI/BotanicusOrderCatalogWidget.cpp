@@ -1,8 +1,9 @@
-﻿// Copyright Epic Games, Inc. All Rights Reserved.
+// Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "UI/BotanicusOrderCatalogWidget.h"
 
 #include "BotanicusPlayerController.h"
+#include "BotanicusGameState.h"
 #include "Blueprint/WidgetTree.h"
 #include "Brushes/SlateNoResource.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
@@ -510,24 +511,10 @@ void UBotanicusOrderItemRowWidget::InitializeRow(
 				? FText::FromName(InDefinition.ItemKey)
 				: InDefinition.DisplayName);
 	}
-	if (DetailsLabel)
-	{
-		DetailsLabel->SetText(
-			ItemKey == TEXT("SelfCheckout")
-				? NSLOCTEXT(
-					"BotanicusOrders",
-					"SelfCheckoutDetails",
-					"1 par commande - boutique niveau 3 - livraison 5 s")
-				: FText::Format(
-				NSLOCTEXT(
-					"BotanicusOrders",
-					"ItemDetails",
-					"{0}  •  x{1}  •  livraison {2} s"),
-				WeightClassText(InDefinition.WeightClass),
-				FText::AsNumber(FMath::Max(1, InDefinition.DeliveryQuantity)),
-				FText::AsNumber(
-					FMath::Max(0.1f, InDefinition.DeliveryDelaySeconds))));
-	}
+	const auto* State = GetWorld() ? GetWorld()->GetGameState<ABotanicusGameState>() : nullptr;
+	RegularOrderDetails = FText::Format(NSLOCTEXT("BotanicusOrders", "ItemDetails", "{0}  •  x{1}  •  livraison {2} s"),
+		WeightClassText(InDefinition.WeightClass), FText::AsNumber(FMath::Max(1, InDefinition.DeliveryQuantity)),
+		FText::AsNumber(State ? State->GetCatalogDeliverySeconds() : 120.f));
 	if (PriceLabel)
 	{
 		PriceLabel->SetText(
@@ -606,9 +593,17 @@ void UBotanicusOrderItemRowWidget::RefreshAvailability(
 				: FText::FromString(
 					FString::Printf(
 						TEXT(
-							"1 par commande - limite %d/%d - livraison 5 s"),
+							"1 par commande - limite %d/%d"),
 						Count,
 						Limit)));
+	}
+	else if (DetailsLabel)
+	{
+		const bool bLockedByVendor = !ItemKey.IsNone() && !FBotanicusVendorProgression{}.CanOrder(ItemKey)
+			&& BotanicusController && !BotanicusController->CanOrderCatalogItem(ItemKey);
+		DetailsLabel->SetText(bLockedByVendor
+			? NSLOCTEXT("BotanicusOrders", "VendorCatalogLock", "À débloquer chez le vendeur d’améliorations")
+			: RegularOrderDetails);
 	}
 	if (OrderButton)
 	{
@@ -1939,13 +1934,6 @@ void UBotanicusOrderCatalogWidget::Refresh()
 					"PendingCount",
 					"{0} LIVRAISON(S) EN ROUTE"),
 				FText::AsNumber(Orders.Num())));
-		const UGameInstance* DeliveryGameInstance =
-			BotanicusController->GetGameInstance();
-		const UBotanicusItemCatalogSubsystem* DeliveryCatalog =
-			DeliveryGameInstance
-				? DeliveryGameInstance->GetSubsystem<
-					UBotanicusItemCatalogSubsystem>()
-				: nullptr;
 		bool bMustRebuildCards =
 			PendingOrderCardIds.Num() != Orders.Num();
 		if (!bMustRebuildCards)
@@ -2037,16 +2025,7 @@ void UBotanicusOrderCatalogWidget::Refresh()
 			const FBotanicusPendingOrder& Order = Orders[Index];
 			const float Remaining = FMath::Max(
 				0.0f, Order.DeliveryServerTime - ServerTime);
-			float TotalDuration = FMath::Max(0.1f, Remaining);
-			if (DeliveryCatalog)
-			{
-				if (const FBotanicusItemDefinition* Definition =
-					DeliveryCatalog->FindItem(Order.ItemKey))
-				{
-					TotalDuration = FMath::Max(
-						0.1f, Definition->DeliveryDelaySeconds);
-				}
-			}
+			const float TotalDuration = FBotanicusVendorProgression::DeliverySecondsForTier(Order.DeliveryTier);
 			if (PendingOrderTimeLabels.IsValidIndex(Index) &&
 				PendingOrderTimeLabels[Index])
 			{

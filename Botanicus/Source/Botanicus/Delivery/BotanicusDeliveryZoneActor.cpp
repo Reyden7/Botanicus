@@ -5,6 +5,7 @@
 #include "Delivery/BotanicusDeliveryParcelActor.h"
 #include "EngineUtils.h"
 #include "Delivery/BotanicusDeliveryShip.h"
+#include "Visitors/BotanicusVisitorShuttle.h"
 #include "BotanicusPlayerController.h"
 #include "BotanicusGameMode.h"
 #include "TimerManager.h"
@@ -131,15 +132,16 @@ FVector ABotanicusDeliveryZoneActor::GetParcelSpawnLocation(int32 ParcelIndex) c
 }
 
 bool ABotanicusDeliveryZoneActor::StartParcelDelivery(ABotanicusDeliveryParcelActor* Parcel,
-    int32 ParcelIndex, bool& bOutGroundFallback) const
+    int32 ParcelIndex, bool& bOutGroundFallback, float OverrideDropHeight) const
 {
     bOutGroundFallback = false;
     if (!HasAuthority() || !IsValid(Parcel) || !GetWorld()) return false;
     const FTransform Frame = GetDeliveryFrame();
     const FVector Extent = Parcel->GetParcelHalfExtent() * Parcel->GetActorScale3D().GetAbs();
-    const FVector2D Size = IsValid(ActiveShip) ? ActiveShip->DropAreaSize : FVector2D(200,200);
-    const FVector Cargo = IsValid(ActiveShip) ? ActiveShip->GetCargoLocation()
-        : Frame.GetLocation()+FVector(0,0,DeliverySpawnHeight);
+	const bool bUsingShip = OverrideDropHeight < 0.f && IsValid(ActiveShip);
+	const FVector2D Size = bUsingShip ? ActiveShip->DropAreaSize : FVector2D(200,200);
+	const float Height = OverrideDropHeight >= 0.f ? FMath::Max(OverrideDropHeight, float(Extent.Z) + 35.f) : DeliverySpawnHeight;
+	const FVector Cargo = bUsingShip ? ActiveShip->GetCargoLocation() : Frame.GetLocation() + FVector(0,0,Height);
     FCollisionQueryParams Query(SCENE_QUERY_STAT(BotanicusDeliveryDrop),false,Parcel);
     // Keep the full footprint inside the drop area when it fits. Test the actual
     // creation box at cargo height so cartons can still stack on the platform.
@@ -174,6 +176,11 @@ bool ABotanicusDeliveryZoneActor::EnqueueOrder(const FBotanicusPendingOrder& Ord
 void ABotanicusDeliveryZoneActor::StartNextShip()
 {
     if (!HasAuthority() || IsValid(ActiveShip) || !HasQueuedOrders()) return;
+    if (ABotanicusVisitorShuttle::HasMovingShuttle(*GetWorld()))
+    {
+        GetWorldTimerManager().SetTimer(ShipRestartTimer,this,&ThisClass::StartNextShip,1.f,false);
+        return;
+    }
     UClass* Class = DeliveryShipClass.LoadSynchronous();
     if (!Class)
     {

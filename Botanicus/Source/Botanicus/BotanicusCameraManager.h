@@ -55,6 +55,9 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> GameplayEdgeMID;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> CartoonMID;
+
 	TArray<FActiveGameplayEffect> ActiveGameplayEffects;
 	TWeakObjectPtr<APawn> EffectPawn;
 	TWeakObjectPtr<UWorld> EffectWorld;

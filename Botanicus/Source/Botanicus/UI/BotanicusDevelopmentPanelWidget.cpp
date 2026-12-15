@@ -3,6 +3,7 @@
 #include "UI/BotanicusDevelopmentPanelWidget.h"
 #include "UI/BotanicusGraphicsSettingsWidget.h"
 
+#include "BotanicusLocalPlayer.h"
 #include "BotanicusPlayerController.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -12,6 +13,7 @@
 #include "Components/CanvasPanelSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
+#include "Components/Slider.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
@@ -32,6 +34,17 @@ void SetDevelopmentTextSize(UTextBlock* Text, int32 Size)
 		Font.Size = Size;
 		Text->SetFont(Font);
 	}
+}
+FText CartoonStrengthAsPercent(float Strength)
+{
+	static const FNumberFormattingOptions Format = FNumberFormattingOptions().SetMaximumFractionalDigits(0);
+	return FText::AsPercent(Strength, &Format);
+}
+
+FText CartoonWidthAsMillimeters(float WidthMm)
+{
+	return FText::Format(NSLOCTEXT("BotanicusDevelopment", "WidthMillimeters", "{0} mm"),
+		FText::AsNumber(FMath::RoundToInt(WidthMm)));
 }
 }
 
@@ -124,6 +137,11 @@ FReply UBotanicusDevelopmentPanelWidget::
 		HandleTimeScaleClicked();
 		return FReply::Handled();
 	}
+	if (IsButtonUnderPointer(ResetPlayerPositionButton))
+	{
+		HandleResetPlayerPositionClicked();
+		return FReply::Handled();
+	}
 	if (IsButtonUnderPointer(GenerateDeliveryOrderButton))
 	{
 		HandleGenerateDeliveryOrderClicked();
@@ -165,8 +183,9 @@ void UBotanicusDevelopmentPanelWidget::BuildLayout()
 			break;
 		}
 	}
-	const float BaseHeight = bDeliveryDevelopment ? 490.f : 440.f;
-	PanelSlot->SetSize(FVector2D(560.f, BaseHeight + (AmbienceDirector.IsValid() ? 85.f : 0.f)));
+	const float BaseHeight = bDeliveryDevelopment ? 535.f : 485.f;
+	const bool bCartoonControls = Cast<UBotanicusLocalPlayer>(GetOwningLocalPlayer()) != nullptr;
+	PanelSlot->SetSize(FVector2D(560.f, BaseHeight + (AmbienceDirector.IsValid() ? 85.f : 0.f) + (bCartoonControls ? 120.f : 0.f)));
 
 	UVerticalBox* Column =
 		WidgetTree->ConstructWidget<UVerticalBox>();
@@ -292,6 +311,11 @@ void UBotanicusDevelopmentPanelWidget::BuildLayout()
 		this,
 		&UBotanicusDevelopmentPanelWidget::HandleTimeScaleClicked);
 
+	auto* ResetRow = WidgetTree->ConstructWidget<UHorizontalBox>();
+	Column->AddChildToVerticalBox(ResetRow)->SetPadding(FMargin(0.f, 8.f, 0.f, 0.f));
+	ResetPlayerPositionButton = AddButton(ResetRow, TEXT("Reset position joueur"), FLinearColor(.12f, .40f, .42f));
+	ResetPlayerPositionButton->OnPressed.AddDynamic(this, &UBotanicusDevelopmentPanelWidget::HandleResetPlayerPositionClicked);
+
 	if (bDeliveryDevelopment)
 	{
 		auto* DeliveryTitle = WidgetTree->ConstructWidget<UTextBlock>();
@@ -350,6 +374,9 @@ void UBotanicusDevelopmentPanelWidget::BuildLayout()
 		TintRow->AddChildToHorizontalBox(ShadowTintPreviewSelector)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	}
 
+	if (bCartoonControls)
+		BuildCartoonControls(*Column);
+
 	ActionFeedbackLabel =
 		WidgetTree->ConstructWidget<UTextBlock>();
 	ActionFeedbackLabel->SetText(
@@ -362,6 +389,82 @@ void UBotanicusDevelopmentPanelWidget::BuildLayout()
 	ActionFeedbackLabel->SetJustification(ETextJustify::Center);
 	SetDevelopmentTextSize(ActionFeedbackLabel, 12);
 	Column->AddChildToVerticalBox(ActionFeedbackLabel);
+}
+
+void UBotanicusDevelopmentPanelWidget::BuildCartoonControls(UVerticalBox& Column)
+{
+	const auto* LocalPlayer = CastChecked<UBotanicusLocalPlayer>(GetOwningLocalPlayer());
+	const auto AddSlider = [this, &Column](FName Name, const FText& Label, float Value, float MaxValue,
+		TObjectPtr<UTextBlock>& ValueLabel, const FText& ValueText, float TopPadding)
+	{
+		auto* Row = WidgetTree->ConstructWidget<UHorizontalBox>();
+		Column.AddChildToVerticalBox(Row)->SetPadding(FMargin(0.f, TopPadding, 0.f, 0.f));
+
+		auto* Title = WidgetTree->ConstructWidget<UTextBlock>();
+		Title->SetText(Label);
+		Title->SetColorAndOpacity(FSlateColor(FLinearColor(.8f, .9f, .7f)));
+		SetDevelopmentTextSize(Title, 16);
+		auto* TitleSlot = Row->AddChildToHorizontalBox(Title);
+		TitleSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		TitleSlot->SetVerticalAlignment(VAlign_Center);
+
+		auto* Slider = WidgetTree->ConstructWidget<USlider>(USlider::StaticClass(), Name);
+		Slider->SetMaxValue(MaxValue);
+		Slider->SetValue(Value);
+		Slider->SetStepSize(MaxValue > 1.f ? 1.f : .01f);
+		Slider->MouseUsesStep = MaxValue > 1.f;
+		Slider->bPreventThrottling = true;
+		Slider->OnValueChanged.AddDynamic(this, &ThisClass::HandleCartoonSettingChanged);
+		Slider->OnMouseCaptureBegin.AddDynamic(this, &ThisClass::BeginCartoonSliderDrag);
+		Slider->OnMouseCaptureEnd.AddDynamic(this, &ThisClass::EndCartoonSliderDrag);
+		auto* SliderSlot = Row->AddChildToHorizontalBox(Slider);
+		SliderSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		SliderSlot->SetVerticalAlignment(VAlign_Center);
+
+		ValueLabel = WidgetTree->ConstructWidget<UTextBlock>();
+		ValueLabel->SetText(ValueText);
+		ValueLabel->SetMinDesiredWidth(60.f);
+		ValueLabel->SetJustification(ETextJustify::Right);
+		SetDevelopmentTextSize(ValueLabel, 16);
+		Row->AddChildToHorizontalBox(ValueLabel)->SetVerticalAlignment(VAlign_Center);
+		return Slider;
+	};
+
+	const float CelShading = LocalPlayer->GetCelShadingStrength();
+	const float Outline = LocalPlayer->GetOutlineStrength();
+	const float WidthMm = LocalPlayer->GetOutlineWidthMm();
+	CelShadingSlider = AddSlider(TEXT("CelShadingStrength"), NSLOCTEXT("BotanicusDevelopment", "CelShading", "Cel shading"),
+		CelShading, 1.f, CelShadingPercentage, CartoonStrengthAsPercent(CelShading), 16.f);
+	OutlineSlider = AddSlider(TEXT("OutlineStrength"), NSLOCTEXT("BotanicusDevelopment", "BlackOutline", "Contour noir"),
+		Outline, 1.f, OutlinePercentage, CartoonStrengthAsPercent(Outline), 8.f);
+	OutlineWidthSlider = AddSlider(TEXT("OutlineWidthMm"), NSLOCTEXT("BotanicusDevelopment", "BlackOutlineWidth", "Épaisseur du contour"),
+		WidthMm, UBotanicusLocalPlayer::MaxOutlineWidthMm, OutlineWidthLabel, CartoonWidthAsMillimeters(WidthMm), 8.f);
+}
+
+void UBotanicusDevelopmentPanelWidget::HandleCartoonSettingChanged(float)
+{
+	if (auto* LocalPlayer = Cast<UBotanicusLocalPlayer>(GetOwningLocalPlayer()))
+	{
+		const float CelShading = CelShadingSlider->GetValue();
+		const float Outline = OutlineSlider->GetValue();
+		const float WidthMm = OutlineWidthSlider->GetValue();
+		CelShadingPercentage->SetText(CartoonStrengthAsPercent(CelShading));
+		OutlinePercentage->SetText(CartoonStrengthAsPercent(Outline));
+		OutlineWidthLabel->SetText(CartoonWidthAsMillimeters(WidthMm));
+		LocalPlayer->SetCartoonSettings(CelShading, Outline, WidthMm, !bDraggingCartoonSlider);
+	}
+}
+
+void UBotanicusDevelopmentPanelWidget::BeginCartoonSliderDrag()
+{
+	bDraggingCartoonSlider = true;
+}
+
+void UBotanicusDevelopmentPanelWidget::EndCartoonSliderDrag()
+{
+	bDraggingCartoonSlider = false;
+	if (auto* LocalPlayer = Cast<UBotanicusLocalPlayer>(GetOwningLocalPlayer()))
+		LocalPlayer->SetCartoonSettings(LocalPlayer->GetCelShadingStrength(), LocalPlayer->GetOutlineStrength(), LocalPlayer->GetOutlineWidthMm(), true);
 }
 
 void UBotanicusDevelopmentPanelWidget::HandleSunShadowPreviewChanged(FString SelectedItem, ESelectInfo::Type SelectionType)
@@ -421,7 +524,16 @@ void UBotanicusDevelopmentPanelWidget::HandleGenerateDeliveryOrderClicked()
 		BotanicusController->GenerateDeliveryOrderForDevelopment();
 }
 
-void UBotanicusDevelopmentPanelWidget::SetDeliveryOrderFeedback(const FText& Message)
+void UBotanicusDevelopmentPanelWidget::HandleResetPlayerPositionClicked()
+{
+	if (BotanicusController)
+	{
+		SetActionFeedback(NSLOCTEXT("BotanicusDevelopment", "ResetPositionRequested", "Retour au point d’apparition…"));
+		BotanicusController->ResetPlayerPositionForDevelopment();
+	}
+}
+
+void UBotanicusDevelopmentPanelWidget::SetActionFeedback(const FText& Message)
 {
 	if (ActionFeedbackLabel)
 		ActionFeedbackLabel->SetText(Message);

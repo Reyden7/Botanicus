@@ -1,4 +1,5 @@
 #include "BotanicusPlayerController.h"
+#include "BotanicusGameState.h"
 
 #include "BotanicusCharacter.h"
 #include "Camera/CameraTypes.h"
@@ -65,7 +66,12 @@ void ABotanicusPlayerController::UpdateHuntingRifleView(const FMinimalViewInfo& 
 		return;
 	}
 
-	if (bCharging && Now >= NextSlingshotPredictionAt)
+	const auto* State = GetWorld()->GetGameState<ABotanicusGameState>();
+	const bool bHasSight = State && State->GetVendorProgression().GetLevel(EBotanicusUpgradeTrack::Hunting) >= 2;
+	if (!bHasSight)
+		HuntingRifleView->HideTrajectory();
+
+	if (bHasSight && bCharging && Now >= NextSlingshotPredictionAt)
 	{
 		HuntingRifleView->ShowTrajectory(View.Location, View.Rotation, *Hunter, Charge);
 		NextSlingshotPredictionAt = Now + HuntingRifleView->GetPredictionInterval();

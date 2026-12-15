@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Environment/BotanicusSeasonSettings.h"
 #include "GameFramework/GameStateBase.h"
+#include "Progression/BotanicusVendorProgression.h"
 #include "BotanicusGameState.generated.h"
 
 struct FBotanicusItemDefinition;
@@ -37,6 +38,15 @@ public:
 
 	UFUNCTION(BlueprintPure, Category="Botanicus|Shop")
 	int32 GetMainShopLevel() const { return MainShopLevel; }
+	const FBotanicusVendorProgression& GetVendorProgression() const { return VendorProgression; }
+
+	UFUNCTION(BlueprintPure, Category="Botanicus|Upgrades")
+	int32 GetVendorLevel(EBotanicusUpgradeTrack Track) const { return VendorProgression.GetLevel(Track); }
+
+	UFUNCTION(BlueprintPure, Category="Botanicus|Upgrades")
+	float GetCatalogDeliverySeconds() const { return VendorProgression.GetDeliverySeconds(); }
+	void RestoreVendorProgression(const FBotanicusVendorProgression& InProgression);
+	bool BuyVendorUpgrade(EBotanicusUpgradeTrack Track, int32 TargetLevel);
 
 	UFUNCTION(BlueprintPure, Category="Botanicus|Shop")
 	bool IsMainShopOpen() const { return bMainShopOpen; }
@@ -305,6 +315,9 @@ private:
 
 	UPROPERTY(ReplicatedUsing=OnRep_SharedFunds)
 	int32 MainShopLevel = 1;
+
+	UPROPERTY(Replicated)
+	FBotanicusVendorProgression VendorProgression;
 
 	UPROPERTY(ReplicatedUsing=OnRep_SharedFunds)
 	bool bMainShopOpen = false;

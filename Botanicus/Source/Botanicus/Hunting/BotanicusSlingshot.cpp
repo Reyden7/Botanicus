@@ -9,6 +9,7 @@
 #include "Hunting/BotanicusSlingshotStone.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Presentation/BotanicusHeldItemComponent.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 #include "UObject/ConstructorHelpers.h"
@@ -96,6 +97,9 @@ ABotanicusSlingshot::ABotanicusSlingshot()
 	TrajectoryDots->SetCastShadow(false);
 	TrajectoryDots->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	TrajectoryDots->SetCanEverAffectNavigation(false);
+
+	// The slingshot's draw and support grips sit on either side of the robot's centreline.
+	HeldItemGrip->GripSettings.CarryRelativeLocation = FVector(29., 0., 8.);
 
 	FirstPersonSettings.FPSWeaponRelativeLocation = FVector(54., 17., -41.);
 	FirstPersonSettings.FPSWeaponRelativeRotation = FRotator::ZeroRotator;

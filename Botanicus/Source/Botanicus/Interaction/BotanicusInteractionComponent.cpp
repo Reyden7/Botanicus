@@ -1,6 +1,8 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Interaction/BotanicusInteractionComponent.h"
+#include "BotanicusPlayerController.h"
+#include "Progression/BotanicusUpgradeVendor.h"
 #include "BotanicusCharacter.h"
 
 #include "DrawDebugHelpers.h"
@@ -88,6 +90,24 @@ void UBotanicusInteractionComponent::RefreshFocus()
 	SetFocusedActor(NewFocusedActor);
 }
 
+bool UBotanicusInteractionComponent::TracePastEquippedPreviews(UWorld& World, const AActor& Interactor,
+	ECollisionChannel Channel, const FVector& Start, const FVector& End, FHitResult& OutHit)
+{
+	FCollisionQueryParams Query(SCENE_QUERY_STAT(BotanicusInteraction), false, &Interactor);
+	for (int32 Attempt = 0; Attempt < 4; ++Attempt)
+	{
+		const bool bHit = World.LineTraceSingleByChannel(OutHit, Start, End, Channel, Query);
+		const AActor* HitActor = bHit ? OutHit.GetActor() : nullptr;
+		if (!HitActor || (!HitActor->ActorHasTag(TEXT("BotanicusEquippedPreview"))
+			&& !HitActor->ActorHasTag(TEXT("BotanicusJuiceRemotePreview")) && !HitActor->IsOwnedBy(&Interactor)))
+		{
+			return bHit;
+		}
+		Query.AddIgnoredActor(HitActor);
+	}
+	return OutHit.bBlockingHit;
+}
+
 bool UBotanicusInteractionComponent::TraceForInteractable(AActor*& OutActor) const
 {
 	OutActor = nullptr;
@@ -106,14 +126,8 @@ bool UBotanicusInteractionComponent::TraceForInteractable(AActor*& OutActor) con
 	}
 
 	const FVector TraceEnd = ViewLocation + ViewRotation.Vector() * InteractionDistance;
-	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(BotanicusInteraction), false, GetOwner());
 	FHitResult Hit;
-	const bool bHit = World->LineTraceSingleByChannel(
-		Hit,
-		ViewLocation,
-		TraceEnd,
-		TraceChannel,
-		QueryParams);
+	const bool bHit = TracePastEquippedPreviews(*World, *GetOwner(), TraceChannel, ViewLocation, TraceEnd, Hit);
 
 	if (bDrawDebugTrace)
 	{
@@ -217,6 +231,13 @@ bool UBotanicusInteractionComponent::IsServerInteractionValid(AActor* TargetActo
 		return false;
 	}
 
+	if (const auto* Vendor = Cast<ABotanicusUpgradeVendor>(TargetActor))
+	{
+		const auto* Pawn = Cast<APawn>(OwnerActor);
+		const auto* Player = Pawn ? Cast<ABotanicusPlayerController>(Pawn->GetController()) : nullptr;
+		return Player && Vendor->CanTrade(*Player);
+	}
+
 	const float AllowedDistance = InteractionDistance + 50.0f;
 	const FVector TargetLocation = TargetActor->GetActorLocation();
 	if (FVector::DistSquared(ViewLocation, TargetLocation) > FMath::Square(AllowedDistance))
@@ -230,14 +251,8 @@ bool UBotanicusInteractionComponent::IsServerInteractionValid(AActor* TargetActo
 		return false;
 	}
 
-	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(BotanicusServerInteraction), false, OwnerActor);
 	FHitResult Hit;
-	const bool bHit = World->LineTraceSingleByChannel(
-		Hit,
-		ViewLocation,
-		TargetLocation,
-		TraceChannel,
-		QueryParams);
+	const bool bHit = TracePastEquippedPreviews(*World, *OwnerActor, TraceChannel, ViewLocation, TargetLocation, Hit);
 
 	if (!bHit || Hit.GetActor() != TargetActor)
 	{

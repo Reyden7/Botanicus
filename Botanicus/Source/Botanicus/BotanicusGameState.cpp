@@ -66,6 +66,7 @@ void ABotanicusGameState::GetLifetimeReplicatedProps(
 	DOREPLIFETIME(ABotanicusGameState, SharedFunds);
     DOREPLIFETIME(ABotanicusGameState,bElectricWhipUnlocked);
 	DOREPLIFETIME(ABotanicusGameState, MainShopLevel);
+	DOREPLIFETIME(ABotanicusGameState, VendorProgression);
 	DOREPLIFETIME(ABotanicusGameState, bMainShopOpen);
 	DOREPLIFETIME(ABotanicusGameState, CurrentDayNumber);
 	DOREPLIFETIME(ABotanicusGameState, bShopDayActive);
@@ -140,15 +141,34 @@ float ABotanicusGameState::GetTrendRemainingSeconds() const
 
 int32 ABotanicusGameState::GetMainShopVisitorCapacity() const
 {
-	if (MainShopLevel <= 1)
+	return VendorProgression.GetVisitorCapacity();
+}
+
+void ABotanicusGameState::RestoreVendorProgression(const FBotanicusVendorProgression& InProgression)
+{
+	if (!HasAuthority())
+		return;
+	for (const auto Track : {EBotanicusUpgradeTrack::Watering, EBotanicusUpgradeTrack::Hunting,
+		EBotanicusUpgradeTrack::Visitors, EBotanicusUpgradeTrack::Delivery})
 	{
-		return 4;
+		VendorProgression.SetLevel(Track, InProgression.GetLevel(Track));
 	}
-	if (MainShopLevel == 2)
-	{
-		return 10;
-	}
-	return 20 + (MainShopLevel - 3) * 10;
+	ForceNetUpdate();
+}
+
+bool ABotanicusGameState::BuyVendorUpgrade(EBotanicusUpgradeTrack Track, int32 TargetLevel)
+{
+	const auto Steps = BotanicusUpgrades::GetSteps(Track);
+	if (!HasAuthority() || TargetLevel != VendorProgression.GetLevel(Track) + 1 || !Steps.IsValidIndex(TargetLevel - 1))
+		return false;
+	if (SharedFunds < Steps[TargetLevel - 1].Cost)
+		return false;
+
+	// Advance before broadcasting the balance change, so listeners see one committed purchase.
+	VendorProgression.SetLevel(Track, TargetLevel);
+	TrySpendSharedFunds(Steps[TargetLevel - 1].Cost);
+	ForceNetUpdate();
+	return true;
 }
 
 int32 ABotanicusGameState::GetTargetVisitorPopulation() const

@@ -112,6 +112,11 @@ FBotanicusHeldItemPose UBotanicusHeldItemComponent::UpdateMount(float DeltaSecon
 		SwayResponse = FMath::Lerp(SwayResponse, Desired, Alpha);
 		PreviousVelocity = Velocity;
 	}
+	const float ViewPitch = FRotator::NormalizeAxis(Character->GetBaseAimRotation().Pitch);
+	constexpr float AimInterpolationSpeed = 18.0f;
+	SmoothedAimPitch = DeltaSeconds > 0.f
+		? FMath::FInterpTo(SmoothedAimPitch, ViewPitch, DeltaSeconds, AimInterpolationSpeed)
+		: ViewPitch;
 	const float SwayScale = 1.f - Reading;
 	const double BookStep = Book ? FMath::Sin(Character->GetRobotActionTime() * 11.0) *
 		FMath::Clamp(Velocity.Size2D() / 450.0, 0.0, 1.0) * SwayScale : 0.0;
@@ -121,11 +126,22 @@ FBotanicusHeldItemPose UBotanicusHeldItemComponent::UpdateMount(float DeltaSecon
 
 	const FTransform Current = Presentation->GetComponentTransform();
 	const FVector Scale = Current.GetScale3D();
-	const float AimPitch = FMath::Clamp(FRotator::NormalizeAxis(Character->GetBaseAimRotation().Pitch),
+	const float AimPitch = FMath::Clamp(SmoothedAimPitch,
 		-ActiveSettings.AimPitchLimit, ActiveSettings.AimPitchLimit);
 	const FTransform GeometryRelative = VisualGeometry->GetComponentTransform().GetRelativeTransform(Current);
 	FQuat CarryRotation = ActiveSettings.CarryRelativeRotation.Quaternion();
 	FVector CarryLocation = ActiveSettings.CarryRelativeLocation;
+	if (Source == EBotanicusHeldItemSource::QuickBar)
+	{
+		// Raise the contact points with the gaze while keeping ordinary held objects upright.
+		constexpr float CarryPitchLimit = 60.0f;
+		constexpr float CarryRaiseDistance = 24.0f;
+		constexpr float CarryLowerDistance = 5.0f;
+		const float CarryPitch = FMath::Clamp(SmoothedAimPitch, -CarryPitchLimit, CarryPitchLimit);
+		const float HeightWeight = FMath::Sin(FMath::DegreesToRadians(CarryPitch));
+		// Downward travel is shorter so the robot's arms can still reach a large object.
+		CarryLocation.Z += HeightWeight * (HeightWeight >= 0.f ? CarryRaiseDistance : CarryLowerDistance);
+	}
 	if (Book)
 	{
 		const FRotator ReadRotation = Book->OpenGripSettings.CarryRelativeRotation + FRotator(0, 0, Book->ReadingTilt);
@@ -151,7 +167,10 @@ FBotanicusHeldItemPose UBotanicusHeldItemComponent::UpdateMount(float DeltaSecon
 
 		const double Sign = bIsLeft ? -1.0 : 1.0;
 		FVector Position = Bounds.GetCenter() + FVector(-Extent.X * 0.55, Sign * Extent.Y, -Extent.Z * 0.35);
-		if (Profile == EBotanicusHeldItemProfile::TwoHandsLarge)
+		if (ActiveSettings.bGripNearBaseCenter)
+			Position = FVector(Bounds.GetCenter().X, Bounds.GetCenter().Y + Sign * FMath::Min(Extent.Y, 7.0),
+				Bounds.Min.Z + 2.0);
+		else if (Profile == EBotanicusHeldItemProfile::TwoHandsLarge)
 			Position = FVector(Bounds.Min.X + Extent.X * 0.3, Bounds.GetCenter().Y + Sign * FMath::Min(Extent.Y, 24.0),
 				Bounds.Min.Z - 0.5);
 		else if (!bTwoHands)
@@ -179,7 +198,8 @@ FBotanicusHeldItemPose UBotanicusHeldItemComponent::UpdateMount(float DeltaSecon
 		Offset.Y = bRight ? FMath::Max(Offset.Y, 16.0 - Bounds.Min.Y)
 			: FMath::Min(Offset.Y, -16.0 - Bounds.Max.Y);
 	}
-	else if (!bBesideTorso)
+	// Foliage can extend behind the stem without moving the supported base forward.
+	else if (!bBesideTorso && !ActiveSettings.bGripNearBaseCenter)
 		Offset.X = FMath::Max(Offset.X, 11.0 - Bounds.Min.X);
 	if (const auto* Can = Cast<ABotanicusWateringCanActor>(GetOwner()))
 	{
