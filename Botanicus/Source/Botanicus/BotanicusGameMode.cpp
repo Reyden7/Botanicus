@@ -955,9 +955,11 @@ bool ABotanicusGameMode::BotanicusSaveNow()
               (ItemIt->GetItemKey() == TEXT("PottingSoil") ||
               ABotanicusStorageShelfActor::IsCatalogItemCompatible(this,ItemIt->GetItemKey())) &&
                 !ABotanicusStorageShelfActor::IsStoredWorldItem(*ItemIt)) ||
-            // Equipped sale-pot models and display previews are views of existing inventory, never world items.
+            // Equipped and inspection models are cosmetic copies of existing inventory.
+            ItemIt->ActorHasTag(TEXT("BotanicusEquippedPreview")) ||
+            ItemIt->ActorHasTag(TEXT("BotanicusInspectionPreview")) ||
             ((ItemIt->IsA<ABotanicusSalePotActor>() || ItemIt->IsA<ABotanicusSalesDisplayActor>()) &&
-                (!ItemIt->GetIsReplicated() || ItemIt->ActorHasTag(TEXT("BotanicusEquippedPreview")))) ||
+                !ItemIt->GetIsReplicated()) ||
             (Cast<ABotanicusSalesDisplayActor>(*ItemIt) &&
                 (Cast<ABotanicusSalesDisplayActor>(*ItemIt)->IsShelfSlot() ||
                  !Cast<ABotanicusSalesDisplayActor>(*ItemIt)->IsDurableSaleDestination())) ||

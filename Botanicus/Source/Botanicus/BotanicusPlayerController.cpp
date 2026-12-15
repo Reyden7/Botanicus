@@ -4275,8 +4275,6 @@ void ABotanicusPlayerController::RestoreCatalogOrderState(
 			FMath::Max(0.1f, SavedOrder.DeliveryServerTime);
 		RestoredOrder.DeliveryServerTime =
 			ServerTime + RemainingSeconds;
-		if (auto* Zone = FindDeliveryZone())
-			Zone->ScheduleProgressionCourier(RestoredOrder, RemainingSeconds);
 
 		FTimerDelegate DeliveryDelegate;
 		DeliveryDelegate.BindUObject(
@@ -9442,8 +9440,6 @@ void ABotanicusPlayerController::ServerPlaceCatalogOrder_Implementation(
 		? GameState->GetServerWorldTimeSeconds()
 		: GetWorld()->GetTimeSeconds();
 	Order.DeliveryServerTime = ServerTime + Delay;
-	if (auto* Zone = FindDeliveryZone())
-		Zone->ScheduleProgressionCourier(Order, Delay);
     if(UBotanicusMultiToolComponent::IsRobotItem(this,ItemKey))
         if(auto* Shared=GetWorld()->GetGameState<ABotanicusGameState>())Shared->UnlockElectricWhip();
 	if (ABotanicusGameState* BotanicusGameState =
@@ -9797,7 +9793,7 @@ ABotanicusPlayerController::FindDeliveryZone()
 bool ABotanicusPlayerController::DeliverCatalogItem(const FBotanicusPendingOrder& Order)
 {
     check(HasAuthority());
-    if (auto* Zone = FindDeliveryZone()) return Zone->TryFulfillProgressionOrder(Order);
+    if (auto* Zone = FindDeliveryZone()) return Zone->EnqueueOrder(Order);
     return false;
 }
 
@@ -9847,22 +9843,11 @@ void ABotanicusPlayerController::CompleteCatalogOrder(
 
     const FBotanicusPendingOrder Order = PendingOrders[OrderIndex];
     PendingOrderTimers.Remove(OrderId);
-	if (DeliverCatalogItem(Order))
-		return;
-
-	if (!FindDeliveryZone())
-	{
-		if (auto* Mode = GetWorld()->GetAuthGameMode<ABotanicusGameMode>())
-			Mode->FinishCatalogDelivery(OrderId, false);
-		return;
-	}
-
-	// Keep paid orders pending while the receiving deck is blocked.
-	constexpr float RetrySeconds = 2.f;
-	PendingOrders[OrderIndex].DeliveryServerTime = GetWorld()->GetGameState()->GetServerWorldTimeSeconds() + RetrySeconds;
-	const auto Retry = FTimerDelegate::CreateUObject(this, &ThisClass::CompleteCatalogOrder, OrderId);
-	GetWorldTimerManager().SetTimer(PendingOrderTimers.FindOrAdd(OrderId), Retry, RetrySeconds, false);
-	ForceNetUpdate();
+    if (!DeliverCatalogItem(Order))
+    {
+        if (auto* Mode = GetWorld()->GetAuthGameMode<ABotanicusGameMode>())
+            Mode->FinishCatalogDelivery(OrderId, false);
+    }
 }
 
 void ABotanicusPlayerController::FinishCatalogDelivery(FGuid OrderId, bool bDelivered)

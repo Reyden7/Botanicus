@@ -97,3 +97,24 @@ Pas de rapport d'audit, de détail des recherches ou de suggestions non sollicit
 - Mettre à jour uniquement les entrées affectées par
   une modification structurelle du gameplay.
 - Ne jamais régénérer l'index complet sans nécessité.
+
+
+
+## Skills spécialisés Botanicus
+
+Si les Skills locaux ne sont pas disponibles nativement,
+lire directement le SKILL.md pertinent dans
+`.agents/skills/` à la racine Git.
+
+- Compilation et erreurs : ue-build/SKILL.md
+- Multijoueur et RPC : ue-multiplayer/SKILL.md
+- Mécaniques de gameplay : ue-gameplay/SKILL.md
+- Blueprints et assets : ue-blueprint/SKILL.md
+- Sauvegarde : ue-save/SKILL.md
+- Performances : ue-optimization/SKILL.md
+- Game feel, audio, Niagara : ue-juicy/SKILL.md
+- Git et worktrees : ue-git/SKILL.md
+
+Charger uniquement les Skills nécessaires à la tâche.
+Ne jamais lire tous les Skills systématiquement.
+Ne pas relire un Skill déjà chargé dans le contexte.

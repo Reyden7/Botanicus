@@ -239,6 +239,7 @@ void ABotanicusPlaceableItemActor::ConfigureAsEquippedQuickBarPreview()
 
 void ABotanicusPlaceableItemActor::ConfigureAsLocalInspection()
 {
+	Tags.AddUnique(TEXT("BotanicusInspectionPreview"));
     if(GetWorld()) if(auto* Juice=GetWorld()->GetSubsystem<UBotanicusJuiceWorldSubsystem>()) Juice->ClearPlacementHologram(this);
 	SetReplicates(false);
 	SetActorEnableCollision(false);

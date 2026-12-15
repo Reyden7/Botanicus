@@ -103,7 +103,7 @@ Le lance-pierre, le fusil et le piège servent à capturer ou abattre les pigeon
 
 Le catalogue alimente la file d’approvisionnement en colis et en équipements de progression.
 - **Sources** `BotanicusPlayerController.cpp`, `Delivery/BotanicusDeliveryZoneActor.cpp`, `Delivery/BotanicusDeliveryShip.cpp`, `Delivery/BotanicusDeliveryParcelActor.cpp`.
-- **Symboles** `ABotanicusPlayerController::ServerPlaceCatalogOrder`, `CompleteCatalogOrder`, `ABotanicusDeliveryZoneActor::EnqueueOrder`, `TryFulfillProgressionOrder`, `ABotanicusDeliveryShip::StartDelivery`, `ABotanicusDeliveryParcelActor::InitializeParcel`.
+- **Symboles** `ABotanicusPlayerController::ServerPlaceCatalogOrder`, `CompleteCatalogOrder`, `ABotanicusDeliveryZoneActor::EnqueueOrder`, `ABotanicusDeliveryShip::StartDelivery`, `ABotanicusDeliveryParcelActor::InitializeParcel`.
 - **Dépendances** Catalogue, fonds, niveaux des vendeurs et zone de livraison.
 - **Réseau / sauvegarde** Achats serveur et colis répliqués. File d’achat dans `FBotanicusSavedPlayerEconomy`, colis restaurés par le `GameMode`.
 
