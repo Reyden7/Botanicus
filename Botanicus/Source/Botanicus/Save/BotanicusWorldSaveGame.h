@@ -281,6 +281,9 @@ struct BOTANICUS_API FBotanicusSavedWorldItem
 	UPROPERTY()
 	float WateringCanWaterLevel = 1.0f;
 
+	UPROPERTY() FGuid WellBucketId;
+	UPROPERTY() float WellBucketWaterLevel = 0.f;
+
 	UPROPERTY() float ReserveStoredWater = 4.f;
 	UPROPERTY() bool bReserveLakeHose = false;
 	UPROPERTY() FVector ReserveHoseEnd = FVector::ZeroVector;

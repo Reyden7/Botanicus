@@ -100,7 +100,8 @@ bool UBotanicusJuiceWorldSubsystem::SetPlacementHologram(AActor* Preview,bool bV
     if(!Hologram)
     {
         UMaterialInterface* BaseMaterial = PlacementHologramMaterial;
-        if (Preview->IsA<ABotanicusDeliveryParcelActor>() || Preview->IsA<ABotanicusBotanistBookActor>())
+        if (Preview->IsA<ABotanicusDeliveryParcelActor>() || Preview->IsA<ABotanicusBotanistBookActor>() ||
+            PlacementKey(Preview) == TEXT("LakeWaterReserve"))
         {
             static const TSoftObjectPtr<UMaterialInterface> SkeletalHologram(FSoftObjectPath(TEXT(
                 "/Game/Botanicus/Materials/Juice/Placement/M_PlacementHologram_Carton.M_PlacementHologram_Carton")));

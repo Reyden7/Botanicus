@@ -15,7 +15,7 @@ class UBotanicusVendorValidation : public UBlueprintFunctionLibrary
 
 public:
 	UFUNCTION(BlueprintCallable, meta=(DevelopmentOnly), Category="Botanicus|Upgrades|Diagnostics")
-	static void Press(ABotanicusPlayerController* Controller, FName KeyName);
+	static void Press(ABotanicusPlayerController* Controller, FName KeyName, bool bReleased = false);
 
 	UFUNCTION(BlueprintCallable, meta=(DevelopmentOnly), Category="Botanicus|Upgrades|Diagnostics")
 	static void Purchase(ABotanicusPlayerController* Controller, ABotanicusUpgradeVendor* Vendor,

@@ -29,6 +29,7 @@ public:
 	bool HasGrantedCarnivoreRifle() const { return bGrantedCarnivoreRifle; }
 	void SetCarnivoreRifleGranted(bool bGranted) { if (HasAuthority()) bGrantedCarnivoreRifle = bGranted; }
 
+	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(
 		TArray<FLifetimeProperty>& OutLifetimeProps) const override;

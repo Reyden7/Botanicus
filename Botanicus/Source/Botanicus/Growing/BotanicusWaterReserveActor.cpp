@@ -5,13 +5,17 @@
 #include "BotanicusPlayerController.h"
 #include "BotanicusGameMode.h"
 #include "Audio/BotanicusAudioWorldSubsystem.h"
+#include "Animation/AnimSequence.h"
+#include "Animation/AnimSingleNodeInstance.h"
 #include "Visuals/BotanicusJuiceSettings.h"
 #include "Visuals/BotanicusPlacementJuiceSettings.h"
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Components/AudioComponent.h"
 #include "Engine/StaticMesh.h"
+#include "GameFramework/GameStateBase.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -21,8 +25,31 @@
 #include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 
+namespace
+{
+constexpr float LakeTankScale = .24f;
+constexpr float LakeInflowPerSecond = .0125f;
+const FVector LakeTankOffset(0, 0, -37.95);
+const FVector LakeSpout(0, 292, 232);
+const FVector LakeFaucetHandle(0, 246, 278);
+// Centre of the outer face of the inlet fitting in the imported skeletal mesh.
+const FVector LakeSupplyConnection(-.4, -663.1, 13.45);
+const FBox LakeTankInterior(FVector(-174, -174, 13), FVector(174, 174, 770));
+}
+
 ABotanicusWaterReserveActor::ABotanicusWaterReserveActor()
 {
+    static ConstructorHelpers::FObjectFinderOptional<USkeletalMesh> LakeTank(
+        TEXT("/Game/Botanicus/Items/itemsMesh/petiteReserve/petiteReserveRig.petiteReserveRig"));
+    static ConstructorHelpers::FObjectFinderOptional<UAnimSequence> FaucetSequence(
+        TEXT("/Game/Botanicus/Items/itemsMesh/petiteReserve/Open_close.Open_close"));
+    static ConstructorHelpers::FObjectFinderOptional<UMaterialInterface> HoseMaterial(
+        TEXT("/Game/Botanicus/Items/itemsMesh/petiteReserve/tuyaux.tuyaux"));
+    static ConstructorHelpers::FObjectFinderOptional<UMaterialInterface> LakePlastic(
+        TEXT("/Game/Botanicus/Items/itemsMesh/petiteReserve/MI_PetiteReserve_Plastique.MI_PetiteReserve_Plastique"));
+    LakeTankMesh = LakeTank.Get();
+    LakeShellMaterial = LakePlastic.Get();
+    LakeFaucetAnimation = FaucetSequence.Get();
     ReservoirVisual=CreateDefaultSubobject<UBotanicusReservoirVisualComponent>(TEXT("ReservoirVisual"));ReservoirVisual->SetupAttachment(SceneRoot);
     ReserveText=CreateDefaultSubobject<UTextRenderComponent>(TEXT("Reserve Label"));ReserveText->SetupAttachment(SceneRoot);
     ReserveText->SetVisibility(false);ReserveText->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -43,12 +70,18 @@ ABotanicusWaterReserveActor::ABotanicusWaterReserveActor()
         C->SetCollisionEnabled(ECollisionEnabled::NoCollision);C->SetCanEverAffectNavigation(false);C->SetCastShadow(false);C->SetVisibility(false);return C;
     };
     ZoneFloor=Visual(TEXT("Refill Area"),Plane.Object);
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
     SupplyHose=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Lake Supply Hose"));
-    SupplyHose->SetupAttachment(SceneRoot);
-    SupplyHose->SetStaticMesh(Cube.Object);
-    SupplyHose->SetAbsolute(true, true, true);
-    SupplyHose->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    SupplyHose->SetVisibility(false);
+    SupplyHoseCollar=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Lake Hose Connector"));
+    for (auto* Segment : {SupplyHose.Get(), SupplyHoseCollar.Get()})
+    {
+        Segment->SetupAttachment(SceneRoot);
+        Segment->SetStaticMesh(Cylinder.Object);
+        Segment->SetMaterial(0, HoseMaterial.Get());
+        Segment->SetAbsolute(true, true, true);
+        Segment->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Segment->SetVisibility(false);
+    }
     for(int32 I=0;I<4;++I)ZoneBorder.Add(Visual(*FString::Printf(TEXT("Refill Border %d"),I),Cube.Object));
     Stream=CreateDefaultSubobject<UNiagaraComponent>(TEXT("Refill Stream"));Stream->SetupAttachment(FaucetOutlet);
     Splash=CreateDefaultSubobject<UNiagaraComponent>(TEXT("Refill Splash"));Splash->SetupAttachment(SceneRoot);
@@ -61,7 +94,16 @@ void ABotanicusWaterReserveActor::BuildZone()
     if(Mesh && Mesh->GetStaticMesh())Bottom=Mesh->GetStaticMesh()->GetBoundingBox().TransformBy(Mesh->GetRelativeTransform()).Min.Z;
     FVector Offset=ZoneOffset;
     FRotator ZoneRotation=FRotator::ZeroRotator;
-    if(Mesh && Mesh->GetStaticMesh() && Mesh->GetStaticMesh()->GetPathName()==TEXT("/Game/Botanicus/Items/itemsMesh/ReservoirEau/cuve_d_eau.cuve_d_eau"))
+    if (UsesLakeWater() && LakeTankMesh)
+    {
+        const auto Visual = SkeletalMeshVisual->GetRelativeTransform();
+        const FVector Spout = Visual.TransformPosition(LakeSpout);
+        FaucetOutlet->SetRelativeLocation(Spout);
+        FaucetInteraction->SetRelativeLocation(Visual.TransformPosition(LakeFaucetHandle) - Spout);
+        Offset = Spout + FVector(0, 12, 0);
+        Offset.Z = 0;
+    }
+    else if(Mesh && Mesh->GetStaticMesh() && Mesh->GetStaticMesh()->GetPathName()==TEXT("/Game/Botanicus/Items/itemsMesh/ReservoirEau/cuve_d_eau.cuve_d_eau"))
     {
         // Calibrated on the actual spout, not ActorForwardVector (the old blockout used +X).
         // Transform through the visual mesh so authored mesh rotation/translation is respected.
@@ -86,9 +128,37 @@ void ABotanicusWaterReserveActor::BuildZone()
 void ABotanicusWaterReserveActor::ApplyItemDefinition()
 {
     Super::ApplyItemDefinition();
+    const bool bLakeVisual = UsesLakeWater() && LakeTankMesh;
+    if (bLakeVisual)
+    {
+        // Keep the body collider compact. The hose and faucet are part of the rig.
+        Mesh->SetRelativeLocation(LakeCollisionOffset);
+        if (SkeletalMeshVisual->GetSkeletalMeshAsset() != LakeTankMesh)
+        {
+            SkeletalMeshVisual->SetSkeletalMeshAsset(LakeTankMesh);
+            SkeletalMeshVisual->SetRelativeLocation(LakeTankOffset);
+            SkeletalMeshVisual->SetRelativeScale3D(FVector(LakeTankScale));
+            if (LakeFaucetAnimation && GetNetMode() != NM_DedicatedServer)
+            {
+                SkeletalMeshVisual->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+                SkeletalMeshVisual->SetAnimation(LakeFaucetAnimation);
+                if (auto* Player = SkeletalMeshVisual->GetSingleNodeInstance())
+                    Player->SetLooping(false);
+            }
+        }
+        Mesh->SetVisibility(false);
+        SkeletalMeshVisual->SetVisibility(true);
+        UpdateFaucetAnimation();
+    }
     if(FillZone)BuildZone();
-    if(ReservoirVisual && Mesh && Mesh->GetStaticMesh() && Mesh->GetStaticMesh()->GetPathName()==TEXT("/Game/Botanicus/Items/itemsMesh/ReservoirEau/cuve_d_eau.cuve_d_eau"))
-    {ReservoirVisual->Configure(Mesh,true);ReservoirVisual->SetFillFraction(StoredWater / 4.f);}
+    if (ReservoirVisual && bLakeVisual)
+    {
+        constexpr int32 ShellSlots[] = {0}; // Keep the original blue plastic on the ribs (bleuC).
+        ReservoirVisual->ConfigureVolume(SkeletalMeshVisual, LakeTankInterior, LakeShellMaterial, ShellSlots);
+        ReservoirVisual->SetReservoirVisible(!ActorHasTag(TEXT("BotanicusPlacementPreview")));
+    }
+    else if(ReservoirVisual && Mesh && Mesh->GetStaticMesh() && Mesh->GetStaticMesh()->GetPathName()==TEXT("/Game/Botanicus/Items/itemsMesh/ReservoirEau/cuve_d_eau.cuve_d_eau"))
+    {ReservoirVisual->Configure(Mesh,true);}
     else if(ReservoirVisual)ReservoirVisual->SetReservoirVisible(false);
     if (HasAuthority() && IsRealStation() && !bSupplyInitialized && !GetItemKey().IsNone())
     {
@@ -105,6 +175,8 @@ bool ABotanicusWaterReserveActor::IsRealStation() const
 void ABotanicusWaterReserveActor::BeginPlay()
 {
     Super::BeginPlay();BuildZone();if(!IsRealStation())return;
+    if (GetNetMode() != NM_DedicatedServer)
+        SceneRoot->TransformUpdated.AddUObject(this, &ThisClass::SupplyTransformUpdated);
     if(GetNetMode()!=NM_DedicatedServer)
     {
         const auto* S=GetDefault<UBotanicusJuiceSettings>();Stream->SetAsset(S->WaterSystem.LoadSynchronous());Splash->SetAsset(S->BurstSystem.LoadSynchronous());
@@ -198,6 +270,12 @@ bool ABotanicusWaterReserveActor::RequestFaucet(ABotanicusWateringCanActor* Expe
 void ABotanicusWaterReserveActor::SetOpen(bool bOpen)
 {
     if(State.bOpen==bOpen)return;
+    if (UsesLakeWater() && LakeFaucetAnimation)
+    {
+        const double Now = GetFaucetServerTime();
+        State.FaucetStartPosition = GetFaucetAnimationPosition(Now);
+        State.FaucetStartedAt = Now;
+    }
     State.bOpen=bOpen;LastTransferTime=GetWorld()->GetTimeSeconds();
     if(bOpen){++State.OpenCount;UBotanicusAudioWorldSubsystem::Emit(this,TEXT("FaucetOpen"),FaucetOutlet->GetComponentLocation());}
     else if(bWaterChanged)
@@ -212,8 +290,10 @@ void ABotanicusWaterReserveActor::UpdateStation()
     if(HasAuthority())
     {
         const double Now=GetWorld()->GetTimeSeconds();const float Delta=FMath::Clamp(float(Now-LastTransferTime),0.f,.15f);LastTransferTime=Now;
+        if (State.bOpen && StoredWater <= KINDA_SMALL_NUMBER)
+            SetOpen(false);
         const float OldWater = StoredWater;
-        const float Inflow = UsesLakeWater() ? (bLakeHose ? .035f : 0.f) : .6f;
+        const float Inflow = UsesLakeWater() ? (bLakeHose ? LakeInflowPerSecond : 0.f) : .6f;
         StoredWater = FMath::Min(4.f, StoredWater + Delta * Inflow);
         if (!FMath::IsNearlyEqual(OldWater, StoredWater))
             UpdateSupplyVisual();
@@ -225,7 +305,7 @@ void ABotanicusWaterReserveActor::UpdateStation()
                 FCollisionShape::MakeBox(FillZone->GetScaledBoxExtent()),Q);
             for(const auto& Hit:Hits)if(auto* Can=Cast<ABotanicusWateringCanActor>(Hit.GetActor());Can && TryDock(Can,false))break;
         }
-        if(State.bOpen)
+        if (IsFaucetReadyToFlow())
         {
             if(!State.Can || State.Can->IsFull())SetOpen(false);
             else
@@ -233,7 +313,7 @@ void ABotanicusWaterReserveActor::UpdateStation()
                 const float Capacity = State.Can->GetItemKey() == TEXT("WaterBucket") ? 1.f / 3.f : 1.f;
                 const float Transfer = WithdrawStoredWater(FMath::Min(.4f * Delta, (1.f - State.Can->GetWaterLevel()) * Capacity));
                 bWaterChanged |= State.Can->AddWater(Transfer / Capacity);
-                if (State.Can->IsFull() || Transfer <= KINDA_SMALL_NUMBER)
+                if (State.Can->IsFull() || StoredWater <= KINDA_SMALL_NUMBER)
                     SetOpen(false);
             }
         }
@@ -255,8 +335,7 @@ bool ABotanicusWaterReserveActor::ConnectToLake(const ABotanicusWaterSource& Lak
         return false;
     FVector Center, Extent;
     Lake.GetActorBounds(true, Center, Extent);
-    const FVector From = GetActorLocation();
-    const FVector Direction = (From - Center).GetSafeNormal2D();
+    const FVector Direction = (GetSupplyConnectionLocation() - Center).GetSafeNormal2D();
     LakeHoseEnd = Center + Direction * (FMath::Min(Extent.X, Extent.Y) * .85);
     LakeHoseEnd.Z = Center.Z + Extent.Z;
     bLakeHose = true;
@@ -279,19 +358,81 @@ void ABotanicusWaterReserveActor::UpdateSupplyVisual()
 {
     if (ReservoirVisual)
         ReservoirVisual->SetFillFraction(StoredWater / 4.f);
-    if (!SupplyHose)
-        return;
-
-    SupplyHose->SetVisibility(bLakeHose && IsRealStation());
-    if (!bLakeHose)
-        return;
-    const FVector Start = GetActorLocation() + FVector(0, 0, 8);
-    const FVector Offset = LakeHoseEnd - Start;
-    SupplyHose->SetWorldLocationAndRotation(Start + Offset * .5, Offset.Rotation());
-    SupplyHose->SetWorldScale3D(FVector(Offset.Length() * .01, .035, .035));
+    UpdateSupplyHose();
 }
 
-void ABotanicusWaterReserveActor::OnRep_Station(){UpdateCosmetics();}
+void ABotanicusWaterReserveActor::SupplyTransformUpdated(USceneComponent*, EUpdateTransformFlags, ETeleportType)
+{
+    if (bLakeHose)
+        UpdateSupplyHose();
+}
+
+void ABotanicusWaterReserveActor::UpdateSupplyHose()
+{
+    const bool bShow = GetNetMode() != NM_DedicatedServer && bLakeHose && IsRealStation();
+    SupplyHose->SetVisibility(bShow);
+    SupplyHoseCollar->SetVisibility(bShow);
+    if (!bShow)
+        return;
+
+    const FVector Inlet = GetSupplyConnectionLocation();
+    const FVector Outward = SkeletalMeshVisual->GetComponentTransform().TransformVectorNoScale(-FVector::RightVector);
+    const FVector Joint = Inlet + Outward * 12.0;
+    const auto SetSegment = [](UStaticMeshComponent& Segment, const FVector& Start, const FVector& End, float Diameter)
+    {
+        const FVector Delta = End - Start;
+        Segment.SetWorldLocationAndRotation(Start + Delta * .5, FRotationMatrix::MakeFromZ(Delta).ToQuat());
+        Segment.SetWorldScale3D(FVector(Diameter * .01, Diameter * .01, Delta.Length() * .01));
+    };
+    SetSegment(*SupplyHoseCollar, Inlet - Outward * .5, Joint, 6.f);
+    SetSegment(*SupplyHose, Joint - Outward * .5, LakeHoseEnd, 5.f);
+}
+
+FVector ABotanicusWaterReserveActor::GetSupplyConnectionLocation() const
+{
+    return UsesLakeWater() && LakeTankMesh
+        ? SkeletalMeshVisual->GetComponentTransform().TransformPosition(LakeSupplyConnection)
+        : GetActorLocation() + FVector(0, 0, 8);
+}
+
+double ABotanicusWaterReserveActor::GetFaucetServerTime() const
+{
+    const auto* GameState = GetWorld()->GetGameState();
+    return GameState ? GameState->GetServerWorldTimeSeconds() : GetWorld()->GetTimeSeconds();
+}
+
+float ABotanicusWaterReserveActor::GetFaucetAnimationPosition(double Now) const
+{
+    const float Elapsed = FMath::Max(0., Now - State.FaucetStartedAt);
+    const float Position = State.FaucetStartPosition + (State.bOpen ? Elapsed : -Elapsed);
+    return FMath::Clamp(Position, 0.f, LakeFaucetAnimation->GetPlayLength());
+}
+
+bool ABotanicusWaterReserveActor::IsFaucetReadyToFlow() const
+{
+    return State.bOpen && (!UsesLakeWater() || !LakeFaucetAnimation ||
+        GetFaucetAnimationPosition(GetFaucetServerTime()) >= LakeFaucetAnimation->GetPlayLength());
+}
+
+void ABotanicusWaterReserveActor::UpdateFaucetAnimation()
+{
+    if (!UsesLakeWater() || !LakeFaucetAnimation || GetNetMode() == NM_DedicatedServer)
+        return;
+
+    if (auto* Player = SkeletalMeshVisual->GetSingleNodeInstance())
+    {
+        const float Position = GetFaucetAnimationPosition(GetFaucetServerTime());
+        Player->SetPosition(Position, false);
+        Player->SetReverse(!State.bOpen);
+        Player->SetPlaying(State.bOpen ? Position < Player->GetLength() : Position > 0.f);
+    }
+}
+
+void ABotanicusWaterReserveActor::OnRep_Station()
+{
+    UpdateFaucetAnimation();
+    UpdateCosmetics();
+}
 void ABotanicusWaterReserveActor::UpdateCosmetics()
 {
     if(GetNetMode()==NM_DedicatedServer || !IsRealStation() || bEnding)return;
@@ -299,7 +440,7 @@ void ABotanicusWaterReserveActor::UpdateCosmetics()
     const bool Area=PC && PC->WantsRefillZone(this);
     ZoneFloor->SetVisibility(Area);ZoneFloor->SetOverlayMaterial(nullptr);ZoneFloor->SetRenderCustomDepth(false);
     for(UStaticMeshComponent* C:ZoneBorder){C->SetVisibility(Area);C->SetOverlayMaterial(nullptr);C->SetRenderCustomDepth(false);}
-    const bool Active=State.bOpen && State.Can && ContainsCan(State.Can) && PC && PC->GetPawn() &&
+    const bool Active=IsFaucetReadyToFlow() && State.Can && ContainsCan(State.Can) && PC && PC->GetPawn() &&
         FVector::DistSquared(PC->GetPawn()->GetActorLocation(),GetActorLocation())<FMath::Square(1800.f);
     if(!Active){StopCosmetics();return;}
     const FVector Start=FaucetOutlet->GetComponentLocation(),Target=State.Can->GetFillTargetLocation();
@@ -333,6 +474,7 @@ void ABotanicusWaterReserveActor::ConfigureAsLocalPreview(bool bIsValid)
 void ABotanicusWaterReserveActor::EndPlay(const EEndPlayReason::Type Reason)
 {
     bEnding=true;GetWorldTimerManager().ClearTimer(StationTimer);
+    SceneRoot->TransformUpdated.RemoveAll(this);
     if(HasAuthority() && State.Can)ReleaseCan(State.Can);
     StopCosmetics();Super::EndPlay(Reason);
 }

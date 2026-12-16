@@ -8,6 +8,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
+#include "Growing/BotanicusWaterSource.h"
 #include "Kismet/GameplayStatics.h"
 #include "IllegalTrade/BotanicusIllegalTradeSettings.h"
 #include "TimerManager.h"
@@ -20,6 +21,13 @@ ABotanicusGameState::ABotanicusGameState()
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.TickInterval = 0.1f;
 	SetNetUpdateFrequency(10.0f);
+}
+
+void ABotanicusGameState::BeginPlay()
+{
+	Super::BeginPlay();
+	if (GetNetMode() == NM_Client)
+		ABotanicusShopWell::AdoptLevelMesh(*GetWorld());
 }
 
 void ABotanicusGameState::Tick(float DeltaSeconds)
@@ -163,6 +171,12 @@ bool ABotanicusGameState::BuyVendorUpgrade(EBotanicusUpgradeTrack Track, int32 T
 		return false;
 	if (SharedFunds < Steps[TargetLevel - 1].Cost)
 		return false;
+	if (Track == EBotanicusUpgradeTrack::Watering && TargetLevel == 1)
+	{
+		auto* Mode = GetWorld()->GetAuthGameMode<ABotanicusGameMode>();
+		if (!Mode || !Mode->EnsureShopWell())
+			return false;
+	}
 
 	// Advance before broadcasting the balance change, so listeners see one committed purchase.
 	VendorProgression.SetLevel(Track, TargetLevel);

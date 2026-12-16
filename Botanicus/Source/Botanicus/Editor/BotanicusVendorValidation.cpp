@@ -22,15 +22,16 @@ namespace
 }
 #endif
 
-void UBotanicusVendorValidation::Press(ABotanicusPlayerController* Controller, FName KeyName)
+void UBotanicusVendorValidation::Press(ABotanicusPlayerController* Controller, FName KeyName, bool bReleased)
 {
 #if WITH_EDITOR
 	if (IsVendorValidation(Controller))
 	{
 		// Native game tick, outside the editor script execution guard that forces RPCs local.
-		Controller->GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(Controller, [Controller, KeyName]
+		Controller->GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(Controller, [Controller, KeyName, bReleased]
 		{
-			const FInputKeyEventArgs Input(nullptr, INPUTDEVICEID_NONE, FKey(KeyName), IE_Pressed, uint64(0));
+			const FInputKeyEventArgs Input(nullptr, INPUTDEVICEID_NONE, FKey(KeyName),
+				bReleased ? IE_Released : IE_Pressed, uint64(0));
 			Controller->InputKey(Input);
 		}));
 	}

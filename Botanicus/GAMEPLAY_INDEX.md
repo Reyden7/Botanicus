@@ -44,11 +44,11 @@ Les pots et jardinières reçoivent du terreau puis une graine compatible dans l
 
 ## Arrosage et sources d’eau
 
-L’arrosoir puise sa réserve et se recharge aux sources ou aux stations raccordées.
+L’arrosoir se recharge aux sources ou aux stations raccordées. Le vendeur révèle le puits fixe placé dans le niveau avec son transform d’origine. Un acteur `ABotanicusShopWell` ou le maillage statique du puits suffit pour définir sa position. Si le niveau ne contient aucun puits, il est installé près de la plateforme de livraison. Au puits, le seau s’accroche avec E et se remplit en maintenant la manivelle.
 - **Sources** `Growing/BotanicusWateringCanActor.cpp`, `Growing/BotanicusWaterReserveActor.cpp`, `BotanicusPlayerControllerWaterSources.cpp`, `BotanicusPlayerControllerRefill.cpp`.
 - **Symboles** `ABotanicusWateringCanActor::ConsumeWater`, `AddWater`, `ABotanicusWaterReserveActor::RequestFaucet`, `WithdrawStoredWater`, `ABotanicusPlayerController::ServerFillContainerFromWaterSource`, `ServerConnectWaterHose`, `ServerSetRefillFaucet`.
 - **Dépendances** Pots et jardinières, source d’eau et raccord au lac, visuel de réservoir, relais audio.
-- **Réseau / sauvegarde** Niveaux et raccord répliqués et sauvegardés.
+- **Réseau / sauvegarde** Niveaux, raccord et seau accroché répliqués et sauvegardés. Après rechargement, le seau accroché revient au crochet en haut avec son niveau d’eau sauvegardé.
 
 ## Croissance des plantes
 

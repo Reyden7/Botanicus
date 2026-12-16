@@ -1061,6 +1061,8 @@ void ABotanicusPlayerController::FlushPressedKeys()
 
 bool ABotanicusPlayerController::InputKey(const FInputKeyEventArgs& Params)
 {
+	if (ReleaseWellCrank(Params))
+		return true;
 	if (Params.Key == EKeys::LeftMouseButton && Params.Event == IE_Released && LocalSlingshotStartedAt >= 0.)
 	{
 		FinishLocalSlingshotCharge(true);
@@ -4021,8 +4023,10 @@ bool ABotanicusPlayerController::CanOrderCatalogItem(
 	const auto* State = GetSharedGameState(this);
 	if (!(State ? State->GetVendorProgression() : FBotanicusVendorProgression{}).CanOrder(ItemKey))
 		return false;
-	if (const auto* Definition = FindItemDefinition(this, ItemKey);
-		Definition && (Definition->CatalogTabs & static_cast<int32>(EBotanicusCatalogTab::CarnivoreSeeds)))
+	const auto* Definition = FindItemDefinition(this, ItemKey);
+	if (Definition && !Definition->bPurchasable)
+		return false;
+	if (Definition && (Definition->CatalogTabs & static_cast<int32>(EBotanicusCatalogTab::CarnivoreSeeds)))
 		return UBotanicusPlantSubsystem::AreCarnivoresUnlocked(GetWorld());
 	if (ItemKey != TEXT("SelfCheckout"))
 		return true;
@@ -4248,7 +4252,7 @@ void ABotanicusPlayerController::RestoreCatalogOrderState(
 	{
 		const FBotanicusItemDefinition* Definition =
 			FindItemDefinition(this, SavedOrder.ItemKey);
-		if (!Definition || SavedOrder.ItemKey.IsNone())
+		if (!Definition || SavedOrder.ItemKey.IsNone() || SavedOrder.ItemKey == TEXT("WaterWellKit"))
 		{
 			AddSharedFunds(
 				this,
@@ -7152,6 +7156,10 @@ bool ABotanicusPlayerController::ResolveQuickBarItemPlacement(
 			PlacementBottomOffset =
 				BoxExtent.Z -
 				MeshBounds.Origin.Z * DefinitionScale.Z;
+			if (ItemKey == TEXT("WaterWellKit") || ItemKey == TEXT("LakeWaterReserve"))
+			{
+				PlacementBottomOffset -= Definition->WorldMeshOffset.Z;
+			}
 		}
 	}
 	const FVector PlacementScale =
@@ -7825,7 +7833,8 @@ bool ABotanicusPlayerController::CanSelectPlaceableItemForMove(
 	const ABotanicusPlaceableItemActor* Item, float DistanceSquared) const
 {
 	return IsValid(Item) && Item->GetItemKey() != TEXT("CashRegister") &&
-		!Item->IsA<ABotanicusCashRegisterActor>() && !Item->ActorHasTag(TEXT("BotanicusPlacementPreview")) &&
+		Item->GetItemKey() != TEXT("WaterWellKit") && !Item->IsA<ABotanicusCashRegisterActor>() &&
+		!Item->ActorHasTag(TEXT("BotanicusPlacementPreview")) &&
 		!IsFurnitureActor(Item) && GetPawn() &&
 		FVector::DistSquared(GetPawn()->GetActorLocation(), Item->GetActorLocation()) <= DistanceSquared;
 }
@@ -7865,6 +7874,7 @@ bool ABotanicusPlayerController::TryMoveNearbyPlaceableItem()
 			break;
 		}
 		if (ItemIt->GetItemKey() == TEXT("CashRegister") ||
+			ItemIt->GetItemKey() == TEXT("WaterWellKit") ||
 			ItemIt->IsA<ABotanicusCashRegisterActor>() ||
 			ItemIt->ActorHasTag(TEXT("BotanicusPlacementPreview")))
 		{
@@ -10868,6 +10878,11 @@ void ABotanicusPlayerController::
 	ServerBeginPlaceableItemMove_Implementation(
 		ABotanicusPlaceableItemActor* WorldItem)
 {
+	if (IsValid(WorldItem) && WorldItem->GetItemKey() == TEXT("WaterWellKit"))
+	{
+		ClientEndPlaceableItemHold();
+		return;
+	}
 	if (const auto* Rifle = Cast<ABotanicusHuntingRifle>(WorldItem); Rifle && Rifle->IsValidationPickup())
 	{
 		ClientEndPlaceableItemHold();

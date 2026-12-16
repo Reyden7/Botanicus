@@ -61,6 +61,7 @@ class ABotanicusCheckoutScanner;
 class ABotanicusPaymentCoins;
 class ABotanicusVisitorCharacter;
 class ABotanicusWateringCanActor;
+class ABotanicusWaterSource;
 class ABotanicusWaterReserveActor;
 class ABotanicusComputerActor;
 class ABotanicusStorageShelfActor;
@@ -506,7 +507,10 @@ protected:
 	TObjectPtr<UBotanicusRadialEmoteMenu> RadialEmoteMenu;
 
 	void BindRobotEmoteInput(UEnhancedInputComponent& Input);
-	AActor* TraceWaterFixture() const;
+	AActor* TraceWaterFixture(FHitResult* OutHit = nullptr) const;
+	bool CanOperateWellCrank(const ABotanicusWaterSource& Well) const;
+	bool ReleaseWellCrank(const FInputKeyEventArgs& Params);
+	friend class ABotanicusWaterSource;
 	bool TryWaterSourceInput(const FInputKeyEventArgs& Params);
 	bool ShowWaterSourcePrompt(AActor* AimActor) const;
 
@@ -523,6 +527,13 @@ protected:
 	UFUNCTION(Server, Reliable)
 	void ServerConnectWaterHose(AActor* Source);
 
+	UFUNCTION(Server, Reliable)
+	void ServerUseWellHook(ABotanicusWaterSource* Well);
+
+	UFUNCTION(Server, Reliable)
+	void ServerSetWellCranking(ABotanicusWaterSource* Well, bool bCranking);
+
+	TWeakObjectPtr<ABotanicusWaterSource> LocalCrankingWell;
 	TWeakObjectPtr<ABotanicusWaterReserveActor> EditingWaterHose;
 	TWeakObjectPtr<ABotanicusWaterReserveActor> ServerWaterHoseStation;
 

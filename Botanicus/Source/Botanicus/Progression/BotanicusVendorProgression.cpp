@@ -7,7 +7,7 @@ namespace BotanicusUpgrades
 	TConstArrayView<FBotanicusUpgradeStep> GetSteps(EBotanicusUpgradeTrack Track)
 	{
 		static const FBotanicusUpgradeStep Watering[] = {
-			{LOCTEXT("Well", "Puits"), LOCTEXT("WellDetail", "Kit extérieur à commander à la borne."), 120, TEXT("WaterWellKit")},
+			{LOCTEXT("Well", "Puits"), LOCTEXT("WellDetail", "Installé automatiquement derrière la boutique, près de la plateforme de livraison."), 120, NAME_None},
 			{LOCTEXT("Can", "Arrosoir"), LOCTEXT("CanDetail", "Plus d’eau par remplissage. À commander à la borne."), 260, TEXT("WateringCan")},
 			{LOCTEXT("LakeTank", "Réserve reliée au lac"), LOCTEXT("LakeTankDetail", "Réserve à robinet alimentée lentement par un tuyau."), 500, TEXT("LakeWaterReserve")},
 			{LOCTEXT("MainsTank", "Réserve sur eau courante"), LOCTEXT("MainsTankDetail", "La cuve se remplit rapidement et automatiquement."), 900, TEXT("WaterReserve")}

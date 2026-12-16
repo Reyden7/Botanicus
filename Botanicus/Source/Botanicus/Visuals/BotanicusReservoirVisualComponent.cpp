@@ -1,4 +1,5 @@
 #include "Visuals/BotanicusReservoirVisualComponent.h"
+#include "Components/MeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "ProceduralMeshComponent.h"
@@ -47,7 +48,35 @@ void UBotanicusReservoirVisualComponent::Configure(UStaticMeshComponent* Contain
     const FBox ContainerBounds=Container->GetStaticMesh()->GetBoundingBox();
     const FVector Center=bGauge?GaugeCenter:ContainerBounds.GetCenter();
     const FVector Half=bGauge?GaugeHalfSize:ContainerBounds.GetExtent()*FMath::Clamp(InteriorScale,.5f,.99f);
-    const bool bRebuild=!bConfigured || bIsGauge!=bGauge || BuiltMesh!=Container->GetStaticMesh() || !BuiltCenter.Equals(Center) || !BuiltHalfSize.Equals(Half) || (bGauge && !FMath::IsNearlyEqual(BuiltGlassGap,GlassGap));
+    auto* Water=(bGauge?ReserveWaterMaterial:RobotWaterMaterial).LoadSynchronous();
+    auto* Glass=(bGauge?ReserveGlassMaterial:RobotGlassMaterial).LoadSynchronous();
+    constexpr int32 ShellSlots[] = {0};
+    ConfigureGeometry(Container, FBox(Center-Half,Center+Half), bGauge, Water, Glass, ShellSlots);
+}
+
+void UBotanicusReservoirVisualComponent::ConfigureVolume(UMeshComponent* Container, const FBox& Interior,
+    UMaterialInterface* ShellMaterial, TConstArrayView<int32> ShellSlots)
+{
+    if (!Container || (GetWorld() && GetWorld()->GetNetMode()==NM_DedicatedServer))
+    {
+        SetReservoirVisible(false);
+        return;
+    }
+    ConfigureGeometry(Container, Interior, false, ReserveWaterMaterial.LoadSynchronous(), ShellMaterial, ShellSlots);
+}
+
+void UBotanicusReservoirVisualComponent::ConfigureGeometry(UMeshComponent* Container, const FBox& VolumeBounds,
+    bool bGauge, UMaterialInterface* Water, UMaterialInterface* Glass, TConstArrayView<int32> ShellSlots)
+{
+    if (!Water || !Glass)
+    {
+        SetReservoirVisible(false);
+        return;
+    }
+    const FVector Center = VolumeBounds.GetCenter();
+    const FVector Half = VolumeBounds.GetExtent();
+    const bool bRebuild = !bConfigured || bIsGauge != bGauge || !BuiltCenter.Equals(Center) ||
+        !BuiltHalfSize.Equals(Half) || (bGauge && !FMath::IsNearlyEqual(BuiltGlassGap, GlassGap));
     bIsGauge=bGauge;
     if(ContainerMesh!=Container)
     {
@@ -57,15 +86,17 @@ void UBotanicusReservoirVisualComponent::Configure(UStaticMeshComponent* Contain
     if(GetAttachParent()!=Container)AttachToComponent(Container,FAttachmentTransformRules::SnapToTargetIncludingScale);
     // Mesh-local coordinates; both the liquid and glass follow authored mesh transforms.
     SetRelativeTransform(FTransform::Identity);
-    auto* Water=(bGauge?ReserveWaterMaterial:RobotWaterMaterial).LoadSynchronous();
-    auto* Glass=(bGauge?ReserveGlassMaterial:RobotGlassMaterial).LoadSynchronous();
-    if(!Water || !Glass){SetReservoirVisible(false);return;}
     if(!WaterMID || WaterMID->Parent!=Water)
     {WaterMID=UMaterialInstanceDynamic::Create(Water,this);Liquid->SetMaterial(0,WaterMID);bSloshWritten=false;}
-    if(bGauge)GaugeGlass->SetMaterial(0,Glass);else if(Container->GetMaterial(0)!=Glass)Container->SetMaterial(0,Glass);
+    if (bGauge)
+        GaugeGlass->SetMaterial(0, Glass);
+    else
+        for (const int32 Slot : ShellSlots)
+            if (Container->GetMaterial(Slot) != Glass)
+                Container->SetMaterial(Slot, Glass);
     if(bRebuild)
     {
-        BuiltMesh=Container->GetStaticMesh();BuiltCenter=Center;BuiltHalfSize=Half;BuiltGlassGap=GlassGap;
+        BuiltCenter=Center;BuiltHalfSize=Half;BuiltGlassGap=GlassGap;
         TArray<FVector> Vertices,Normals;TArray<int32> Triangles;TArray<FVector2D> UV;TArray<FLinearColor> Colors;
         auto Vertex=[&](FVector P,FVector N,FVector2D T,float Top,float Cap)
         {Vertices.Add(P);Normals.Add(N);UV.Add(T);Colors.Add(FLinearColor(Top,Cap,0,1));};

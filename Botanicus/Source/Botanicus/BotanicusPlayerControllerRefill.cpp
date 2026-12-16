@@ -23,11 +23,11 @@ bool ABotanicusPlayerController::TraceRefillStationAim(FHitResult& Hit) const
     for(TActorIterator<ABotanicusWaterReserveActor> It(GetWorld());It;++It)
     {
         if(!It->IsRealStation())continue;
-        const FVector Outlet=It->FaucetOutlet->GetComponentLocation(),Delta=Outlet-Eye;
+        const FVector Handle=It->FaucetInteraction->GetComponentLocation(),Delta=Handle-Eye;
         const float Along=FVector::DotProduct(Delta,View.Vector());
         const float Radius=It->FaucetInteraction->GetScaledBoxExtent().GetMin();
-        if(Along<0 || Along>Closest || FVector::DistSquared(Outlet,Eye+View.Vector()*Along)>FMath::Square(Radius))continue;
-        Hit=FHitResult(*It,It->FaucetInteraction,Outlet,-View.Vector());Hit.bBlockingHit=true;Hit.Distance=Along;Closest=Along;
+        if(Along<0 || Along>Closest || FVector::DistSquared(Handle,Eye+View.Vector()*Along)>FMath::Square(Radius))continue;
+        Hit=FHitResult(*It,It->FaucetInteraction,Handle,-View.Vector());Hit.bBlockingHit=true;Hit.Distance=Along;Closest=Along;
     }
     return Hit.GetActor() && FVector::DistSquared2D(GetPawn()->GetActorLocation(),Hit.ImpactPoint)<=FMath::Square(MaximumWorldInteractionDistance);
 }

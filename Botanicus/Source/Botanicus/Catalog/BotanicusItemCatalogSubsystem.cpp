@@ -664,6 +664,8 @@ void UBotanicusItemCatalogSubsystem::Initialize(
 	FBotanicusItemDefinition LakeReserve = WaterReserve;
 	LakeReserve.ItemKey = TEXT("LakeWaterReserve");
 	LakeReserve.DisplayName = NSLOCTEXT("BotanicusCatalog", "LakeWaterReserve", "Réserve d’eau du lac");
+	LakeReserve.WorldScale = ABotanicusWaterReserveActor::LakeCollisionScale;
+	LakeReserve.WorldMeshOffset = ABotanicusWaterReserveActor::LakeCollisionOffset;
 	LakeReserve.Price = 220;
 	WaterReserve.DisplayName = NSLOCTEXT("BotanicusCatalog", "MainsWaterReserve", "Réserve d’eau courante");
 	WaterReserve.Price = 350;
@@ -684,14 +686,17 @@ void UBotanicusItemCatalogSubsystem::Initialize(
 
 	FBotanicusItemDefinition Well;
 	Well.ItemKey = TEXT("WaterWellKit");
-	Well.DisplayName = NSLOCTEXT("BotanicusCatalog", "WaterWellKit", "Kit de puits");
+	Well.DisplayName = NSLOCTEXT("BotanicusCatalog", "WaterWellKit", "Puits");
 	Well.Category = EBotanicusItemCategory::Equipment;
-	Well.CatalogTabs = static_cast<int32>(EBotanicusCatalogTab::CareAndMaintenance);
+	Well.bPurchasable = false;
 	Well.WorldActorClass = ABotanicusWaterSource::StaticClass();
-	Well.WorldMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Engine/BasicShapes/Cylinder.Cylinder")));
-	Well.WorldScale = FVector(1.05f,1.05f,.85f);
+	Well.WorldMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(
+		TEXT("/Game/Botanicus/Items/itemsMesh/puits/SM_PuitsStructure.SM_PuitsStructure")));
+	Well.WorldMaterialOverride = TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(
+		TEXT("/Game/Botanicus/Items/itemsMesh/puits/texture.texture")));
+	Well.WorldScale = ABotanicusWaterSource::WellMeshScale;
+	Well.WorldMeshOffset = ABotanicusWaterSource::WellMeshOffset;
 	Well.AllowedPlacementSurfaces = static_cast<int32>(EBotanicusPlacementSurface::Floor);
-	Well.Price = 160;
 	Well.MaximumStack = 1;
 	NativeFallbackItems.Add(MoveTemp(Well));
 

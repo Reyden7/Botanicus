@@ -2,7 +2,7 @@
 #include "CoreMinimal.h"
 #include "Components/SceneComponent.h"
 #include "BotanicusReservoirVisualComponent.generated.h"
-class UStaticMesh;
+class UMeshComponent;
 class UStaticMeshComponent;
 class UProceduralMeshComponent;
 class UMaterialInterface;
@@ -17,6 +17,8 @@ public:
     virtual void OnRegister() override;
     virtual void TickComponent(float DeltaTime,ELevelTick TickType,FActorComponentTickFunction* ThisTick) override;
     void Configure(UStaticMeshComponent* Container,bool bGauge);
+    void ConfigureVolume(UMeshComponent* Container, const FBox& Interior, UMaterialInterface* ShellMaterial,
+        TConstArrayView<int32> ShellSlots);
     void SetFillFraction(float Fraction);
     void SetReservoirVisible(bool bVisible);
     UPROPERTY(EditAnywhere,Category="Reservoir|Materials") TSoftObjectPtr<UMaterialInterface> RobotWaterMaterial;
@@ -43,8 +45,9 @@ private:
     bool CanAnimate() const;
     void ContainerTransformUpdated(USceneComponent* Component,EUpdateTransformFlags Flags,ETeleportType Teleport);
     void WriteSlosh();
-    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> ContainerMesh;
-    UPROPERTY(Transient) TObjectPtr<UStaticMesh> BuiltMesh;
+    void ConfigureGeometry(UMeshComponent* Container, const FBox& VolumeBounds, bool bGauge,
+        UMaterialInterface* Water, UMaterialInterface* Glass, TConstArrayView<int32> ShellSlots);
+    UPROPERTY(Transient) TObjectPtr<UMeshComponent> ContainerMesh;
     FVector BuiltCenter=FVector::ZeroVector,BuiltHalfSize=FVector::ZeroVector;
     FVector2D LastWrittenSlosh=FVector2D(1000,1000);
     bool bLastSloshEnabled=false,bSloshWritten=false;

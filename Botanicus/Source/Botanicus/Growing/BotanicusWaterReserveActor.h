@@ -9,7 +9,10 @@ class UBoxComponent;
 class UTextRenderComponent;
 class UNiagaraComponent;
 class UAudioComponent;
+class UAnimSequence;
+class USkeletalMesh;
 class UMaterialInstanceDynamic;
+class UMaterialInterface;
 class UBotanicusReservoirVisualComponent;
 USTRUCT()
 struct FBotanicusRefillStationState
@@ -18,6 +21,8 @@ struct FBotanicusRefillStationState
     UPROPERTY() TObjectPtr<ABotanicusWateringCanActor> Can;
     UPROPERTY() bool bOpen=false;
     UPROPERTY() uint32 OpenCount=0;
+    UPROPERTY() double FaucetStartedAt = 0.0;
+    UPROPERTY() float FaucetStartPosition = 0.f;
 };
 /** Existing unlimited water supply, operated through a single placed-can slot. */
 UCLASS()
@@ -27,6 +32,8 @@ class BOTANICUS_API ABotanicusWaterReserveActor : public ABotanicusPlaceableItem
 public:
     friend class UBotanicusRefillValidation;
     ABotanicusWaterReserveActor();
+    inline static const FVector LakeCollisionScale = FVector(.98, .98, 2.);
+    inline static const FVector LakeCollisionOffset = FVector(0, 0, 60);
     UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Category="Reservoir") TObjectPtr<UBotanicusReservoirVisualComponent> ReservoirVisual;
     virtual void OnConstruction(const FTransform& Transform) override;
     virtual void BeginPlay() override;
@@ -66,6 +73,17 @@ private:
     UPROPERTY(ReplicatedUsing=UpdateSupplyVisual) bool bLakeHose = false;
     UPROPERTY(ReplicatedUsing=UpdateSupplyVisual) FVector LakeHoseEnd = FVector::ZeroVector;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> SupplyHose;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> SupplyHoseCollar;
+    void UpdateSupplyHose();
+    void SupplyTransformUpdated(USceneComponent* Component,EUpdateTransformFlags Flags,ETeleportType Teleport);
+    UPROPERTY() TObjectPtr<USkeletalMesh> LakeTankMesh;
+    UPROPERTY() TObjectPtr<UMaterialInterface> LakeShellMaterial;
+    UPROPERTY() TObjectPtr<UAnimSequence> LakeFaucetAnimation;
+    FVector GetSupplyConnectionLocation() const;
+    double GetFaucetServerTime() const;
+    float GetFaucetAnimationPosition(double Now) const;
+    bool IsFaucetReadyToFlow() const;
+    void UpdateFaucetAnimation();
     bool bSupplyInitialized = false;
     virtual void ApplyItemDefinition() override;
     void BuildZone();

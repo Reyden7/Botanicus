@@ -44,6 +44,7 @@ public:
 	/** Coalesces inventory mutations into one save on the next server tick. */
 	void ScheduleInventoryAutosave();
 
+	bool EnsureShopWell();
 	bool IsCatalogDeliveryPending(FGuid OrderId) const;
 	void FinishCatalogDelivery(FGuid OrderId, bool bDelivered);
 

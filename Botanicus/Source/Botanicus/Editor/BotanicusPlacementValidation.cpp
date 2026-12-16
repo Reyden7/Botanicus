@@ -184,7 +184,7 @@ bool UBotanicusPlacementValidation::Step(UObject* Context,FName Action)
             Pot->RestoreGrowingState(true,Plants[0].PlantKey,.6f,.7f,.2f);Pot->SetActorTickEnabled(false);return true;
         }return false;
     }
-    if(Action==TEXT("AimMove") || Action==TEXT("ReserveMove") || Action==TEXT("Move") || Action==TEXT("Destroy"))
+    if(Action==TEXT("AimMove") || Action==TEXT("ReserveMove") || Action==TEXT("PreviewMove") || Action==TEXT("Move") || Action==TEXT("Destroy"))
     {
         auto* Item=PlacementTestLatestItem(W);if(!Item) return false;
         if(Action==TEXT("Destroy")) {if(W->GetNetMode()==NM_Client) return false;Item->Destroy();return true;}
@@ -194,6 +194,7 @@ bool UBotanicusPlacementValidation::Step(UObject* Context,FName Action)
             PC->SetControlRotation((Centre-Eye).Rotation());return true;
         }
         if(Action==TEXT("ReserveMove")) {PC->ServerBeginPlaceableItemMove(Item);return PC->ServerMovedPlaceableItem==Item;}
+        if(Action==TEXT("PreviewMove")) {PC->BeginWorldItemMove(Item, false);return IsValid(PC->LocalQuickBarItemPreview);}
         const FVector Requested=Item->GetActorLocation()+FVector(150,0,0);FTransform T;
         const bool bValid=PC->ResolveQuickBarItemPlacement(Item->GetItemKey(),Requested,71,T,Item,1,false);
         if(bValid) PC->ServerConfirmPlaceableItemMove(Item,T.GetLocation(),71);return bValid;

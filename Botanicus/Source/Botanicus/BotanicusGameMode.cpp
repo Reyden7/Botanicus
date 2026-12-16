@@ -129,7 +129,10 @@ void ABotanicusGameMode::BeginPlay()
 		WorldTeardownHandle = FWorldDelegates::OnWorldBeginTearDown.AddUObject(this, &ABotanicusGameMode::SaveBeforeWorldTeardown);
 		const bool bLoadedAutosave = LoadAutosave();
 		InitializeSharedEconomy();
+		ABotanicusShopWell::AdoptLevelMesh(*GetWorld());
 		RestoreWorldState();
+		if (const auto* State = GetGameState<ABotanicusGameState>(); State && State->GetVendorProgression().Watering >= 1)
+			EnsureShopWell();
 		if (!bLoadedAutosave)
 			SpawnStarterBucket();
 		if (UWorld* World = GetWorld())
@@ -940,6 +943,8 @@ bool ABotanicusGameMode::BotanicusSaveNow()
 		// The level owns the lake and the scattered starter stones.
 		if (ItemIt->ActorHasTag(TEXT("BotanicusUpgradeDistrict")))
 			continue;
+		if (const auto* ShopWell = Cast<ABotanicusShopWell>(*ItemIt); ShopWell && !ShopWell->IsUnlocked())
+			continue;
 		if ((ItemIt->IsA<ABotanicusHuntingRifle>() || ItemIt->IsA<ABotanicusMeatBlockout>()) && !ItemIt->GetIsReplicated())
 			continue;
 		if (const auto* Rifle = Cast<ABotanicusHuntingRifle>(*ItemIt); Rifle && Rifle->IsValidationPickup())
@@ -1066,6 +1071,11 @@ bool ABotanicusGameMode::BotanicusSaveNow()
 			SavedItem.ReserveStoredWater = Reserve->GetStoredWater();
 			SavedItem.bReserveLakeHose = Reserve->HasLakeHose();
 			SavedItem.ReserveHoseEnd = Reserve->GetLakeHoseEnd();
+		}
+		else if (const auto* Well = Cast<ABotanicusWaterSource>(*ItemIt))
+		{
+			SavedItem.WellBucketId = Well->GetBucketId();
+			SavedItem.WellBucketWaterLevel = Well->GetBucketWaterLevel();
 		}
 		else if (const ABotanicusWateringCanActor* WateringCan =
 			Cast<ABotanicusWateringCanActor>(*ItemIt))
@@ -1239,6 +1249,66 @@ bool ABotanicusGameMode::LoadAutosave()
 		CurrentSaveGame->Paths.Num(),
 		CurrentSaveGame->WorldItems.Num());
 	return true;
+}
+
+bool ABotanicusGameMode::EnsureShopWell()
+{
+	UWorld* World = GetWorld();
+	if (!HasAuthority() || !World)
+		return false;
+
+	for (TActorIterator<ABotanicusShopWell> It(World); It; ++It)
+	{
+		It->Unlock();
+		return true;
+	}
+
+	for (TActorIterator<ABotanicusWaterSource> It(World); It; ++It)
+	{
+		if (It->IsMechanicalWell() && It->GetIsReplicated() && !It->IsActorBeingDestroyed())
+			return true;
+	}
+
+	const auto PlaceWell = [World](const FVector& Ground, const FRotator& Rotation)
+	{
+		FActorSpawnParameters Spawn;
+		Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		auto* Well = World->SpawnActor<ABotanicusWaterSource>(Ground, Rotation, Spawn);
+		if (!Well)
+			return false;
+		Well->InitializePlacedItem(TEXT("WaterWellKit"));
+		Well->SetActorLocation(Ground + FVector(0, 0, Well->GetPlacementPivotToBottomOffset() + 3.f));
+		return true;
+	};
+
+	for (TActorIterator<ABotanicusDeliveryZoneActor> Zone(World); Zone; ++Zone)
+	{
+		const FTransform Frame = Zone->GetDeliveryFrame();
+		const FVector Across = Frame.GetUnitAxis(EAxis::X);
+		const FVector Along = Frame.GetUnitAxis(EAxis::Y);
+		FVector ZoneCenter, ZoneExtent;
+		Zone->GetActorBounds(true, ZoneCenter, ZoneExtent);
+		const double Clearance = FVector::DotProduct(ZoneExtent, Across.GetAbs()) + 150.0;
+		const FCollisionQueryParams Query(SCENE_QUERY_STAT(ShopWellSite), false);
+		// Try both sides of the platform and stay clear of its ramp and drop area.
+		for (const float AlongOffset : {0.f, -180.f, 180.f})
+		{
+			for (const float Side : {1.f, -1.f})
+			{
+				const FVector Site = Frame.GetLocation() + Across * (Side * Clearance) + Along * AlongOffset;
+				FHitResult Floor;
+				if (!World->LineTraceSingleByChannel(Floor, Site + FVector(0,0,180), Site - FVector(0,0,500),
+					ECC_Visibility, Query) || Floor.ImpactNormal.Z < .7f ||
+					World->OverlapBlockingTestByChannel(Floor.ImpactPoint + FVector(0,0,100), Frame.GetRotation(),
+						ECC_Pawn, FCollisionShape::MakeBox(FVector(80, 80, 96)), Query))
+					continue;
+
+				return PlaceWell(Floor.ImpactPoint, Frame.Rotator());
+			}
+		}
+	}
+	UE_LOG(LogBotanicus, Warning, TEXT("No clear site for the shop well beside a delivery platform."));
+	return false;
 }
 
 void ABotanicusGameMode::SpawnStarterBucket()
@@ -1464,7 +1534,7 @@ void ABotanicusGameMode::RestoreWorldState()
 	{
 		if (const auto* Rifle = Cast<ABotanicusHuntingRifle>(*ItemIt); Rifle && Rifle->IsValidationPickup())
 			continue;
-		if (!ItemIt->ActorHasTag(TEXT("BotanicusUpgradeDistrict")))
+		if (!ItemIt->ActorHasTag(TEXT("BotanicusUpgradeDistrict")) && !ItemIt->IsA<ABotanicusShopWell>())
 			ExistingWorldItems.Add(*ItemIt);
 	}
 	for (AActor* ExistingWorldItem : ExistingWorldItems)
@@ -1474,6 +1544,25 @@ void ABotanicusGameMode::RestoreWorldState()
 			!ExistingWorldItem->IsA<ABotanicusBotanistBookActor>())
 		{
 			ExistingWorldItem->Destroy();
+		}
+	}
+
+	const TActorIterator<ABotanicusShopWell> ShopWellIt(World);
+	const FSoftClassPath ShopWellClass(ABotanicusShopWell::StaticClass());
+	const FSoftClassPath LegacyWellClass(ABotanicusWaterSource::StaticClass());
+	const FBotanicusSavedWorldItem* AuthoredWellState = nullptr;
+	if (ShopWellIt)
+	{
+		AuthoredWellState = CurrentSaveGame->WorldItems.FindByPredicate([&](const FBotanicusSavedWorldItem& Item)
+		{
+			return Item.ActorClass == ShopWellClass;
+		});
+		if (!AuthoredWellState)
+		{
+			AuthoredWellState = CurrentSaveGame->WorldItems.FindByPredicate([&](const FBotanicusSavedWorldItem& Item)
+			{
+				return Item.ActorClass == LegacyWellClass && Item.ItemKey == TEXT("WaterWellKit");
+			});
 		}
 	}
 
@@ -1488,6 +1577,12 @@ void ABotanicusGameMode::RestoreWorldState()
 			continue;
 		}
 
+		if (&SavedItem == AuthoredWellState)
+		{
+			ShopWellIt->RestoreBucket(SavedItem.WellBucketId, SavedItem.WellBucketWaterLevel);
+			continue;
+		}
+
 		// Consolidate the two retired shelf SKUs into the two canonical shelf
 		// families while loading. The next save writes only the canonical key.
 		const FName RestoredItemKey =
@@ -1497,7 +1592,9 @@ void ABotanicusGameMode::RestoreWorldState()
 					? FName(TEXT("StorageShelfWallLarge"))
 					: SavedItem.ItemKey;
 
-		UClass* ItemClass = SavedItem.ActorClass.TryLoadClass<AActor>();
+		UClass* ItemClass = SavedItem.ActorClass == ShopWellClass
+			? ABotanicusWaterSource::StaticClass()
+			: SavedItem.ActorClass.TryLoadClass<AActor>();
 		if (SavedItem.ItemKey == ABotanicusHuntingRifle::RifleKey() &&
 			(!ItemClass || !ItemClass->IsChildOf<ABotanicusDeliveryParcelActor>()))
 			ItemClass = ABotanicusSlingshot::ResolveItemClass();
@@ -1761,6 +1858,10 @@ void ABotanicusGameMode::RestoreWorldState()
 			else if (auto* Reserve = Cast<ABotanicusWaterReserveActor>(PlacedItem))
 			{
 				Reserve->RestoreSupply(SavedItem.ReserveStoredWater, SavedItem.bReserveLakeHose, SavedItem.ReserveHoseEnd);
+			}
+			else if (auto* Well = Cast<ABotanicusWaterSource>(PlacedItem))
+			{
+				Well->RestoreBucket(SavedItem.WellBucketId, SavedItem.WellBucketWaterLevel);
 			}
 			else if (ABotanicusWateringCanActor* WateringCan =
 				Cast<ABotanicusWateringCanActor>(PlacedItem))
