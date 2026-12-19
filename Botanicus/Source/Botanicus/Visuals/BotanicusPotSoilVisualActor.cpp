@@ -231,6 +231,34 @@ void ABotanicusPotSoilVisualActor::RebuildSoilMesh()
 	RefreshSoilMaterial();
 }
 
+bool ABotanicusPotSoilVisualActor::IntersectSurface(const FVector& Start, const FVector& End, double& Fraction) const
+{
+	if (!bCurrentVisible)
+		return false;
+
+	const FTransform Transform = GetActorTransform();
+	const FVector LocalStart = Transform.InverseTransformPosition(Start);
+	const FVector LocalEnd = Transform.InverseTransformPosition(End);
+	const double Drop = LocalStart.Z - LocalEnd.Z;
+	if (Drop <= UE_SMALL_NUMBER)
+		return false;
+
+	const float Fill = FMath::Lerp(FMath::Clamp(MinimumFillFraction, .001f, .25f), 1.f, CurrentFillAlpha);
+	const double At = (LocalStart.Z - CurrentFullHeight * Fill) / Drop;
+	if (At < -UE_KINDA_SMALL_NUMBER || At > 1. + UE_KINDA_SMALL_NUMBER)
+		return false;
+
+	const FVector Point = FMath::Lerp(LocalStart, LocalEnd, At);
+	const FVector2D Radii = FMath::Lerp(CurrentBottomRadii, CurrentTopRadii, Fill);
+	const FVector2D Normalized(Point.X / Radii.X, Point.Y / Radii.Y);
+	const bool bInside = bCurrentSquareProfile
+		? FMath::Max(FMath::Abs(Normalized.X), FMath::Abs(Normalized.Y)) <= 1.
+		: Normalized.SizeSquared() <= 1.;
+	if (bInside)
+		Fraction = FMath::Clamp(At, 0., 1.);
+	return bInside;
+}
+
 FVector ABotanicusPotSoilVisualActor::GetSurfaceCentre() const
 {
 	const float Fill = FMath::Lerp(FMath::Clamp(MinimumFillFraction, .001f, .25f), 1.f, CurrentFillAlpha);

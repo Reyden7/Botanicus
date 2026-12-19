@@ -46,6 +46,7 @@ public:
 
 	UFUNCTION(BlueprintPure, Category="Botanicus|Upgrades")
 	float GetCatalogDeliverySeconds() const { return VendorProgression.GetDeliverySeconds(); }
+	FSimpleMulticastDelegate OnVendorProgressionChanged;
 	void RestoreVendorProgression(const FBotanicusVendorProgression& InProgression);
 	bool BuyVendorUpgrade(EBotanicusUpgradeTrack Track, int32 TargetLevel);
 
@@ -317,7 +318,10 @@ private:
 	UPROPERTY(ReplicatedUsing=OnRep_SharedFunds)
 	int32 MainShopLevel = 1;
 
-	UPROPERTY(Replicated)
+	UFUNCTION()
+	void OnRep_VendorProgression();
+
+	UPROPERTY(ReplicatedUsing=OnRep_VendorProgression)
 	FBotanicusVendorProgression VendorProgression;
 
 	UPROPERTY(ReplicatedUsing=OnRep_SharedFunds)

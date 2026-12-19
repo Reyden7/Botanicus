@@ -21,6 +21,7 @@
 #include "Editor/BotanicusEquipmentValidation.h"
 #endif
 #include "Audio/BotanicusAudioWorldSubsystem.h"
+#include "Audio/BotanicusRadio.h"
 #include "Visuals/BotanicusJuiceWorldSubsystem.h"
 #include "BotanicusCharacter.h"
 #include "QuickBar/BotanicusQuickBarComponent.h"
@@ -79,6 +80,7 @@
 #include "Growing/BotanicusPlantSubsystem.h"
 #include "Growing/BotanicusMultiPlantPotActor.h"
 #include "Growing/BotanicusWateringCanActor.h"
+#include "Growing/BotanicusWateringCanFlow.h"
 #include "Growing/BotanicusWaterReserveActor.h"
 #include "IllegalTrade/BotanicusIllegalPlanterActor.h"
 #include "IllegalTrade/BotanicusIllegalCustomerCharacter.h"
@@ -1316,7 +1318,7 @@ bool ABotanicusPlayerController::InputKey(const FInputKeyEventArgs& Params)
 				ClientOpenUpgradeVendor_Implementation(Vendor);
 				return true;
 			}
-			if (Cast<ABotanicusDeliveryOrderPigeon>(Focus) || Cast<ABotanicusDeliveryOrderPaper>(Focus))
+			if (Cast<ABotanicusDeliveryOrderPigeon>(Focus) || Cast<ABotanicusDeliveryOrderPaper>(Focus) || Cast<ABotanicusRadio>(Focus))
 			{
 				Interaction->TryInteract();
 				return true;
@@ -1653,13 +1655,10 @@ bool ABotanicusPlayerController::InputKey(const FInputKeyEventArgs& Params)
 			 TryPlaceSelectedSalePotOnWorkbench() ||
 			 TryCheckoutNearbyRegister() ||
 			 TryBeginNearbyParcelCut() ||
+			 TryPourSelectedBucket() ||
+			 TryBeginWateringCanSpray() ||
 			 TryBeginNearbyPlantPotAction() ||
 			 TryBeginNearbySalePotAction()))
-		{
-			return true;
-		}
-		if (Params.Event == IE_Pressed &&
-			TryBeginWateringCanSpray())
 		{
 			return true;
 		}
@@ -2366,6 +2365,20 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 		InteractionTargetWidget->SetKeyboardPrompt(Prompt.ActionText, Prompt.TargetName);
 		return;
 	}
+	if (const auto* Radio = Cast<ABotanicusRadio>(AimHit.GetActor()))
+	{
+		const auto Prompt = Radio->GetInteractionPrompt_Implementation(GetPawn());
+		if (Prompt.bCanInteract)
+		{
+			OutlineTarget = AimHit.GetActor();
+			InteractionTargetWidget->SetKeyboardPrompt(Prompt.ActionText, Prompt.TargetName);
+		}
+		else
+		{
+			InteractionTargetWidget->ClearTarget();
+		}
+		return;
+	}
 	if (!IsValid(TargetActor))
 	{
 		InteractionTargetWidget->ClearTarget();
@@ -2589,7 +2602,7 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 			: nullptr;
 		const bool bHold = QuickBar &&
 			(QuickBar->GetSelectedSlot().ItemKey == TEXT("PottingSoil") ||
-			 QuickBar->HasSelectedWateringCan());
+			 QuickBar->GetSelectedSlot().ItemKey == TEXT("WateringCan"));
 		if (Prompt.bCanInteract)
 		{
 			OutlineTarget = TargetActor;
@@ -2704,8 +2717,15 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 			OutlineTarget = TargetActor;
 			OutlineScope = TEXT("BotanicusInteractionHighlightPlant");
 			PlantPot->GetPlantInteractionMeshes(OutlineMeshes);
+			if (SelectedItemKey == TEXT("WaterBucket") && QuickBar->GetSelectedWateringCanWaterLevel() <= KINDA_SMALL_NUMBER)
+			{
+				InteractionTargetWidget->SetContextStatus(NSLOCTEXT("BotanicusInteraction", "EmptyBucket", "Seau vide"));
+				return;
+			}
 			InteractionTargetWidget->SetLeftMousePrompt(
-				NSLOCTEXT("BotanicusInteraction", "WaterPlantHold", "MAINTENIR POUR ARROSER LA PLANTE"),
+				SelectedItemKey == TEXT("WaterBucket")
+					? NSLOCTEXT("BotanicusInteraction", "PourBucket", "VERSER LE SEAU")
+					: NSLOCTEXT("BotanicusInteraction", "WaterPlantHold", "MAINTENIR POUR ARROSER LA PLANTE"),
 				PlantName,
 				true);
 			return;
@@ -5909,6 +5929,25 @@ void ABotanicusPlayerController::UpdateEquippedQuickBarItemTransform(const FMini
 	if (ActiveComputerView.IsValid() || !IsValid(LocalEquippedQuickBarItem))
 		return;
 
+	const auto* PlayerCharacter = Cast<ABotanicusCharacter>(GetPawn());
+	const bool bHoldingHose = PlayerCharacter && PlayerCharacter->GetPresentedLakeHose();
+	LocalEquippedQuickBarItem->SetActorHiddenInGame(bHoldingHose);
+	if (bHoldingHose)
+		return;
+
+	if (auto* Bucket = Cast<ABotanicusWateringCanActor>(LocalEquippedQuickBarItem); Bucket && Bucket->IsBucket() && PlayerCharacter)
+	{
+		Bucket->PresentBucketInView(*PlayerCharacter, View.Location, View.Rotation);
+		return;
+	}
+
+	if (const auto* Can = Cast<ABotanicusWateringCanActor>(LocalEquippedQuickBarItem); Can && !Can->IsBucket())
+	{
+		const FTransform Pose = FBotanicusWateringCanFlow::GetViewPose(*Can, View.Location, View.Rotation);
+		LocalEquippedQuickBarItem->SetActorLocationAndRotation(Pose.GetLocation(), Pose.GetRotation(), false, nullptr, ETeleportType::TeleportPhysics);
+		return;
+	}
+
 	const FRotator& ViewRotation = View.Rotation;
 	const FVector ViewForward = ViewRotation.Vector();
 	const FVector ViewRight =
@@ -6231,40 +6270,19 @@ void ABotanicusPlayerController::UpdateWateringCanSpray(float DeltaTime)
 	UBotanicusQuickBarComponent* QuickBar = BotanicusCharacter
 		? BotanicusCharacter->GetQuickBarComponent()
 		: nullptr;
-	const bool bSprayInputHeld =
-		bPlantPotActionHeld || bWateringCanSprayHeld;
-	if (!WateringCan || !QuickBar || !bSprayInputHeld ||
-		!QuickBar->HasSelectedWateringCan() ||
-		QuickBar->GetSelectedWateringCanWaterLevel() <= KINDA_SMALL_NUMBER)
+	if (!WateringCan || !QuickBar || !bWateringCanSprayHeld ||
+		QuickBar->GetSelectedSlot().ItemKey != TEXT("WateringCan") ||
+		QuickBar->GetSelectedWateringCanWaterLevel() <= KINDA_SMALL_NUMBER ||
+		FBotanicusWateringCanFlow::GetStrength(BotanicusCharacter->GetBaseAimRotation().Vector()) <= .005f)
 	{
 		return;
 	}
 
-	bool bWateringAPlantedPot = false;
-	if (IsValid(LocalActivePlantPot))
+	WateringCanSprayRequestAccumulator += DeltaTime;
+	if (WateringCanSprayRequestAccumulator >= .10f)
 	{
-		const ABotanicusMultiPlantPotActor* MultiPot =
-			Cast<ABotanicusMultiPlantPotActor>(LocalActivePlantPot);
-		bWateringAPlantedPot = MultiPot
-			? MultiPot->GetPlantSlots().ContainsByPredicate(
-				[](const FBotanicusMultiPlantSlotState& Slot)
-				{
-					return !Slot.PlantKey.IsNone();
-				})
-			: !LocalActivePlantPot->GetPlantKey().IsNone();
-	}
-
-	// A planted pot consumes water in its authoritative primary-use logic.
-	// Free spraying (including empty pots, scenery and other players) consumes
-	// the same reservoir rate through a server-limited pulse.
-	if (!bWateringAPlantedPot)
-	{
-		WateringCanSprayRequestAccumulator += DeltaTime;
-		if (WateringCanSprayRequestAccumulator >= 0.10f)
-		{
-			WateringCanSprayRequestAccumulator = 0.0f;
-			ServerPulseWateringCanSpray();
-		}
+		WateringCanSprayRequestAccumulator = 0.f;
+		ServerPulseWateringCanSpray();
 	}
 }
 
@@ -6276,7 +6294,7 @@ bool ABotanicusPlayerController::TryBeginWateringCanSpray()
 		? BotanicusCharacter->GetQuickBarComponent()
 		: nullptr;
 	if (!IsLocalPlayerController() || !QuickBar ||
-		!QuickBar->HasSelectedWateringCan() ||
+		QuickBar->GetSelectedSlot().ItemKey != TEXT("WateringCan") ||
 		QuickBar->GetSelectedWateringCanWaterLevel() <= KINDA_SMALL_NUMBER ||
 		!IsValid(Cast<ABotanicusWateringCanActor>(
 			LocalEquippedQuickBarItem)) ||
@@ -11524,7 +11542,7 @@ void ABotanicusPlayerController::
 	UBotanicusQuickBarComponent* QuickBar = BotanicusCharacter
 		? BotanicusCharacter->GetQuickBarComponent()
 		: nullptr;
-	if (!QuickBar || !QuickBar->HasSelectedWateringCan() ||
+	if (!QuickBar || QuickBar->GetSelectedSlot().ItemKey != TEXT("WateringCan") ||
 		QuickBar->GetSelectedWateringCanWaterLevel() <= KINDA_SMALL_NUMBER)
 	{
 		return;
@@ -11547,11 +11565,35 @@ void ABotanicusPlayerController::
 				0.075f,
 				0.15f);
 	LastServerWateringCanSprayPulseTime = CurrentServerTime;
-	if (QuickBar->ConsumeSelectedWateringCanWater(
-		0.12f * AcceptedDeltaTime))
+	if (BotanicusCharacter->IsCarryingEquipment() || BotanicusCharacter->GetPresentedLakeHose() ||
+		BotanicusCharacter->IsUsingOrderComputer() || bServerFurnitureMoveModeActive)
+		return;
+
+	const FBotanicusWateringCanFlow Flow = FBotanicusWateringCanFlow::Make(*BotanicusCharacter);
+	if (Flow.Duration <= 0.f)
+		return;
+
+	const float Delivered = FMath::Min(QuickBar->GetSelectedWateringCanWaterLevel(), .12f * AcceptedDeltaTime * Flow.Strength);
+	if (!QuickBar->ConsumeSelectedWateringCanWater(Delivered))
+		return;
+
+	const FBotanicusWateringCanContact Contact = Flow.Trace(*BotanicusCharacter);
+	int32 Slot = INDEX_NONE;
+	if (auto* Pot = Cast<ABotanicusPlantPotActor>(Contact.SoilOwner))
 	{
-		UBotanicusAudioWorldSubsystem::WaterPulse(BotanicusCharacter);
+		Slot = Pot->FindWaterImpactSlot(Contact.Point);
+		const bool bNewWatering = Contact.SoilOwner != LastWateringCanSoil.Get() ||
+			Slot != LastWateringCanSoilSlot || ElapsedSincePulse > .30;
+		Pot->ApplyWaterImpact(Slot, Delivered, bNewWatering);
 	}
+	else if (auto* Planter = Cast<ABotanicusIllegalPlanterActor>(Contact.SoilOwner))
+	{
+		Slot = Planter->FindWaterImpactSlot(Contact.Point);
+		Planter->ApplyWaterImpact(Slot, Delivered);
+	}
+	LastWateringCanSoil = Contact.SoilOwner;
+	LastWateringCanSoilSlot = Slot;
+	UBotanicusAudioWorldSubsystem::WaterPulse(BotanicusCharacter);
 }
 
 void ABotanicusPlayerController::

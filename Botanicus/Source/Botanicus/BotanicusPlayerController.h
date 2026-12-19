@@ -534,8 +534,8 @@ protected:
 	void ServerSetWellCranking(ABotanicusWaterSource* Well, bool bCranking);
 
 	TWeakObjectPtr<ABotanicusWaterSource> LocalCrankingWell;
-	TWeakObjectPtr<ABotanicusWaterReserveActor> EditingWaterHose;
-	TWeakObjectPtr<ABotanicusWaterReserveActor> ServerWaterHoseStation;
+	ABotanicusWaterReserveActor* GetHeldLakeHose() const;
+	ABotanicusWaterReserveActor* TraceLakeHoseOutlet() const;
 
 	bool HandleRobotEmoteInput(const FInputKeyEventArgs& Params);
 	bool AreRobotEmoteControlsLocked() const;
@@ -622,6 +622,8 @@ protected:
 	void UpdateWateringCanRefill(float DeltaTime);
 	void EndWateringCanRefill(bool bNotifyServer);
 	bool TryBeginWateringCanSpray();
+	bool TryPourSelectedBucket();
+	UFUNCTION(Server, Reliable) void ServerPourBucket(FGuid InstanceId);
 	void EndWateringCanSpray();
 	bool TryOpenNearbyWorkbenchUpgrade();
 	bool TryUseNearbyComputer();
@@ -1418,6 +1420,8 @@ protected:
 	float WateringCanSprayRequestAccumulator = 0.0f;
 	double LastServerWaterRefillPulseTime = -1000.0;
 	double LastServerWateringCanSprayPulseTime = -1000.0;
+	TWeakObjectPtr<AActor> LastWateringCanSoil;
+	int32 LastWateringCanSoilSlot = INDEX_NONE;
 	enum class EParcelCarryMode : uint8 { None, Inspection, Placement, Confirming, Settling };
 	EParcelCarryMode ParcelCarryMode = EParcelCarryMode::None;
 	FTransform LocalParcelPresentation;

@@ -134,6 +134,8 @@ public:
     virtual TArray<float> GetSoilLevels() const;
     virtual void RestoreSoilLevels(const TArray<float>& Levels);
     virtual FVector GetSoilSurfaceForSlot(int32 Slot) const;
+    virtual int32 FindWaterImpactSlot(const FVector& SoilImpact) const { return 0; }
+    virtual void ApplyWaterImpact(int32 Slot, float WaterUnits, bool bCountWatering = true);
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Botanicus|Soil")
     TObjectPtr<UBotanicusSoilPourComponent> SoilPour;
     float GetSoilFillDuration() const { return FMath::Max(.1f, SoilFillDuration); }

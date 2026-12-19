@@ -358,7 +358,9 @@ FBotanicusInteractionPrompt ABotanicusIllegalPlanterActor::GetInteractionPrompt_
 	else if (QuickBar->HasSelectedWateringCan())
 	{
 		Prompt.ActionText = Slot && !Slot->PlantId.IsNone()
-			? NSLOCTEXT("BotanicusIllegalTrade", "Water", "Arroser cette plante")
+			? (SelectedItem == TEXT("WaterBucket")
+				? NSLOCTEXT("BotanicusIllegalTrade", "PourBucket", "Verser le seau")
+				: NSLOCTEXT("BotanicusIllegalTrade", "Water", "Arroser cette plante"))
 			: NSLOCTEXT("BotanicusIllegalTrade", "AimAtPlant", "Viser une plante");
 		Prompt.bCanInteract = Slot && !Slot->PlantId.IsNone() &&
 			Slot->GrowthProgress < 1.0f &&
@@ -508,7 +510,7 @@ void ABotanicusIllegalPlanterActor::BeginPrimaryUse(AActor* Interactor)
 		return;
 	}
 
-	if (QuickBar->HasSelectedWateringCan() &&
+	if (QuickBar->GetSelectedSlot().ItemKey == TEXT("WateringCan") &&
 		Slot && !Slot->PlantId.IsNone() &&
 		Slot->GrowthProgress < 1.0f &&
 		QuickBar->GetSelectedWateringCanWaterLevel() > KINDA_SMALL_NUMBER &&
@@ -563,7 +565,7 @@ bool ABotanicusIllegalPlanterActor::UpdatePrimaryUse(float DeltaSeconds)
 			Settings->GetPlanterLevel(PlanterLevel).MaximumWater;
 		if (!Slot || Slot->PlantId.IsNone() || Slot->GrowthProgress >= 1.0f ||
 			ResolveAimedSlot(Character) != ActiveWaterSlotIndex ||
-			!QuickBar->HasSelectedWateringCan() ||
+			QuickBar->GetSelectedSlot().ItemKey != TEXT("WateringCan") ||
 			QuickBar->GetSelectedWateringCanWaterLevel() <= KINDA_SMALL_NUMBER ||
 			Slot->WaterAmount >= MaximumWater - KINDA_SMALL_NUMBER)
 		{
@@ -947,6 +949,29 @@ float ABotanicusIllegalPlanterActor::ApplyAutomaticWater(int32 Slot,float Ratio,
     const float Used=FMath::Min(AvailableUnits,Need.UnitsNeeded());if(Used<=0)return 0;
     auto& Plant=PlantSlots[Slot];Plant.WaterAmount=FMath::Min(Need.Maximum*Need.UnitsPerMoisture,Plant.WaterAmount+Used);
     RefreshVisuals();ForceNetUpdate();ScheduleAutosave();return Used;
+}
+
+int32 ABotanicusIllegalPlanterActor::FindWaterImpactSlot(const FVector& SoilImpact) const
+{
+    const BotanicusPlanterSoil::FPlantLayout Layout(GetPlanterSoilExtent(), PlanterSlotCount, PlantEdgeMargin);
+    return Layout.ResolveSlot(GetActorTransform().InverseTransformPosition(SoilImpact));
+}
+
+void ABotanicusIllegalPlanterActor::ApplyWaterImpact(int32 Slot, float WaterUnits)
+{
+	if (!HasAuthority() || !PlantSlots.IsValidIndex(Slot) || !IsSlotSoilFull(Slot) || WaterUnits <= 0.f)
+		return;
+
+	auto& Plant = PlantSlots[Slot];
+	const auto* Settings = GetDefault<UBotanicusIllegalTradeSettings>();
+	if (Plant.PlantId.IsNone() || !Settings->FindPlant(Plant.PlantId) || Plant.GrowthProgress >= 1.f)
+		return;
+
+	const float Maximum = Settings->GetPlanterLevel(PlanterLevel).MaximumWater;
+	Plant.WaterAmount = FMath::Min(Maximum, Plant.WaterAmount + WaterUnits);
+	RefreshVisuals();
+	ForceNetUpdate();
+	ScheduleAutosave();
 }
 
 void ABotanicusIllegalPlanterActor::RestoreSoilLevels(const TArray<float>& Levels)

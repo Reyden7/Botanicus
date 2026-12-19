@@ -16,6 +16,7 @@
 #include "Growing/BotanicusWateringCanActor.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "NiagaraComponent.h"
+#include "ProceduralMeshComponent.h"
 #include "NiagaraSystem.h"
 #include "NiagaraSystemInstanceController.h"
 #include "NiagaraSystemInstance.h"
@@ -48,7 +49,8 @@ void UBotanicusJuiceWorldSubsystem::OnWorldBeginPlay(UWorld& World)
 	SporeSystem=GetDefault<UBotanicusNoctifloreSettings>()->SporeSystem.LoadSynchronous();
 	UpdateNoctiflores(); // Apply disabled/custom settings before the first rendered frame.
 	UpdateMotionParameters();
-	WaterSystem=Settings->WaterSystem.LoadSynchronous();BurstSystem=Settings->BurstSystem.LoadSynchronous();
+	WaterStreamMaterial=Settings->WaterStreamMaterial.LoadSynchronous();BurstSystem=Settings->BurstSystem.LoadSynchronous();
+	WateringCanFlowMaterial = Settings->WateringCanFlowMaterial.LoadSynchronous();
 	World.GetTimerManager().SetTimer(ReconcileTimer,this,&UBotanicusJuiceWorldSubsystem::ReconcileWater,.1f,true);
 }
 ABotanicusJuiceRelay* UBotanicusJuiceWorldSubsystem::GetRelay()
@@ -122,100 +124,6 @@ bool UBotanicusJuiceWorldSubsystem::IsTickable() const
 {
 	return Super::IsTickable() && GetWorld() && GetWorld()->GetNetMode()!=NM_DedicatedServer && (!Water.IsEmpty() || !Bursts.IsEmpty() || !WetnessTransitions.IsEmpty() || !PlacementHolograms.IsEmpty() || !PlacementAnimations.IsEmpty() || !PendingPlacements.IsEmpty() || !CheckoutBeams.IsEmpty() || !PickupAnimations.IsEmpty() || !PickupHandGates.IsEmpty() || !PickupHandMasks.IsEmpty());
 }
-void UBotanicusJuiceWorldSubsystem::ReconcileWater()
-{
-	UpdateMotionParameters();
-	UpdateNoctiflores();
-	const auto* S=GetDefault<UBotanicusJuiceSettings>();
-	for(auto& Pair:Water) Pair.Value.bDesired=false;
-	if(!AudioRelay.IsValid()) for(TActorIterator<ABotanicusAudioRelay> It(GetWorld());It;++It) {AudioRelay=*It;break;}
-	if(!S->bEnabled || !S->bWaterDrops || !AudioRelay.IsValid()) return;
-	for(const auto& State:AudioRelay->GetWaterStates())
-	{
-		APawn* Pawn=Cast<APawn>(State.Source);if(!IsValid(Pawn)) continue;
-		if(FVector::DistSquared(ListenerPosition(),Pawn->GetActorLocation())>FMath::Square(S->WaterDisplayDistance)) continue;
-		if(Pawn->IsLocallyControlled()) if(auto* PC=Cast<ABotanicusPlayerController>(Pawn->GetController());PC && !PC->IsJuiceWaterInputHeld()) continue;
-		Water.FindOrAdd(Pawn).bDesired=true;
-	}
-}
-void UBotanicusJuiceWorldSubsystem::UpdateWater(float DeltaTime)
-{
-	const auto* S=GetDefault<UBotanicusJuiceSettings>();const double Now=GetWorld()->GetTimeSeconds();
-	for(auto It=Water.CreateIterator();It;++It)
-	{
-		auto& Visual=It.Value();APawn* Pawn=Cast<APawn>(It.Key().Get());
-		bool bImmediate=!IsValid(Pawn);
-		ABotanicusWateringCanActor* Can=nullptr;
-		if (auto* Character = Cast<ABotanicusCharacter>(Pawn))
-		{
-			Can = Character->GetHeldWateringCan();
-			if (!Can)
-				Can = Cast<ABotanicusWateringCanActor>(Character->GetObservedQuickBarItem());
-		}
-		const bool bLocal=Pawn && Pawn->IsLocallyControlled();
-		if(bLocal)
-		{
-			if(auto* PC=Cast<ABotanicusPlayerController>(Pawn->GetController())) Can=PC->GetJuiceWateringCan();
-			if(!IsValid(Can)) {bImmediate=true;Visual.bDesired=false;}
-		}
-		else if(Pawn && Visual.bDesired && !IsValid(Can) && S->bRemoteHeldCan)
-		{
-			if(!IsValid(Visual.RemoteCan))
-			{
-				UClass* Class=S->WateringCanClass.LoadSynchronous();
-				if(Class) {Visual.RemoteCan=GetWorld()->SpawnActor<ABotanicusWateringCanActor>(Class);if(Visual.RemoteCan) {Visual.RemoteCan->Tags.Add(TEXT("BotanicusJuiceRemotePreview"));Visual.RemoteCan->Tags.Add(TEXT("BotanicusPlacementPreview"));Visual.RemoteCan->InitializePlacedItem(TEXT("WateringCan"),1);Visual.RemoteCan->ConfigureAsLocalPreview(true);Visual.RemoteCan->ConfigureAsLocalInspection();}}
-			}
-			Can=Visual.RemoteCan;
-			if(Can)
-			{
-				const FRotator View=Pawn->GetBaseAimRotation();const FRotationMatrix Basis(View);
-				const float Forward=FMath::Clamp(70.f+Can->GetPlacementBoxExtent().GetAbs().GetMax()*.35f,75.f,130.f);
-				Can->SetActorLocationAndRotation(Pawn->GetPawnViewLocation()+View.Vector()*Forward+Basis.GetUnitAxis(EAxis::Y)*24.f-Basis.GetUnitAxis(EAxis::Z)*24.f,FRotator(0,View.Yaw+180,0));
-			}
-		}
-		if (IsValid(Visual.RemoteCan) && Can != Visual.RemoteCan)
-		{
-			Visual.RemoteCan->Destroy();
-			Visual.RemoteCan = nullptr;
-		}
-		if(!S->bEnabled || !S->bWaterDrops) Visual.bDesired=false;
-		if(Visual.bDesired && Can && !bImmediate)
-		{
-			const FVector Nozzle=Can->GetJuiceNozzleLocation();
-			const FVector View=Pawn->GetPawnViewLocation();const FVector Aim=Pawn->GetBaseAimRotation().Vector();
-			FCollisionQueryParams Query(SCENE_QUERY_STAT(BotanicusJuiceWater),false,Pawn);Query.AddIgnoredActor(Can);
-			FHitResult Hit;const bool bHit=GetWorld()->LineTraceSingleByChannel(Hit,View,View+Aim*450.f,ECC_Visibility,Query);
-			FVector Target=bHit ? Hit.ImpactPoint : Nozzle+Aim*220.f-FVector(0,0,90);
-			if(bHit) {const FVector Surface=SoilSurface(Hit.GetActor(),Target);Target.Z=Surface.Z+1.f;}
-			const float Flight=FMath::Clamp(FVector::Distance(Nozzle,Target)/FMath::Max(100.f,S->DropletSpeed),.08f,.55f);
-			const FVector Gravity(0,0,-S->Gravity);const FVector Velocity=(Target-Nozzle-.5f*Gravity*Flight*Flight)/Flight;
-			if(!Visual.Drops) Visual.Drops=CreateEffect(WaterSystem);
-			if(Visual.Drops)
-			{
-				Visual.Drops->SetWorldLocation(Nozzle);Visual.Drops->SetVariableVec3(TEXT("User.Velocity"),Velocity);Visual.Drops->SetVariableVec3(TEXT("User.Gravity"),Gravity);
-				Visual.Drops->SetVariableFloat(TEXT("User.Lifetime"),Flight);Visual.Drops->SetVariableFloat(TEXT("User.Size"),FMath::Clamp(S->DropletSize,.2f,4.f));
-				Visual.Drops->SetVariableFloat(TEXT("User.SpawnRate"),FMath::Clamp(S->DropsPerSecond,0.f,160.f));Visual.Drops->SetVariableLinearColor(TEXT("User.Tint"),S->WaterTint);
-				if(Visual.StopAt>0) {Visual.Drops->Activate(false);Visual.StopAt=0;}
-				if(!Visual.Drops->IsActive()) {Visual.Drops->Activate(true);++WaterStarts;}
-			}
-			if(bHit && IsValid(Hit.GetActor()) && S->bSplashes && Now>=Visual.NextSplash)
-			{
-				SpawnBurst(Hit.GetActor(),Target+Hit.ImpactNormal*1.5f,S->WaterTint,FMath::Clamp(S->SplashCount,1,8),S->DropletSize*.8f,S->SplashLifetime,35.f,Can);
-				Visual.NextSplash=Now+FMath::Max(.08f,S->SplashInterval);
-			}
-			Visual.LastHit=Hit.GetActor();
-		}
-		else
-		{
-			if(Visual.StopAt==0) {Visual.StopAt=Now+.65;if(Visual.Drops) {Visual.Drops->SetVariableFloat(TEXT("User.SpawnRate"),0);Visual.Drops->Deactivate();}}
-			if(bImmediate || Now>=Visual.StopAt)
-			{
-				if(Visual.Drops) {Visual.Drops->DeactivateImmediate();Visual.Drops->DestroyComponent();}
-				if(IsValid(Visual.RemoteCan)) Visual.RemoteCan->Destroy();It.RemoveCurrent();
-			}
-		}
-	}
-}
 void UBotanicusJuiceWorldSubsystem::Tick(float DeltaTime)
 {
     UpdateCheckoutBeams();
@@ -233,7 +141,7 @@ void UBotanicusJuiceWorldSubsystem::Tick(float DeltaTime)
 }
 int32 UBotanicusJuiceWorldSubsystem::GetActiveWaterCount() const
 {
-	int32 Count=0;for(const auto& Pair:Water) if(Pair.Value.bDesired && Pair.Value.Drops && Pair.Value.Drops->IsActive()) ++Count;return Count;
+	int32 Count=0;for(const auto& Pair:Water) if(Pair.Value.bDesired && Pair.Value.Stream && Pair.Value.Stream->IsVisible()) ++Count;return Count;
 }
 int32 UBotanicusJuiceWorldSubsystem::GetParticleCount() const
 {
@@ -243,7 +151,7 @@ int32 UBotanicusJuiceWorldSubsystem::GetParticleCount() const
 		Controller->WaitForConcurrentTickAndFinalize();
 		if(auto* Instance=Controller->GetSystemInstance_Unsafe()) for(const auto& Emitter:Instance->GetEmitters()) Count+=Emitter->GetNumParticles();
 	};
-	for(const auto& Pair:Water) Add(Pair.Value.Drops);for(const auto& Burst:Bursts) Add(Burst.Component);return Count;
+	for(const auto& Burst:Bursts) Add(Burst.Component);return Count;
 }
 void UBotanicusJuiceWorldSubsystem::Deinitialize()
 {
@@ -251,7 +159,7 @@ void UBotanicusJuiceWorldSubsystem::Deinitialize()
     ClearPickupJuice();
 	ClearPlacementJuice();
 	GetWorld()->GetTimerManager().ClearTimer(ReconcileTimer);
-	for(auto& Pair:Water) {if(Pair.Value.Drops) {Pair.Value.Drops->DeactivateImmediate();Pair.Value.Drops->DestroyComponent();}if(IsValid(Pair.Value.RemoteCan)) Pair.Value.RemoteCan->Destroy();}
+	for(auto& Pair:Water) {if(Pair.Value.Stream) Pair.Value.Stream->DestroyComponent();if(IsValid(Pair.Value.RemoteCan)) Pair.Value.RemoteCan->Destroy();}
 	for(auto& Burst:Bursts) if(Burst.Component) {Burst.Component->DeactivateImmediate();Burst.Component->DestroyComponent();}
 	ClearNoctifloreSpores();NoctifloreCandidates.Reset();
 	Water.Reset();Bursts.Reset();WetnessTransitions.Reset();Super::Deinitialize();

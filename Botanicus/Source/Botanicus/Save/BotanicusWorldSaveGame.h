@@ -287,6 +287,7 @@ struct BOTANICUS_API FBotanicusSavedWorldItem
 	UPROPERTY() float ReserveStoredWater = 4.f;
 	UPROPERTY() bool bReserveLakeHose = false;
 	UPROPERTY() FVector ReserveHoseEnd = FVector::ZeroVector;
+	UPROPERTY() TArray<FVector> ReserveHoseRoute;
 
 	UPROPERTY()
 	FName SalePotSoilItemKey = NAME_None;

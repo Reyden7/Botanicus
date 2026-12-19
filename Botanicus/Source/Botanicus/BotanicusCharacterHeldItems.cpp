@@ -6,9 +6,12 @@
 #include "Delivery/BotanicusPlaceableItemActor.h"
 #include "Deliveroohrooh/BotanicusDeliveryOrderActors.h"
 #include "Engine/GameInstance.h"
+#include "Growing/BotanicusWaterReserveActor.h"
+#include "Growing/BotanicusWateringCanActor.h"
 #include "GameFramework/GameStateBase.h"
 #include "Hunting/BotanicusSlingshot.h"
 #include "Presentation/BotanicusHeldItemComponent.h"
+#include "QuickBar/BotanicusQuickBarComponent.h"
 
 void ABotanicusCharacter::EndPlay(const EEndPlayReason::Type Reason)
 {
@@ -55,17 +58,39 @@ void ABotanicusCharacter::UpdateDeliveryPaperGrip(ABotanicusDeliveryOrderPaper* 
 		ReadingDeliveryPaper.Reset();
 }
 
+void ABotanicusCharacter::SetPresentedLakeHose(ABotanicusWaterReserveActor* Reserve, bool bHeld)
+{
+	if (bHeld)
+		PresentedLakeHose = Reserve;
+	else if (PresentedLakeHose.Get() == Reserve)
+		PresentedLakeHose.Reset();
+}
+
+ABotanicusWaterReserveActor* ABotanicusCharacter::GetPresentedLakeHose() const
+{
+	return PresentedLakeHose.Get();
+}
+
 FBotanicusHeldItemPose ABotanicusCharacter::UpdateHeldItemPose(float DeltaSeconds, const FBotanicusRobotToolMotion& Motion,
 	bool bSuppressHeldItem)
 {
 	UBotanicusHeldItemComponent* Active = GetRobotHeldGrip();
-	const bool bHideItem = IsUsingOrderComputer() || bSuppressHeldItem;
+	const auto* Hose = GetPresentedLakeHose();
+	const bool bSuppressPose = IsUsingOrderComputer() || bSuppressHeldItem;
+	const bool bHideItem = bSuppressPose || Hose;
 	if (ABotanicusPlaceableItemActor* Item = ObservedQuickBarItem.Get())
 		Item->SetActorHiddenInGame(bHideItem || Item->GetHeldItemGrip() != Active);
 	AActor* ItemToHide = bHideItem && Active && Active->GetSource() != EBotanicusHeldItemSource::QuickBar
 		? Active->GetOwner() : nullptr;
 	if (!IsLocallyControlled())
 		UpdateHeldItemVisibility(ItemToHide);
+	if (Hose && !bSuppressPose && !GetCarriedParcelForAnimation() && !IsCarryingEquipment())
+	{
+		FBotanicusHeldItemPose Pose;
+		Pose.Right = Hose->GetLakeHoseHandGrip(*this);
+		Pose.FingerGrip = EBotanicusFingerGrip::Cylinder;
+		return Pose;
+	}
 	if (!bHideItem && !GetCarriedParcelForAnimation() && !IsCarryingEquipment())
 	{
 		if (const auto* Paper = ReadingDeliveryPaper.Get())
@@ -121,7 +146,11 @@ void ABotanicusCharacter::SetObservedQuickBarItem(FName ItemKey)
 	if (ABotanicusPlaceableItemActor* Previous = ObservedQuickBarItem.Get())
 	{
 		if (Previous->GetItemKey() == ItemKey && !IsLocallyControlled())
+		{
+			if (auto* Bucket = Cast<ABotanicusWateringCanActor>(Previous); Bucket && Bucket->IsBucket())
+				Bucket->RestoreWaterLevel(GetQuickBarComponent()->GetObservedBucketWaterLevel());
 			return;
+		}
 		ObservedQuickBarItem.Reset();
 		Previous->Destroy();
 	}
@@ -157,6 +186,8 @@ void ABotanicusCharacter::SetObservedQuickBarItem(FName ItemKey)
 		return;
 	ObservedQuickBarItem = Item;
 	Item->InitializePlacedItem(ItemKey);
+	if (auto* Bucket = Cast<ABotanicusWateringCanActor>(Item); Bucket && Bucket->IsBucket())
+		Bucket->RestoreWaterLevel(GetQuickBarComponent()->GetObservedBucketWaterLevel());
 	Item->ConfigureAsEquippedQuickBarPreview();
 	Item->SetActorTickEnabled(false);
 	Item->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepWorldTransform);

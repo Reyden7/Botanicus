@@ -14,7 +14,7 @@ namespace BotanicusUpgrades
 		};
 		static const FBotanicusUpgradeStep Hunting[] = {
 			{LOCTEXT("Slingshot", "Lance-pierre"), LOCTEXT("SlingshotDetail", "Plus de portée qu’un lancer à la main. À commander à la borne."), 100, TEXT("HuntingRifle")},
-			{LOCTEXT("Trajectory", "Viseur du lance-pierre"), LOCTEXT("TrajectoryDetail", "Ajoute la prévisualisation de trajectoire au lance-pierre."), 210, NAME_None},
+			{LOCTEXT("Trajectory", "Viseur du lance-pierre"), LOCTEXT("TrajectoryDetail", "Équipe le lance-pierre d’un viseur et débloque la prévisualisation de trajectoire."), 210, NAME_None},
 			{LOCTEXT("Rifle", "Fusil à lunette"), LOCTEXT("RifleDetail", "Débloque le fusil à la borne."), 450, TEXT("ScopedHuntingRifle")},
 			{LOCTEXT("Trap", "Piège à pigeons"), LOCTEXT("TrapDetail", "Filet qui étourdit les pigeons dans un rayon horizontal de 3 m."), 740, TEXT("PigeonTrap")}
 		};

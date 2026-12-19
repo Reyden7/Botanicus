@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Interaction/BotanicusInteractionComponent.h"
+#include "Audio/BotanicusRadio.h"
 #include "BotanicusPlayerController.h"
 #include "Progression/BotanicusUpgradeVendor.h"
 #include "BotanicusCharacter.h"
@@ -146,6 +147,9 @@ bool UBotanicusInteractionComponent::TraceForInteractable(AActor*& OutActor) con
 	AActor* HitActor = bHit ? Hit.GetActor() : nullptr;
 	if (IsValid(HitActor) && HitActor->Implements<UBotanicusInteractable>())
 	{
+		if (const auto* Radio = Cast<ABotanicusRadio>(HitActor); Radio && !Radio->CanInteract_Implementation(GetOwner()))
+			return false;
+
 		OutActor = HitActor;
 		return true;
 	}
@@ -223,6 +227,10 @@ bool UBotanicusInteractionComponent::IsServerInteractionValid(AActor* TargetActo
 
 	if (const auto* Character = Cast<ABotanicusCharacter>(OwnerActor); Character && Character->IsRobotEmotePlaying())
 		return false;
+
+	// The radio verifies line of sight from the authoritative pawn when toggled.
+	if (TargetActor->IsA<ABotanicusRadio>())
+		return IBotanicusInteractable::Execute_CanInteract(TargetActor, GetOwner());
 
 	FVector ViewLocation;
 	FRotator ViewRotation;

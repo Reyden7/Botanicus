@@ -4,6 +4,7 @@
 #include "BotanicusGameMode.h"
 #include "Growing/BotanicusWaterReserveActor.h"
 #include "Growing/BotanicusWaterSource.h"
+#include "EngineUtils.h"
 #include "InputCoreTypes.h"
 #include "InputKeyEventArgs.h"
 #include "Interaction/BotanicusInteractionComponent.h"
@@ -32,7 +33,11 @@ AActor* ABotanicusPlayerController::TraceWaterFixture(FHitResult* OutHit) const
 
 	auto* Reserve = Cast<ABotanicusWaterReserveActor>(Hit.GetActor());
 	if (Reserve && Reserve->IsRealStation())
+	{
+		if (OutHit)
+			*OutHit = Hit;
 		return Reserve;
+	}
 
 	auto* Source = Cast<ABotanicusWaterSource>(Hit.GetActor());
 	if (Source && (Source->IsLake() || Source->IsMechanicalWell())
@@ -44,8 +49,63 @@ AActor* ABotanicusPlayerController::TraceWaterFixture(FHitResult* OutHit) const
 	}
 
 	if (TraceRefillStationAim(Hit))
+	{
+		if (OutHit)
+			*OutHit = Hit;
 		return Cast<ABotanicusWaterReserveActor>(Hit.GetActor());
+	}
 	return nullptr;
+}
+
+ABotanicusWaterReserveActor* ABotanicusPlayerController::GetHeldLakeHose() const
+{
+	const APawn* PlayerPawn = GetPawn();
+	if (!PlayerPawn || !GetWorld())
+		return nullptr;
+
+	for (TActorIterator<ABotanicusWaterReserveActor> It(GetWorld()); It; ++It)
+	{
+		if (It->IsLakeHoseHeldBy(*PlayerPawn))
+			return *It;
+	}
+	return nullptr;
+}
+
+ABotanicusWaterReserveActor* ABotanicusPlayerController::TraceLakeHoseOutlet() const
+{
+	if (!GetPawn() || !GetWorld())
+		return nullptr;
+
+	FVector Eye;
+	FRotator View;
+	GetPlayerViewPoint(Eye, View);
+	const FVector Direction = View.Vector();
+	const float Range = GetWorldInteractionDistance();
+	FHitResult Hit;
+	const bool bHit = UBotanicusInteractionComponent::TracePastEquippedPreviews(
+		*GetWorld(), *GetPawn(), ECC_Visibility, Eye, Eye + Direction * Range, Hit);
+	float Nearest = bHit ? Hit.Distance : Range;
+	ABotanicusWaterReserveActor* Outlet = nullptr;
+	constexpr float Radius = 16.0f;
+	for (TActorIterator<ABotanicusWaterReserveActor> It(GetWorld()); It; ++It)
+	{
+		if (!It->IsRealStation() || !It->UsesLakeWater())
+			continue;
+
+		const FVector Delta = It->GetLakeHosePickupLocation() - Eye;
+		const float Along = FVector::DotProduct(Delta, Direction);
+		const float SideSquared = (Delta - Direction * Along).SizeSquared();
+		if (Along < 0 || Along > Range || SideSquared > FMath::Square(Radius))
+			continue;
+
+		const float Entry = Along - FMath::Sqrt(FMath::Square(Radius) - SideSquared);
+		if (Entry <= Nearest)
+		{
+			Nearest = Entry;
+			Outlet = *It;
+		}
+	}
+	return Outlet;
 }
 
 bool ABotanicusPlayerController::ReleaseWellCrank(const FInputKeyEventArgs& Params)
@@ -92,6 +152,23 @@ bool ABotanicusPlayerController::TryWaterSourceInput(const FInputKeyEventArgs& P
 		|| IsQuickBarInputBlocked() || ActiveComputerView.IsValid())
 		return false;
 
+	if (Params.Key == EKeys::RightMouseButton)
+	{
+		if (GetHeldLakeHose())
+		{
+			AActor* Target = TraceWaterFixture();
+			const auto* Lake = Cast<ABotanicusWaterSource>(Target);
+			ServerConnectWaterHose(Lake && Lake->IsLake() ? Target : nullptr);
+			return true;
+		}
+		if (auto* Outlet = TraceLakeHoseOutlet(); Outlet && !Outlet->IsLakeHoseHeld())
+		{
+			ServerConnectWaterHose(Outlet);
+			return true;
+		}
+		return false;
+	}
+
 	FHitResult Hit;
 	AActor* Target = TraceWaterFixture(&Hit);
 	if (!Target)
@@ -121,18 +198,6 @@ bool ABotanicusPlayerController::TryWaterSourceInput(const FInputKeyEventArgs& P
 		return true;
 	}
 
-	auto* Lake = Cast<ABotanicusWaterSource>(Target);
-	auto* Reserve = Cast<ABotanicusWaterReserveActor>(Target);
-	if (Params.Key == EKeys::RightMouseButton &&
-		((Lake && Lake->IsLake() && EditingWaterHose.IsValid()) || (Reserve && Reserve->UsesLakeWater() && !Reserve->HasLakeHose())))
-	{
-		ServerConnectWaterHose(Target);
-		if (Reserve)
-			EditingWaterHose = Reserve;
-		else
-			EditingWaterHose.Reset();
-		return true;
-	}
 	return false;
 }
 
@@ -140,8 +205,27 @@ bool ABotanicusPlayerController::ShowWaterSourcePrompt(AActor* AimActor) const
 {
 	const auto* Inventory = WaterInventory(*this);
 	const bool bHoldingContainer = Inventory && Inventory->HasSelectedWateringCan();
-	if (!bHoldingContainer && !EditingWaterHose.IsValid()
-		&& !Cast<ABotanicusWaterSource>(AimActor) && !Cast<ABotanicusWaterReserveActor>(AimActor))
+	if (const auto* HeldHose = GetHeldLakeHose())
+	{
+		const auto* Lake = Cast<ABotanicusWaterSource>(TraceWaterFixture());
+		if (Lake && Lake->IsLake())
+			InteractionTargetWidget->SetContextStatus(NSLOCTEXT("BotanicusWater", "ConnectLake", "Clic droit pour raccorder le tuyau au lac"));
+		else if (HeldHose->IsLakeHoseBlocked())
+			InteractionTargetWidget->SetContextStatus(NSLOCTEXT("BotanicusWater", "HoseBlocked", "Tuyau bloqué : revenez sur vos pas ou lâchez avec un clic droit"));
+		else
+			InteractionTargetWidget->SetContextStatus(NSLOCTEXT("BotanicusWater", "LayHose", "Déroulez le tuyau jusqu’au lac • Clic droit pour lâcher"));
+		return true;
+	}
+	if (const auto* Outlet = TraceLakeHoseOutlet())
+	{
+		InteractionTargetWidget->SetContextStatus(Outlet->IsLakeHoseHeld()
+			? NSLOCTEXT("BotanicusWater", "HoseAlreadyHeld", "Un autre joueur tient le tuyau")
+			: (Outlet->HasLakeHose() || Outlet->HasLooseLakeHose())
+				? NSLOCTEXT("BotanicusWater", "RerouteHose", "Clic droit pour reprendre l’embout")
+				: NSLOCTEXT("BotanicusWater", "TakeHose", "Clic droit pour prendre le tuyau"));
+		return true;
+	}
+	if (!bHoldingContainer && !Cast<ABotanicusWaterSource>(AimActor) && !Cast<ABotanicusWaterReserveActor>(AimActor))
 		return false;
 
 	FHitResult Hit;
@@ -154,11 +238,6 @@ bool ABotanicusPlayerController::ShowWaterSourcePrompt(AActor* AimActor) const
 	const FText Name = LakeOrWell
 		? (LakeOrWell->IsLake() ? NSLOCTEXT("BotanicusWater", "Lake", "Lac") : NSLOCTEXT("BotanicusWater", "WellName", "Puits"))
 		: NSLOCTEXT("BotanicusWater", "Tank", "Réserve d’eau");
-	if (LakeOrWell && LakeOrWell->IsLake() && EditingWaterHose.IsValid())
-	{
-		InteractionTargetWidget->SetContextStatus(NSLOCTEXT("BotanicusWater", "ConnectLake", "Clic droit pour raccorder le tuyau au lac"));
-		return true;
-	}
 	const bool bBucket = bHoldingContainer && Inventory->GetSelectedSlot().ItemKey == TEXT("WaterBucket");
 	if (LakeOrWell && LakeOrWell->IsMechanicalWell())
 	{
@@ -190,11 +269,6 @@ bool ABotanicusPlayerController::ShowWaterSourcePrompt(AActor* AimActor) const
 			: NSLOCTEXT("BotanicusWater", "FillCan", "POUR REMPLIR L’ARROSOIR"), Name, false);
 		return true;
 	}
-	if (Reserve && Reserve->UsesLakeWater() && !Reserve->HasLakeHose())
-	{
-		InteractionTargetWidget->SetContextStatus(NSLOCTEXT("BotanicusWater", "TakeHose", "Clic droit pour prendre le tuyau, puis rejoignez le lac"));
-		return true;
-	}
 	return false;
 }
 
@@ -221,22 +295,41 @@ void ABotanicusPlayerController::ServerFillContainerFromWaterSource_Implementati
 
 void ABotanicusPlayerController::ServerConnectWaterHose_Implementation(AActor* Source)
 {
-	if (!Source || AreRobotEmoteControlsLocked() || TraceWaterFixture() != Source)
+	APawn* PlayerPawn = GetPawn();
+	if (!PlayerPawn || AreRobotEmoteControlsLocked() || IsQuickBarInputBlocked() || ActiveComputerView.IsValid())
 		return;
 
-	if (auto* Reserve = Cast<ABotanicusWaterReserveActor>(Source); Reserve && Reserve->UsesLakeWater() && !Reserve->HasLakeHose())
+	if (auto* Held = GetHeldLakeHose())
 	{
-		ServerWaterHoseStation = Reserve;
-		return;
-	}
-	if (auto* Lake = Cast<ABotanicusWaterSource>(Source); Lake && Lake->IsLake() && ServerWaterHoseStation.IsValid())
-	{
-		if (ServerWaterHoseStation->ConnectToLake(*Lake))
+		if (!Source)
 		{
-			ClientMessage(NSLOCTEXT("BotanicusWater", "HoseConnected", "La réserve est maintenant alimentée par le lac.").ToString());
+			Held->ReleaseLakeHose(*PlayerPawn);
 			if (auto* Mode = GetWorld()->GetAuthGameMode<ABotanicusGameMode>())
 				Mode->ScheduleInventoryAutosave();
+			return;
 		}
-		ServerWaterHoseStation.Reset();
+
+		const auto* Lake = Cast<ABotanicusWaterSource>(Source);
+		FHitResult Hit;
+		if (!Lake || !Lake->IsLake() || TraceWaterFixture(&Hit) != Lake)
+			return;
+		if (!Held->ConnectToLake(*Lake, *PlayerPawn, Hit.ImpactPoint))
+		{
+			ClientMessage(NSLOCTEXT("BotanicusWater", "HoseCannotConnect", "Approchez-vous de la rive en gardant le tuyau dégagé.").ToString());
+			return;
+		}
+		ClientMessage(NSLOCTEXT("BotanicusWater", "HoseConnected", "La réserve est maintenant alimentée par le lac.").ToString());
 	}
+	else if (auto* Reserve = Cast<ABotanicusWaterReserveActor>(Source); Reserve && TraceLakeHoseOutlet() == Reserve)
+	{
+		if (!Reserve->TakeLakeHose(*PlayerPawn))
+			return;
+	}
+	else
+	{
+		return;
+	}
+
+	if (auto* Mode = GetWorld()->GetAuthGameMode<ABotanicusGameMode>())
+		Mode->ScheduleInventoryAutosave();
 }

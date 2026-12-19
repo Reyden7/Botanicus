@@ -15,6 +15,8 @@ class UNiagaraSystem;
 class ABotanicusJuiceRelay;
 class ABotanicusAudioRelay;
 class ABotanicusWateringCanActor;
+class ABotanicusCharacter;
+class UProceduralMeshComponent;
 class UMaterialInstanceDynamic;
 
 USTRUCT()
@@ -22,12 +24,14 @@ struct FBotanicusWaterJuice
 {
 	GENERATED_BODY()
 
-	UPROPERTY() TObjectPtr<UNiagaraComponent> Drops;
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Stream;
 	UPROPERTY() TObjectPtr<ABotanicusWateringCanActor> RemoteCan;
-	TWeakObjectPtr<AActor> LastHit;
 	bool bDesired=false;
-	double StopAt=0;
 	double NextSplash=0;
+	double BucketReleaseAt = -1.;
+	FVector BucketLaunch = FVector::ZeroVector;
+	bool bBucketImpactPlayed = false;
+	bool bBucketMesh = false;
 };
 USTRUCT()
 struct FBotanicusJuiceBurst
@@ -162,6 +166,8 @@ private:
     double NextSporeAt=0;
     void UpdateMotionParameters();
 	void ReconcileWater();
+	UProceduralMeshComponent* CreateWaterMesh(bool bBucket);
+	void UpdateBucketWater(FBotanicusWaterJuice& Visual, ABotanicusCharacter& Character, ABotanicusWateringCanActor* Can);
 	UPROPERTY(Transient) TObjectPtr<UBotanicusPlantMotionCatalog> MotionCatalog;
 	FVector CachedMotionParameters=FVector(-1,-1,-1);
 	uint32 LastLifecycleSequence=0;
@@ -172,7 +178,8 @@ private:
 	UNiagaraComponent* CreateEffect(UNiagaraSystem* System);
 	ABotanicusJuiceRelay* GetRelay();
 	FVector ListenerPosition() const;
-	UPROPERTY(Transient) TObjectPtr<UNiagaraSystem> WaterSystem;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> WaterStreamMaterial;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> WateringCanFlowMaterial;
 	UPROPERTY(Transient) TObjectPtr<UNiagaraSystem> BurstSystem;
 	UPROPERTY(Transient) TMap<TWeakObjectPtr<AActor>,FBotanicusWaterJuice> Water;
 	UPROPERTY(Transient) TArray<FBotanicusJuiceBurst> Bursts;

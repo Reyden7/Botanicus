@@ -6,6 +6,8 @@
 class ABotanicusPlayerController;
 class APlayerState;
 class UAudioComponent;
+class UMaterialInterface;
+class UProceduralMeshComponent;
 class USphereComponent;
 class UBotanicusQuickBarComponent;
 
@@ -70,6 +72,8 @@ private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USphereComponent> HookTarget;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USphereComponent> CrankTarget;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> SuspendedBucket;
+	UPROPERTY() TObjectPtr<UMaterialInterface> BucketWaterMaterial;
+	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> BucketWaterSurface;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UAudioComponent> SplashAudio;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UAudioComponent> CrankAudio;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> HookParts;

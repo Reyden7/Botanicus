@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Growing/BotanicusWateringCanActor.h"
+#include "Growing/BotanicusBucketSurface.h"
 #include "Presentation/BotanicusHeldItemComponent.h"
 #include "Audio/BotanicusAudioWorldSubsystem.h"
 #include "Growing/BotanicusWaterReserveActor.h"
@@ -15,6 +16,8 @@
 #include "ItemDataAsset.h"
 #include "ItemDataSubsystem.h"
 #include "TimerManager.h"
+#include "Materials/MaterialInterface.h"
+#include "UObject/ConstructorHelpers.h"
 #include "UObject/Package.h"
 #include "NiagaraComponent.h"
 #include "Visuals/BotanicusJuiceSettings.h"
@@ -28,6 +31,7 @@ ABotanicusWateringCanActor::ABotanicusWateringCanActor()
 		(FRotator(0, 180, 0).Quaternion().Inverse() * FRotator(-56.43, 148.97, -58.95).Quaternion()).Rotator());
 
 	PrimaryActorTick.bCanEverTick = false;
+	BucketWaterMaterial = BotanicusBucketSurface::LoadMaterial();
 	HeldVisualRoot = CreateDefaultSubobject<USceneComponent>(TEXT("HeldCanVisualRoot"));
 	HeldVisualRoot->SetupAttachment(SceneRoot);
 	Mesh->SetupAttachment(HeldVisualRoot);
@@ -88,6 +92,7 @@ void ABotanicusWateringCanActor::OnConstruction(const FTransform& Transform)
 void ABotanicusWateringCanActor::ApplyItemDefinition()
 {
     Super::ApplyItemDefinition();UpdatePresentationPose();QueueGroundSettling();
+    OnRep_WaterLevel();
 }
 void ABotanicusWateringCanActor::QueueGroundSettling()
 {
@@ -133,6 +138,7 @@ void ABotanicusWateringCanActor::ConfigureAsLocalPreview(bool bIsValid)
 {
     UpdatePresentationPose();
 	Super::ConfigureAsLocalPreview(bIsValid);
+	OnRep_WaterLevel();
 }
 
 bool ABotanicusWateringCanActor::TryPickUp(
@@ -229,6 +235,7 @@ bool ABotanicusWateringCanActor::ConsumeWater(float Amount)
 		return false;
 	}
 	WaterLevel = FMath::Clamp(WaterLevel - Amount, 0.0f, 1.0f);
+	OnRep_WaterLevel();
 	ForceNetUpdate();
 	return true;
 }
@@ -240,6 +247,7 @@ bool ABotanicusWateringCanActor::AddWater(float Amount)
 		return false;
 	}
 	WaterLevel = FMath::Clamp(WaterLevel + Amount, 0.0f, 1.0f);
+	OnRep_WaterLevel();
 	ForceNetUpdate();
 	return true;
 }
@@ -251,6 +259,7 @@ void ABotanicusWateringCanActor::Refill()
 		return;
 	}
 	WaterLevel = 1.0f;
+	OnRep_WaterLevel();
 	ForceNetUpdate();
 }
 
@@ -261,6 +270,7 @@ void ABotanicusWateringCanActor::RestoreWaterLevel(float InWaterLevel)
 		return;
 	}
 	WaterLevel = FMath::Clamp(InWaterLevel, 0.0f, 1.0f);
+	OnRep_WaterLevel();
 	ForceNetUpdate();
 }
 
@@ -301,6 +311,7 @@ void ABotanicusWateringCanActor::ApplyCarrierState()
 void ABotanicusWateringCanActor::BeginPlay()
 {
     Super::BeginPlay();UpdatePresentationPose();QueueGroundSettling();
+    OnRep_WaterLevel();
     bUseMeshNozzleFallback=WaterNozzle && WaterNozzle->GetRelativeLocation().IsNearlyZero();
     // Neutralise legacy Blueprint Niagara components; the single juice owner renders the replacement.
     TArray<UNiagaraComponent*> Legacy; GetComponents(Legacy);
@@ -311,8 +322,27 @@ void ABotanicusWateringCanActor::BeginPlay()
 }
 FVector ABotanicusWateringCanActor::GetJuiceNozzleLocation() const
 {
+    if (IsBucket() && Mesh && Mesh->GetStaticMesh())
+    {
+        const FBox Bounds = Mesh->GetStaticMesh()->GetBoundingBox();
+        return Mesh->GetComponentTransform().TransformPosition(FVector(Bounds.Max.X * .86, 0,
+            Bounds.Min.Z + Bounds.GetSize().Z * .64));
+    }
     if (bUseMeshNozzleFallback && Mesh) return Mesh->GetComponentTransform().TransformPosition(GetDefault<UBotanicusJuiceSettings>()->NozzleMeshLocalOffset);
     return WaterNozzle ? WaterNozzle->GetComponentLocation() : GetActorLocation();
+}
+
+FVector ABotanicusWateringCanActor::GetFlowNozzleOffset() const
+{
+    const bool bAuthoredNozzle = WaterNozzle && !WaterNozzle->GetRelativeLocation().IsNearlyZero();
+    const USceneComponent* Component = bAuthoredNozzle ? WaterNozzle.Get() : Mesh.Get();
+    FVector Offset = bAuthoredNozzle ? FVector::ZeroVector : GetDefault<UBotanicusJuiceSettings>()->NozzleMeshLocalOffset;
+    while (Component && Component != GetRootComponent())
+    {
+        Offset = Component->GetRelativeTransform().TransformPosition(Offset);
+        Component = Component->GetAttachParent();
+    }
+    return Offset;
 }
 
 FVector ABotanicusWateringCanActor::GetFillTargetLocation() const {return WateringCanFillTarget->GetComponentLocation();}

@@ -63,6 +63,8 @@ public:
     virtual bool IsAutomaticWateringMature(int32 Slot) const override {return IsMature(Slot);}
     virtual bool GetAutomaticWateringNeed(int32 Slot,float Ratio,FBotanicusAutomaticWateringNeed& Out) const override;
     virtual float ApplyAutomaticWater(int32 Slot,float Ratio,float AvailableUnits,bool bFirstPulse) override;
+    virtual int32 FindWaterImpactSlot(const FVector& SoilImpact) const override;
+    virtual void ApplyWaterImpact(int32 Slot, float WaterUnits, bool bCountWatering = true) override;
 	virtual FBotanicusCarnivoreState GetCarnivoreState(int32 Slot = 0) const override;
 	virtual float GetSatietyRatio(int32 Slot = 0) const override;
 	virtual float GetMobileCarnivoreGrowth(int32 Slot) const override;

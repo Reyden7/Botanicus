@@ -47,6 +47,8 @@ public:
     bool IsAutomaticWateringAllowed() const;
     bool GetAutomaticWateringNeed(int32 Slot,float Ratio,FBotanicusAutomaticWateringNeed& Out) const;
     float ApplyAutomaticWater(int32 Slot,float Ratio,float AvailableUnits,bool bFirstPulse);
+    int32 FindWaterImpactSlot(const FVector& SoilImpact) const;
+    void ApplyWaterImpact(int32 Slot, float WaterUnits);
 	ABotanicusIllegalPlanterActor();
 
 	virtual void BeginPlay() override;

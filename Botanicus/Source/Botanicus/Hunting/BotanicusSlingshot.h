@@ -134,6 +134,11 @@ private:
 	double StretchStartedAt = -1.;
 	void FadeStretchVoice();
 	void ApplyBodyMaterials();
+	void RefreshSightMesh();
+	UPROPERTY(Transient) TObjectPtr<UStaticMesh> OriginalBodyMesh;
+	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInterface>> OriginalBodyMaterials;
+	UPROPERTY() TObjectPtr<UStaticMesh> SightBodyMesh;
+	bool bOriginalBodyDisallowsNanite = false;
 	void DrawBand(float Pull);
 
 	UPROPERTY(VisibleAnywhere, Category="Slingshot|Prediction")

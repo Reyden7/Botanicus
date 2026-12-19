@@ -67,7 +67,8 @@ void UBotanicusRobotAnimInstance::UpdateHandTargets(const ABotanicusDeliveryParc
 			Alternate = Parcel->GetHandGripTransform(bLeft, true, *Carton);
 			ElbowDirection += bLeft ? Carton->LeftElbowOffset : Carton->RightElbowOffset;
 		}
-		UpdateCarryArm(Mesh, Grip, Alternate, bLeft, ElbowDirection,
+		const bool bKeepGrip = bLeft ? Held.bKeepLeftGrip : Held.bKeepRightGrip;
+		UpdateCarryArm(Mesh, Grip, Alternate, bLeft, bKeepGrip, ElbowDirection,
 			(bLeft ? LeftCarryWrist : RightCarryWrist).Quaternion(), Arm, Target, Elbow, Wrist, Weight, DeltaSeconds);
 		if (!Carton && Grip.IsSet())
 			Weight *= bLeft ? Held.LeftInfluence : Held.RightInfluence;
@@ -87,7 +88,7 @@ void UBotanicusRobotAnimInstance::UpdateHandTargets(const ABotanicusDeliveryParc
 }
 
 void UBotanicusRobotAnimInstance::UpdateCarryArm(const USkeletalMeshComponent& Mesh, const TOptional<FTransform>& Primary,
-	const TOptional<FTransform>& Alternate, bool bLeft, const FVector& ElbowDirection,
+	const TOptional<FTransform>& Alternate, bool bLeft, bool bKeepGrip, const FVector& ElbowDirection,
 	const FQuat& RestWrist, FCarryArm& Arm, FVector& Target, FVector& Elbow,
 	FRotator& Wrist, float& Weight, float DeltaSeconds)
 {
@@ -134,7 +135,7 @@ void UBotanicusRobotAnimInstance::UpdateCarryArm(const USkeletalMeshComponent& M
 	};
 
 	const FVector SidePosition = ComponentToWorld.InverseTransformPosition(Primary->GetLocation());
-	const float SideWeight = ContactWeight(SidePosition);
+	const float SideWeight = bKeepGrip ? 1.f : ContactWeight(SidePosition);
 	FVector UnderPosition = FVector::ZeroVector;
 	float UnderWeight = 0.f;
 	if (Alternate.IsSet())

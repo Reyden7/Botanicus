@@ -1057,7 +1057,7 @@ void ABotanicusPlantPotActor::BeginPrimaryUse(AActor* Interactor)
 		HarvestProgress = 1.0f;
 		UpdatePrimaryUse(0.0f);
 	}
-	else if (QuickBar->HasSelectedWateringCan())
+	else if (QuickBar->GetSelectedSlot().ItemKey == TEXT("WateringCan"))
 	{
 		if (QuickBar->GetSelectedWateringCanWaterLevel() <=
 			KINDA_SMALL_NUMBER)
@@ -1341,7 +1341,7 @@ bool ABotanicusPlantPotActor::UpdatePrimaryUse(float DeltaSeconds)
 
 	UBotanicusQuickBarComponent* QuickBar =
 		Character ? Character->GetQuickBarComponent() : nullptr;
-	if (!QuickBar || !QuickBar->HasSelectedWateringCan() ||
+	if (!QuickBar || QuickBar->GetSelectedSlot().ItemKey != TEXT("WateringCan") ||
 		QuickBar->GetSelectedWateringCanWaterLevel() <=
 			KINDA_SMALL_NUMBER)
 	{
@@ -1395,6 +1395,24 @@ bool ABotanicusPlantPotActor::UpdatePrimaryUse(float DeltaSeconds)
 		EndPrimaryUse(Character);
 	}
 	return true;
+}
+
+void ABotanicusPlantPotActor::ApplyWaterImpact(int32 Slot, float WaterUnits, bool bCountWatering)
+{
+	const auto* Definition = GetPlantDefinition();
+	if (!HasAuthority() || Slot != 0 || !HasSoil() || !Definition || bElementalDead
+		|| !IsPlantElementCompatible() || WaterUnits <= 0.f)
+		return;
+
+	const float Updated = FMath::Min(1.f, WaterLevel + WaterUnits * Definition->WaterAddedPerUse / .12f);
+	if (Updated <= WaterLevel)
+		return;
+
+	WaterLevel = Updated;
+	if (bCountWatering)
+		++WateringCount;
+	RefreshVisuals();
+	ForceNetUpdate();
 }
 
 void ABotanicusPlantPotActor::RestoreWateringCount(

@@ -197,6 +197,7 @@ public:
 	UFUNCTION(BlueprintPure, Category="Botanicus|Quick Bar")
 	int32 GetSelectedSlotIndex() const;
 	FName GetObservedEquippedItem() const { return ObservedEquippedItem; }
+	float GetObservedBucketWaterLevel() const { return ObservedBucketFill / 255.f; }
 
 	UFUNCTION(BlueprintPure, Category="Botanicus|Quick Bar")
 	FBotanicusQuickBarSlot GetSelectedSlot() const;
@@ -316,6 +317,9 @@ protected:
 private:
 	UPROPERTY(ReplicatedUsing=OnRep_ObservedEquippedItem)
 	FName ObservedEquippedItem = NAME_None;
+
+	UPROPERTY(ReplicatedUsing=OnRep_ObservedEquippedItem)
+	uint8 ObservedBucketFill = 0;
 
 	UFUNCTION()
 	void OnRep_ObservedEquippedItem();

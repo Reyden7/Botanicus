@@ -1,5 +1,7 @@
 #include "Hunting/BotanicusSlingshot.h"
 
+#include "BotanicusGameState.h"
+
 #include "Components/AudioComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SplineMeshComponent.h"
@@ -23,6 +25,9 @@ ABotanicusSlingshot::ABotanicusSlingshot()
 {
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Body(
 		TEXT("/Game/Botanicus/Carnivores/Hunting/Slignshot/lancePierre.lancePierre"));
+	static ConstructorHelpers::FObjectFinderOptional<UStaticMesh> SightBody(
+		TEXT("/Game/Botanicus/Carnivores/Hunting/Slignshot/v2/v2.v2"));
+	SightBodyMesh = SightBody.Get();
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Palette(
@@ -124,6 +129,13 @@ void ABotanicusSlingshot::BeginPlay()
 {
 	Super::BeginPlay();
 	ApplyBodyMaterials();
+	OriginalBodyMesh = Mesh->GetStaticMesh();
+	bOriginalBodyDisallowsNanite = Mesh->IsDisallowNanite();
+	for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)
+		OriginalBodyMaterials.Add(Mesh->GetMaterial(Slot));
+	if (auto* State = GetWorld()->GetGameState<ABotanicusGameState>())
+		State->OnVendorProgressionChanged.AddUObject(this, &ThisClass::RefreshSightMesh);
+	RefreshSightMesh();
 	RestPoint = BandPullPoint->GetRelativeLocation();
 	bRestPointInitialized = true;
 	DrawBand(RestPull);
@@ -167,6 +179,27 @@ void ABotanicusSlingshot::ApplyBodyMaterials()
 		if (auto* Mask = LoadObject<UMaterialInterface>(nullptr, MaskPath))
 			Mesh->SetMaterial(ElasticSlot, Mask);
 	}
+}
+
+void ABotanicusSlingshot::RefreshSightMesh()
+{
+	const auto* State = GetWorld()->GetGameState<ABotanicusGameState>();
+	const bool bHasSight = State && State->GetVendorLevel(EBotanicusUpgradeTrack::Hunting) >= 2 && SightBodyMesh;
+	UStaticMesh* Body = bHasSight ? SightBodyMesh.Get() : OriginalBodyMesh.Get();
+	if (!Body || Mesh->GetStaticMesh() == Body)
+		return;
+
+	// The sight adds a material slot. Clear the old per-slot overrides before switching.
+	Mesh->EmptyOverrideMaterials();
+	// The translucent sight needs the fallback mesh.
+	Mesh->bDisallowNanite = bHasSight || bOriginalBodyDisallowsNanite;
+	Mesh->SetStaticMesh(Body);
+	if (!bHasSight)
+	{
+		for (int32 Slot = 0; Slot < OriginalBodyMaterials.Num(); ++Slot)
+			Mesh->SetMaterial(Slot, OriginalBodyMaterials[Slot]);
+	}
+	ApplyBodyMaterials();
 }
 
 FVector ABotanicusSlingshot::GetPlacementBoxExtent() const
@@ -333,6 +366,8 @@ void ABotanicusSlingshot::HideTrajectory()
 void ABotanicusSlingshot::EndPlay(const EEndPlayReason::Type Reason)
 {
 	StopStretchSound();
+	if (auto* State = GetWorld()->GetGameState<ABotanicusGameState>())
+		State->OnVendorProgressionChanged.RemoveAll(this);
 	Super::EndPlay(Reason);
 }
 

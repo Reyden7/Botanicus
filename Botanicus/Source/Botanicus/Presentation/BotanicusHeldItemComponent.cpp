@@ -87,6 +87,9 @@ FBotanicusHeldItemPose UBotanicusHeldItemComponent::UpdateMount(float DeltaSecon
 	if (!Character || !Presentation || !VisualGeometry || ActiveSettings.Profile == EBotanicusHeldItemProfile::None)
 		return Pose;
 
+	if (auto* Bucket = Cast<ABotanicusWateringCanActor>(GetOwner()); Bucket && Bucket->IsBucket())
+		return Bucket->PresentCarriedBucket(*Character, *Presentation);
+
 	const auto* Book = Cast<ABotanicusBotanistBookActor>(GetOwner());
 	const float Reading = Book ? Book->GetReadingPoseWeight(Book->ReadingBlendIn, Book->ReadingBlendOut) : 0.f;
 	const float SecondHand = Book ? Book->GetReadingPoseWeight(Book->SecondHandBlendTime, Book->SecondHandBlendTime) : 0.f;

@@ -35,10 +35,11 @@ void UBotanicusQuickBarComponent::GetLifetimeReplicatedProps(
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
-	// Keep the inventory private. Observers receive only the selected item's identity.
+	// Keep the inventory private. Observers receive the active item and its public visual state.
 	DOREPLIFETIME_CONDITION(UBotanicusQuickBarComponent, Slots, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UBotanicusQuickBarComponent, SelectedSlotIndex, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UBotanicusQuickBarComponent, ObservedEquippedItem, COND_SkipOwner);
+	DOREPLIFETIME_CONDITION(UBotanicusQuickBarComponent, ObservedBucketFill, COND_SkipOwner);
 }
 
 TArray<FBotanicusQuickBarSlot> UBotanicusQuickBarComponent::GetSlots() const
@@ -831,9 +832,12 @@ void UBotanicusQuickBarComponent::BroadcastSelection()
 	if (GetOwner()->HasAuthority())
 	{
 		const FName ItemKey = Slot.IsEmpty() ? NAME_None : Slot.ItemKey;
-		if (ObservedEquippedItem != ItemKey)
+		const uint8 BucketFill = ItemKey == TEXT("WaterBucket")
+			? static_cast<uint8>(FMath::RoundToInt(GetSelectedWateringCanWaterLevel() * 255.f)) : 0;
+		if (ObservedEquippedItem != ItemKey || ObservedBucketFill != BucketFill)
 		{
 			ObservedEquippedItem = ItemKey;
+			ObservedBucketFill = BucketFill;
 			OnRep_ObservedEquippedItem();
 		}
 	}

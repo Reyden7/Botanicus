@@ -18,6 +18,15 @@ bool ABotanicusCharacter::IsUsingOrderComputer() const
 	return IsValid(OrderComputer);
 }
 
+void ABotanicusCharacter::StartBucketPour(const FBotanicusBucketPour& Pour)
+{
+	if (HasAuthority())
+	{
+		BucketPour = Pour;
+		ForceNetUpdate();
+	}
+}
+
 double ABotanicusCharacter::GetRobotActionTime() const
 {
 	const AGameStateBase* State = GetWorld()->GetGameState();

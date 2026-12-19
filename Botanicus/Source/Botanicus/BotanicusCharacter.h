@@ -7,6 +7,7 @@
 #include "GameFramework/Character.h"
 #include "Logging/LogMacros.h"
 #include "Presentation/BotanicusHeldItemProfile.h"
+#include "Presentation/BotanicusBucketPour.h"
 #include "Presentation/BotanicusRobotInteraction.h"
 #include "Engine/NetSerialization.h"
 #include "BotanicusCharacter.generated.h"
@@ -28,6 +29,7 @@ class ABotanicusDeliveryParcelActor;
 class ABotanicusComputerActor;
 class ABotanicusPlaceableItemActor;
 class UBotanicusHeldItemComponent;
+class ABotanicusWaterReserveActor;
 class ABotanicusDeliveryOrderPaper;
 struct FInputActionValue;
 
@@ -297,10 +299,14 @@ public:
 	void InterruptLocalRobotEmote();
 	void RequestRobotEmote(FName EmoteId);
 	FBotanicusHeldItemPose UpdateHeldItemPose(float DeltaSeconds, const FBotanicusRobotToolMotion& Motion = {}, bool bSuppressHeldItem = false);
+	void SetPresentedLakeHose(ABotanicusWaterReserveActor* Reserve, bool bHeld);
+	ABotanicusWaterReserveActor* GetPresentedLakeHose() const;
 	ABotanicusComputerActor* GetOrderComputer() const { return OrderComputer; }
 	void SetOrderComputer(ABotanicusComputerActor* Computer);
 	bool IsUsingOrderComputer() const;
 	double GetRobotActionTime() const;
+	const FBotanicusBucketPour& GetBucketPour() const { return BucketPour; }
+	void StartBucketPour(const FBotanicusBucketPour& Pour);
 	FName GetRobotActionItemKey() const;
 	void PlayRobotAction(EBotanicusRobotAction Action, const FVector& Target, FName ItemKey = NAME_None);
 	void ReceiveRobotAction(EBotanicusRobotAction Action, const FVector& Target, double StartedAt, FName ItemKey);
@@ -457,7 +463,9 @@ private:
 	void OnRep_EmoteState(const FBotanicusEmoteState& PreviousState);
 	TMap<EBotanicusRobotAction, FBotanicusRobotActionCue> ActiveRobotActions;
 	FBotanicusRobotActionCue PendingRobotAction;
+	UPROPERTY(Replicated) FBotanicusBucketPour BucketPour;
 	TArray<TWeakObjectPtr<UBotanicusHeldItemComponent>> HeldItemSources;
+	TWeakObjectPtr<ABotanicusWaterReserveActor> PresentedLakeHose;
 	TWeakObjectPtr<ABotanicusPlaceableItemActor> ObservedQuickBarItem;
 	TWeakObjectPtr<ABotanicusDeliveryParcelActor> CarriedParcelForAnimation;
 	TWeakObjectPtr<ABotanicusDeliveryOrderPaper> ReadingDeliveryPaper;

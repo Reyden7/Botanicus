@@ -709,7 +709,7 @@ void ABotanicusMultiPlantPotActor::BeginPrimaryUse(
         UpdateActiveUse(0);
 		return;
 	}
-	if (QuickBar->HasSelectedWateringCan())
+	if (QuickBar->GetSelectedSlot().ItemKey == TEXT("WateringCan"))
 	{
 		if (QuickBar->GetSelectedWateringCanWaterLevel() <=
 			KINDA_SMALL_NUMBER)
@@ -799,7 +799,7 @@ bool ABotanicusMultiPlantPotActor::UpdateActiveUse(
 	{
 		UBotanicusQuickBarComponent* QuickBar =
 			Character ? Character->GetQuickBarComponent() : nullptr;
-		if (!QuickBar || !QuickBar->HasSelectedWateringCan() ||
+		if (!QuickBar || QuickBar->GetSelectedSlot().ItemKey != TEXT("WateringCan") ||
 			QuickBar->GetSelectedWateringCanWaterLevel() <=
 				KINDA_SMALL_NUMBER)
 		{
@@ -1565,6 +1565,34 @@ float ABotanicusMultiPlantPotActor::ApplyAutomaticWater(int32 Index,float Ratio,
     auto& S=PlantSlots[Index];const float Added=FMath::Min(FMath::Max(0.f,N.Target-S.WaterLevel),AvailableUnits/N.UnitsPerMoisture);
     if(Added<=0)return 0;S.WaterLevel=FMath::Min(N.Maximum,S.WaterLevel+Added);if(bFirstPulse)++S.WateringCount;
     RefreshVisuals();ForceNetUpdate();return Added*N.UnitsPerMoisture;
+}
+
+int32 ABotanicusMultiPlantPotActor::FindWaterImpactSlot(const FVector& SoilImpact) const
+{
+    const BotanicusPlanterSoil::FPlantLayout Layout(GetPlanterSoilExtent(), GetPlantCapacity(), PlantEdgeMargin);
+    return Layout.ResolveSlot(GetActorTransform().InverseTransformPosition(SoilImpact));
+}
+
+void ABotanicusMultiPlantPotActor::ApplyWaterImpact(int32 Slot, float WaterUnits, bool bCountWatering)
+{
+	if (!HasAuthority() || !PlantSlots.IsValidIndex(Slot) || !IsSlotSoilFull(Slot)
+		|| IsCarnivoreReserved(Slot) || WaterUnits <= 0.f)
+		return;
+
+	auto& Plant = PlantSlots[Slot];
+	const auto* Definition = FindPlant(Plant.PlantKey);
+	if (!Definition || Plant.bElementalDead
+		|| (GetPotElement() != EBotanicusPlantElement::Normal && Definition->Element != GetPotElement()))
+		return;
+	const float Updated = FMath::Min(1.f, Plant.WaterLevel + WaterUnits * Definition->WaterAddedPerUse / .12f);
+	if (Updated <= Plant.WaterLevel)
+		return;
+
+	Plant.WaterLevel = Updated;
+	if (bCountWatering)
+		++Plant.WateringCount;
+	RefreshVisuals();
+	ForceNetUpdate();
 }
 
 bool ABotanicusMultiPlantPotActor::ResolveHarvestTool(const AActor* Interactor,FName& OutTool,int32& OutSlot) const

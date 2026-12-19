@@ -23,6 +23,7 @@ class BOTANICUS_API ABotanicusPotSoilVisualActor : public AActor
 public:
 	ABotanicusPotSoilVisualActor();
 	FVector GetSurfaceCentre() const;
+	bool IntersectSurface(const FVector& Start, const FVector& End, double& Fraction) const;
 
 	void ConfigureSoilShape(
 		const FVector2D& BottomRadii,

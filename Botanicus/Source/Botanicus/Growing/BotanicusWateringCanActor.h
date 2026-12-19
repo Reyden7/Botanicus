@@ -9,6 +9,9 @@
 class ABotanicusCharacter;
 class ABotanicusWaterReserveActor;
 class USceneComponent;
+class UBotanicusHuntingArmsComponent;
+class UProceduralMeshComponent;
+class UMaterialInterface;
 struct FBotanicusItemDefinition;
 
 /** Replicated physical watering can that must stay in a player's hand to water. */
@@ -31,6 +34,16 @@ public:
     void SetRefillStation(ABotanicusWaterReserveActor* Station);
     UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Category="Botanicus|Water") TObjectPtr<USceneComponent> WateringCanFillTarget;
 	FVector GetJuiceNozzleLocation() const;
+	FVector GetFlowNozzleOffset() const;
+
+	/** Horizontal reach measured from the spout at a full pour, in metres. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Arrosage|Jet",
+		meta=(DisplayName="Portée maximale du jet incliné", ClampMin="0.1", Units="m"))
+	float WateringCanMaxReachMeters = 1.5f;
+
+	bool IsBucket() const { return GetItemKey() == TEXT("WaterBucket"); }
+	FBotanicusHeldItemPose PresentCarriedBucket(const ABotanicusCharacter& Character, USceneComponent& Mount);
+	void PresentBucketInView(const ABotanicusCharacter& Character, const FVector& Camera, const FRotator& View);
 	virtual void EquipForRobot(ABotanicusCharacter* Carrier, EBotanicusHeldItemSource Source,
 		const FBotanicusHeldItemSettings& Catalogue = {}) override;
 
@@ -74,6 +87,25 @@ public:
 protected:
     virtual void ApplyItemDefinition() override;
 private:
+    FVector GetBucketMeshGrip() const;
+    FVector GetBucketSideGrip(bool bLeft, float Tilt) const;
+    FTransform GetBucketMountAtGrip(const USceneComponent& Mount, const FVector& Grip,
+        const FVector& MeshGrip, const FQuat& Rotation) const;
+    struct FBucketViewHand
+    {
+        int32 Upper = INDEX_NONE;
+        int32 Forearm = INDEX_NONE;
+        int32 Hand = INDEX_NONE;
+        FVector PalmOffset = FVector::ZeroVector;
+        FVector PalmNormal = FVector::ZeroVector;
+        FQuat PalmBasis = FQuat::Identity;
+    };
+    void CreateBucketViewArms();
+    FVector PoseBucketViewHand(const FBucketViewHand& Arm, bool bLeft, const FVector& PalmTarget, float Tilt);
+    UPROPERTY(Transient) TObjectPtr<UBotanicusHuntingArmsComponent> BucketViewArm;
+    TArray<FTransform> BucketViewReference;
+    FBucketViewHand BucketViewLeft;
+    FBucketViewHand BucketViewRight;
     void UpdatePresentationPose();
     void QueueGroundSettling();
     void SettleAfterSpawn();
@@ -88,7 +120,14 @@ private:
 	UPROPERTY(ReplicatedUsing=OnRep_Carrier)
 	TObjectPtr<ABotanicusCharacter> Carrier;
 
-	UPROPERTY(Replicated)
+	UFUNCTION() void OnRep_WaterLevel();
+	void UpdateBucketWaterSurface(float Fill);
+	void UpdateHeldBucketWater(const ABotanicusCharacter& Character);
+	UPROPERTY() TObjectPtr<UMaterialInterface> BucketWaterMaterial;
+	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> BucketWaterSurface;
+	float DisplayedBucketWater = -1.f;
+
+	UPROPERTY(ReplicatedUsing=OnRep_WaterLevel)
 	float WaterLevel = 1.0f;
 
 };

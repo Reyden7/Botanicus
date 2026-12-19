@@ -1,7 +1,13 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "Engine/NetSerialization.h"
 #include "Delivery/BotanicusPlaceableItemActor.h"
 #include "BotanicusWaterReserveActor.generated.h"
+class APawn;
+class ABotanicusCharacter;
+class UInstancedStaticMeshComponent;
+class UProceduralMeshComponent;
+class UBotanicusHuntingArmsComponent;
 class ABotanicusWateringCanActor;
 class ABotanicusWaterSource;
 class ABotanicusPlayerController;
@@ -24,7 +30,24 @@ struct FBotanicusRefillStationState
     UPROPERTY() double FaucetStartedAt = 0.0;
     UPROPERTY() float FaucetStartPosition = 0.f;
 };
-/** Existing unlimited water supply, operated through a single placed-can slot. */
+USTRUCT()
+struct FBotanicusLakeHose
+{
+    GENERATED_BODY()
+
+    UPROPERTY() TArray<FVector_NetQuantize10> Points;
+    UPROPERTY() TArray<FVector_NetQuantize10> Tail;
+    UPROPERTY() TArray<uint8> ConnectedBends;
+    UPROPERTY() TObjectPtr<APawn> Holder;
+    UPROPERTY() bool bConnected = false;
+    UPROPERTY() bool bBlocked = false;
+    UPROPERTY() double FlowStartedAt = -1.0;
+    UPROPERTY() double DroppedAt = -1.0;
+    UPROPERTY() FVector_NetQuantize10 DropRear = FVector::ZeroVector;
+    UPROPERTY() FVector_NetQuantizeNormal DropAxis = FVector::ForwardVector;
+};
+
+/** Existing water supply, operated through a single placed-can slot. */
 UCLASS()
 class BOTANICUS_API ABotanicusWaterReserveActor : public ABotanicusPlaceableItemActor
 {
@@ -37,6 +60,7 @@ public:
     UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Category="Reservoir") TObjectPtr<UBotanicusReservoirVisualComponent> ReservoirVisual;
     virtual void OnConstruction(const FTransform& Transform) override;
     virtual void BeginPlay() override;
+    virtual void Tick(float DeltaSeconds) override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
     virtual void ConfigureAsLocalPreview(bool bIsValid) override;
@@ -51,12 +75,23 @@ public:
     FVector GetDockGroundLocation() const;
     bool IsRealStation() const;
     bool UsesLakeWater() const { return GetItemKey() == TEXT("LakeWaterReserve"); }
-    bool HasLakeHose() const { return bLakeHose; }
+    bool HasLakeHose() const { return Hose.bConnected; }
+    bool IsLakeHoseHeld() const { return Hose.Holder != nullptr; }
+    bool IsLakeHoseHeldBy(const APawn& Pawn) const { return Hose.Holder.Get() == &Pawn; }
+    bool IsLakeHoseBlocked() const { return Hose.bBlocked; }
     float GetStoredWater() const { return StoredWater; }
-    FVector GetLakeHoseEnd() const { return LakeHoseEnd; }
-    void RestoreSupply(float Water, bool bConnected, const FVector& HoseEnd);
-    bool ConnectToLake(const ABotanicusWaterSource& Lake);
+    FVector GetSupplyConnectionLocation() const;
+    bool HasLooseLakeHose() const { return !Hose.bConnected && !Hose.Holder && Hose.Points.Num() > 1; }
+    FVector GetLakeHosePickupLocation() const;
+    FTransform GetLakeHoseHandGrip(const APawn& Holder) const;
+    TArray<FVector> GetSavedHoseRoute() const;
+    void RestoreSupply(float Water, bool bConnected, const FVector& OldEnd, const TArray<FVector>& SavedRoute);
+    bool TakeLakeHose(APawn& Holder);
+    void ReleaseLakeHose(const APawn& Holder);
+    bool ConnectToLake(const ABotanicusWaterSource& Lake, APawn& Holder, const FVector& LakeHit);
     float WithdrawStoredWater(float Requested);
+    UPROPERTY(EditAnywhere, Category="Refill|Lake", meta=(ClampMin="100", ClampMax="25000", Units="cm"))
+    float MaxLakeHoseLength = 20000.f;
     UPROPERTY(EditAnywhere,Category="Refill|Zone") FVector ZoneOffset=FVector(95,0,0);
     /** cuve_d_eau calibration: XY in mesh space, Z clearance above its bottom. */
     UPROPERTY(EditAnywhere,Category="Refill|Zone") FVector FillZoneLocalOffset=FVector(0,105,0);
@@ -69,17 +104,56 @@ public:
 private:
     UFUNCTION() void OnRep_Station();
     UFUNCTION() void UpdateSupplyVisual();
-    UPROPERTY(ReplicatedUsing=UpdateSupplyVisual) float StoredWater = 4.f;
-    UPROPERTY(ReplicatedUsing=UpdateSupplyVisual) bool bLakeHose = false;
-    UPROPERTY(ReplicatedUsing=UpdateSupplyVisual) FVector LakeHoseEnd = FVector::ZeroVector;
-    UPROPERTY() TObjectPtr<UStaticMeshComponent> SupplyHose;
+    static constexpr float WaterCapacity = 4.f;
+    UPROPERTY(ReplicatedUsing=UpdateSupplyVisual) float StoredWater = WaterCapacity;
+    UPROPERTY(ReplicatedUsing=UpdateSupplyHose) FBotanicusLakeHose Hose;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> SupplyHose;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> SupplyHoseJoints;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> SupplyHoseCollar;
-    void UpdateSupplyHose();
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> LakeFlowMesh;
+    UPROPERTY() TObjectPtr<UAudioComponent> LakePulseAudio;
+    TArray<FVector> RoundedLakeRoute;
+    TArray<FVector> LooseHoseGuides;
+    TArray<uint8> LooseHoseBends;
+    TArray<float> LakeFlowDistances;
+    double LakeFlowEpoch = -1.0;
+    int32 LastLakePulse = INDEX_NONE;
+    int32 DeliveredLakePulses = 0;
+    int32 VisibleLakePulses = 0;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> HoseNozzle;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> HoseNozzleLead;
+    FVector HoseDropVisualRear = FVector::ZeroVector;
+    FVector HoseDropVisualAxis = FVector::ForwardVector;
+    TWeakObjectPtr<APawn> VisualHoseHolder;
+    double PresentedHoseDropAt = -1.0;
+    float HoseTension = 0.f;
+    bool bAnimatingHoseDrop = false;
+    UPROPERTY() TObjectPtr<USkeletalMesh> HoseArmsMesh;
+    UPROPERTY(Transient) TObjectPtr<UBotanicusHuntingArmsComponent> LocalHoseArm;
+    FVector LocalHosePalm = FVector::ZeroVector;
+    TWeakObjectPtr<ABotanicusCharacter> PresentedHoseHolder;
+    FTimerHandle HoseTimer;
+    UFUNCTION() void UpdateSupplyHose();
+    void BuildLooseHoseRoute(TArray<FVector>& Route);
+    void RefreshLakeFlowRoute();
+    void SetLakeFlowStart(double StartedAt);
+    void UpdateLakeFlow();
+    FVector SampleLakeFlowRoute(float Distance) const;
+    void DrawLakeFlowPulse(int32 Section, float Center, float Length);
+    void UpdateHoseDeployment(bool bTakingHose = false);
+    void DropLakeHose();
+    void ResetLakeHose();
+    void UpdateHoseEndVisual(float DeltaSeconds = 0.f);
+    void UpdateDroppedHoseVisual();
+    FVector DrawHoseLead(const FVector& Anchor, const FVector& Tip, float Sag, const APawn* IgnoredHolder);
+    void UpdateHoseHolderPresentation();
+    void CreateLocalHoseArm(ABotanicusCharacter& Holder);
+    void DestroyLocalHoseArm();
+    FVector GetSupplyHoseJoint() const;
     void SupplyTransformUpdated(USceneComponent* Component,EUpdateTransformFlags Flags,ETeleportType Teleport);
     UPROPERTY() TObjectPtr<USkeletalMesh> LakeTankMesh;
     UPROPERTY() TObjectPtr<UMaterialInterface> LakeShellMaterial;
     UPROPERTY() TObjectPtr<UAnimSequence> LakeFaucetAnimation;
-    FVector GetSupplyConnectionLocation() const;
     double GetFaucetServerTime() const;
     float GetFaucetAnimationPosition(double Now) const;
     bool IsFaucetReadyToFlow() const;

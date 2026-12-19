@@ -195,6 +195,7 @@ void ABotanicusCharacter::GetLifetimeReplicatedProps(
 	DOREPLIFETIME_CONDITION(ABotanicusCharacter, SlingshotRelease, COND_SkipOwner);
 	DOREPLIFETIME(ABotanicusCharacter, OrderComputer);
 	DOREPLIFETIME(ABotanicusCharacter, EmoteState);
+	DOREPLIFETIME(ABotanicusCharacter, BucketPour);
 	DOREPLIFETIME_CONDITION(ABotanicusCharacter, bHeadFlashlightOn, COND_SkipOwner);
 	DOREPLIFETIME_CONDITION(ABotanicusCharacter, FlashlightYawOverride, COND_SkipOwner);
 	DOREPLIFETIME(

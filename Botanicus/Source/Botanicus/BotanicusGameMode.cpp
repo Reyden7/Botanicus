@@ -1070,7 +1070,9 @@ bool ABotanicusGameMode::BotanicusSaveNow()
 		{
 			SavedItem.ReserveStoredWater = Reserve->GetStoredWater();
 			SavedItem.bReserveLakeHose = Reserve->HasLakeHose();
-			SavedItem.ReserveHoseEnd = Reserve->GetLakeHoseEnd();
+			SavedItem.ReserveHoseRoute = Reserve->GetSavedHoseRoute();
+			if (!SavedItem.ReserveHoseRoute.IsEmpty())
+				SavedItem.ReserveHoseEnd = SavedItem.ReserveHoseRoute.Last();
 		}
 		else if (const auto* Well = Cast<ABotanicusWaterSource>(*ItemIt))
 		{
@@ -1857,7 +1859,8 @@ void ABotanicusGameMode::RestoreWorldState()
             else if(auto* Shelf=Cast<ABotanicusSalesShelfActor>(PlacedItem))Shelf->RestoreSlots(SavedItem.SalesShelfSlots);
 			else if (auto* Reserve = Cast<ABotanicusWaterReserveActor>(PlacedItem))
 			{
-				Reserve->RestoreSupply(SavedItem.ReserveStoredWater, SavedItem.bReserveLakeHose, SavedItem.ReserveHoseEnd);
+				Reserve->RestoreSupply(SavedItem.ReserveStoredWater, SavedItem.bReserveLakeHose,
+					SavedItem.ReserveHoseEnd, SavedItem.ReserveHoseRoute);
 			}
 			else if (auto* Well = Cast<ABotanicusWaterSource>(PlacedItem))
 			{

@@ -403,7 +403,7 @@ private:
 	};
 
 	void UpdateCarryArm(const USkeletalMeshComponent& Mesh, const TOptional<FTransform>& Grip,
-		const TOptional<FTransform>& AlternateGrip, bool bLeft, const FVector& ElbowDirection,
+		const TOptional<FTransform>& AlternateGrip, bool bLeft, bool bKeepGrip, const FVector& ElbowDirection,
 		const FQuat& RestWrist, FCarryArm& Arm, FVector& Target, FVector& Elbow,
 		FRotator& Wrist, float& Weight, float DeltaSeconds);
 

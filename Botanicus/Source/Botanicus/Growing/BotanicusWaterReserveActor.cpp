@@ -1,4 +1,5 @@
 #include "Growing/BotanicusWaterReserveActor.h"
+#include "BotanicusCharacter.h"
 #include "Visuals/BotanicusReservoirVisualComponent.h"
 #include "Growing/BotanicusWateringCanActor.h"
 #include "Growing/BotanicusWaterSource.h"
@@ -11,6 +12,7 @@
 #include "Visuals/BotanicusPlacementJuiceSettings.h"
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Components/AudioComponent.h"
@@ -21,6 +23,9 @@
 #include "EngineUtils.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "NiagaraComponent.h"
+#include "ProceduralMeshComponent.h"
+#include "Sound/SoundAttenuation.h"
+#include "Sound/SoundWave.h"
 #include "Net/UnrealNetwork.h"
 #include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
@@ -28,7 +33,6 @@
 namespace
 {
 constexpr float LakeTankScale = .24f;
-constexpr float LakeInflowPerSecond = .0125f;
 const FVector LakeTankOffset(0, 0, -37.95);
 const FVector LakeSpout(0, 292, 232);
 const FVector LakeFaucetHandle(0, 246, 278);
@@ -39,6 +43,7 @@ const FBox LakeTankInterior(FVector(-174, -174, 13), FVector(174, 174, 770));
 
 ABotanicusWaterReserveActor::ABotanicusWaterReserveActor()
 {
+    PrimaryActorTick.TickGroup = TG_PostUpdateWork;
     static ConstructorHelpers::FObjectFinderOptional<USkeletalMesh> LakeTank(
         TEXT("/Game/Botanicus/Items/itemsMesh/petiteReserve/petiteReserveRig.petiteReserveRig"));
     static ConstructorHelpers::FObjectFinderOptional<UAnimSequence> FaucetSequence(
@@ -47,6 +52,11 @@ ABotanicusWaterReserveActor::ABotanicusWaterReserveActor()
         TEXT("/Game/Botanicus/Items/itemsMesh/petiteReserve/tuyaux.tuyaux"));
     static ConstructorHelpers::FObjectFinderOptional<UMaterialInterface> LakePlastic(
         TEXT("/Game/Botanicus/Items/itemsMesh/petiteReserve/MI_PetiteReserve_Plastique.MI_PetiteReserve_Plastique"));
+    static ConstructorHelpers::FObjectFinderOptional<UMaterialInterface> HoseCoupling(
+        TEXT("/Game/Botanicus/Items/itemsMesh/petiteReserve/metal.metal"));
+    static ConstructorHelpers::FObjectFinderOptional<USkeletalMesh> HoseArms(
+        TEXT("/Game/Botanicus/Carnivores/Hunting/SK_Robot_HuntingArms.SK_Robot_HuntingArms"));
+    HoseArmsMesh = HoseArms.Get();
     LakeTankMesh = LakeTank.Get();
     LakeShellMaterial = LakePlastic.Get();
     LakeFaucetAnimation = FaucetSequence.Get();
@@ -71,16 +81,55 @@ ABotanicusWaterReserveActor::ABotanicusWaterReserveActor()
     };
     ZoneFloor=Visual(TEXT("Refill Area"),Plane.Object);
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-    SupplyHose=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Lake Supply Hose"));
-    SupplyHoseCollar=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Lake Hose Connector"));
-    for (auto* Segment : {SupplyHose.Get(), SupplyHoseCollar.Get()})
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+    SupplyHose = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Lake Hose Segments"));
+    SupplyHoseJoints = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Lake Hose Joints"));
+    SupplyHoseCollar = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Lake Hose Connector"));
+    HoseNozzle = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Lake Hose Hand Nozzle"));
+    HoseNozzleLead = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Lake Hose Flexible Lead"));
+    for (UStaticMeshComponent* Segment : {static_cast<UStaticMeshComponent*>(SupplyHose.Get()),
+        static_cast<UStaticMeshComponent*>(SupplyHoseJoints.Get()), SupplyHoseCollar.Get(),
+        HoseNozzle.Get(), static_cast<UStaticMeshComponent*>(HoseNozzleLead.Get())})
     {
         Segment->SetupAttachment(SceneRoot);
-        Segment->SetStaticMesh(Cylinder.Object);
+        Segment->SetStaticMesh(Segment == SupplyHoseJoints ? Sphere.Object : Cylinder.Object);
         Segment->SetMaterial(0, HoseMaterial.Get());
+        Segment->ComponentTags.Add(TEXT("BotanicusInteractionHighlightExclude"));
+        Segment->SetCanEverAffectNavigation(false);
         Segment->SetAbsolute(true, true, true);
         Segment->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        Segment->SetVisibility(false);
+        Segment->SetVisibility(Segment == SupplyHose || Segment == SupplyHoseJoints);
+    }
+    LakeFlowMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Lake Hose Flow"));
+    LakeFlowMesh->SetupAttachment(SceneRoot);
+    LakeFlowMesh->SetAbsolute(true, true, true);
+    LakeFlowMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    LakeFlowMesh->SetCanEverAffectNavigation(false);
+    LakeFlowMesh->ComponentTags.Add(TEXT("BotanicusInteractionHighlightExclude"));
+
+    static ConstructorHelpers::FObjectFinderOptional<USoundWave> LakeGlug(
+        TEXT("/Game/Botanicus/Audio/Sounds/SW_LakeHoseGlug.SW_LakeHoseGlug"));
+    static ConstructorHelpers::FObjectFinderOptional<USoundAttenuation> LakeGlugAttenuation(
+        TEXT("/Game/Botanicus/Audio/Settings/ATT_ReserveRefill.ATT_ReserveRefill"));
+    LakePulseAudio = CreateDefaultSubobject<UAudioComponent>(TEXT("Lake Hose Glug"));
+    LakePulseAudio->SetupAttachment(SceneRoot);
+    LakePulseAudio->SetAbsolute(true, true, true);
+    LakePulseAudio->bAutoActivate = false;
+    LakePulseAudio->SetSound(LakeGlug.Get());
+    LakePulseAudio->SetAttenuationSettings(LakeGlugAttenuation.Get());
+
+    for (int32 Index = 0; Index < 2; ++Index)
+    {
+        auto* Ring = CreateDefaultSubobject<UStaticMeshComponent>(Index == 0 ? TEXT("Hose Rear Ferrule") : TEXT("Hose Front Ferrule"));
+        Ring->SetupAttachment(HoseNozzle);
+        Ring->SetStaticMesh(Cylinder.Object);
+        Ring->SetMaterial(0, HoseCoupling.Get());
+        Ring->SetRelativeLocation(FVector(0, 0, Index == 0 ? -35 : 35));
+        Ring->SetRelativeScale3D(FVector(1.19, 1.19, 0.18));
+        Ring->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Ring->SetCanEverAffectNavigation(false);
+        Ring->ComponentTags.Add(TEXT("BotanicusInteractionHighlightExclude"));
+        Ring->SetVisibility(false);
     }
     for(int32 I=0;I<4;++I)ZoneBorder.Add(Visual(*FString::Printf(TEXT("Refill Border %d"),I),Cube.Object));
     Stream=CreateDefaultSubobject<UNiagaraComponent>(TEXT("Refill Stream"));Stream->SetupAttachment(FaucetOutlet);
@@ -163,9 +212,10 @@ void ABotanicusWaterReserveActor::ApplyItemDefinition()
     if (HasAuthority() && IsRealStation() && !bSupplyInitialized && !GetItemKey().IsNone())
     {
         bSupplyInitialized = true;
-        StoredWater = UsesLakeWater() ? 0.f : 4.f;
+        StoredWater = UsesLakeWater() ? 0.f : WaterCapacity;
     }
     UpdateSupplyVisual();
+    UpdateSupplyHose();
 }
 void ABotanicusWaterReserveActor::OnConstruction(const FTransform& Transform){Super::OnConstruction(Transform);BuildZone();}
 bool ABotanicusWaterReserveActor::IsRealStation() const
@@ -175,8 +225,7 @@ bool ABotanicusWaterReserveActor::IsRealStation() const
 void ABotanicusWaterReserveActor::BeginPlay()
 {
     Super::BeginPlay();BuildZone();if(!IsRealStation())return;
-    if (GetNetMode() != NM_DedicatedServer)
-        SceneRoot->TransformUpdated.AddUObject(this, &ThisClass::SupplyTransformUpdated);
+    SceneRoot->TransformUpdated.AddUObject(this, &ThisClass::SupplyTransformUpdated);
     if(GetNetMode()!=NM_DedicatedServer)
     {
         const auto* S=GetDefault<UBotanicusJuiceSettings>();Stream->SetAsset(S->WaterSystem.LoadSynchronous());Splash->SetAsset(S->BurstSystem.LoadSynchronous());
@@ -292,11 +341,11 @@ void ABotanicusWaterReserveActor::UpdateStation()
         const double Now=GetWorld()->GetTimeSeconds();const float Delta=FMath::Clamp(float(Now-LastTransferTime),0.f,.15f);LastTransferTime=Now;
         if (State.bOpen && StoredWater <= KINDA_SMALL_NUMBER)
             SetOpen(false);
-        const float OldWater = StoredWater;
-        const float Inflow = UsesLakeWater() ? (bLakeHose ? LakeInflowPerSecond : 0.f) : .6f;
-        StoredWater = FMath::Min(4.f, StoredWater + Delta * Inflow);
-        if (!FMath::IsNearlyEqual(OldWater, StoredWater))
+        if (!UsesLakeWater() && StoredWater < WaterCapacity)
+        {
+            StoredWater = FMath::Min(WaterCapacity, StoredWater + Delta * .6f);
             UpdateSupplyVisual();
+        }
         if(State.Can && !ContainsCan(State.Can))ReleaseCan(State.Can);
         if(!State.Can)
         {
@@ -320,30 +369,6 @@ void ABotanicusWaterReserveActor::UpdateStation()
     }
     UpdateCosmetics();
 }
-void ABotanicusWaterReserveActor::RestoreSupply(float Water, bool bConnected, const FVector& HoseEnd)
-{
-    StoredWater = FMath::Clamp(Water, 0.f, 4.f);
-    bLakeHose = UsesLakeWater() && bConnected;
-    LakeHoseEnd = HoseEnd;
-    bSupplyInitialized = true;
-    UpdateSupplyVisual();
-}
-
-bool ABotanicusWaterReserveActor::ConnectToLake(const ABotanicusWaterSource& Lake)
-{
-    if (!HasAuthority() || !IsRealStation() || !UsesLakeWater() || bLakeHose || !Lake.IsLake())
-        return false;
-    FVector Center, Extent;
-    Lake.GetActorBounds(true, Center, Extent);
-    const FVector Direction = (GetSupplyConnectionLocation() - Center).GetSafeNormal2D();
-    LakeHoseEnd = Center + Direction * (FMath::Min(Extent.X, Extent.Y) * .85);
-    LakeHoseEnd.Z = Center.Z + Extent.Z;
-    bLakeHose = true;
-    UpdateSupplyVisual();
-    ForceNetUpdate();
-    return true;
-}
-
 float ABotanicusWaterReserveActor::WithdrawStoredWater(float Requested)
 {
     if (!HasAuthority() || !IsRealStation())
@@ -357,35 +382,7 @@ float ABotanicusWaterReserveActor::WithdrawStoredWater(float Requested)
 void ABotanicusWaterReserveActor::UpdateSupplyVisual()
 {
     if (ReservoirVisual)
-        ReservoirVisual->SetFillFraction(StoredWater / 4.f);
-    UpdateSupplyHose();
-}
-
-void ABotanicusWaterReserveActor::SupplyTransformUpdated(USceneComponent*, EUpdateTransformFlags, ETeleportType)
-{
-    if (bLakeHose)
-        UpdateSupplyHose();
-}
-
-void ABotanicusWaterReserveActor::UpdateSupplyHose()
-{
-    const bool bShow = GetNetMode() != NM_DedicatedServer && bLakeHose && IsRealStation();
-    SupplyHose->SetVisibility(bShow);
-    SupplyHoseCollar->SetVisibility(bShow);
-    if (!bShow)
-        return;
-
-    const FVector Inlet = GetSupplyConnectionLocation();
-    const FVector Outward = SkeletalMeshVisual->GetComponentTransform().TransformVectorNoScale(-FVector::RightVector);
-    const FVector Joint = Inlet + Outward * 12.0;
-    const auto SetSegment = [](UStaticMeshComponent& Segment, const FVector& Start, const FVector& End, float Diameter)
-    {
-        const FVector Delta = End - Start;
-        Segment.SetWorldLocationAndRotation(Start + Delta * .5, FRotationMatrix::MakeFromZ(Delta).ToQuat());
-        Segment.SetWorldScale3D(FVector(Diameter * .01, Diameter * .01, Delta.Length() * .01));
-    };
-    SetSegment(*SupplyHoseCollar, Inlet - Outward * .5, Joint, 6.f);
-    SetSegment(*SupplyHose, Joint - Outward * .5, LakeHoseEnd, 5.f);
+        ReservoirVisual->SetFillFraction(StoredWater / WaterCapacity);
 }
 
 FVector ABotanicusWaterReserveActor::GetSupplyConnectionLocation() const
@@ -471,9 +468,23 @@ void ABotanicusWaterReserveActor::ConfigureAsLocalPreview(bool bIsValid)
     Super::ConfigureAsLocalPreview(bIsValid);ReserveText->SetVisibility(false);ZoneFloor->SetVisibility(false);for(UStaticMeshComponent* C:ZoneBorder)C->SetVisibility(false);
     FaucetInteraction->SetCollisionEnabled(ECollisionEnabled::NoCollision);StopCosmetics();
 }
+void ABotanicusWaterReserveActor::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+    if (Hose.bConnected)
+        UpdateLakeFlow();
+    if ((Hose.Holder || bAnimatingHoseDrop) && GetNetMode() != NM_DedicatedServer)
+        UpdateHoseEndVisual(DeltaSeconds);
+}
+
 void ABotanicusWaterReserveActor::EndPlay(const EEndPlayReason::Type Reason)
 {
     bEnding=true;GetWorldTimerManager().ClearTimer(StationTimer);
+    GetWorldTimerManager().ClearTimer(HoseTimer);
+    LakePulseAudio->Stop();
+    DestroyLocalHoseArm();
+    if (auto* Character = PresentedHoseHolder.Get())
+        Character->SetPresentedLakeHose(this, false);
     SceneRoot->TransformUpdated.RemoveAll(this);
     if(HasAuthority() && State.Can)ReleaseCan(State.Can);
     StopCosmetics();Super::EndPlay(Reason);
@@ -483,8 +494,7 @@ void ABotanicusWaterReserveActor::GetLifetimeReplicatedProps(TArray<FLifetimePro
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(ABotanicusWaterReserveActor, State);
     DOREPLIFETIME(ABotanicusWaterReserveActor, StoredWater);
-    DOREPLIFETIME(ABotanicusWaterReserveActor, bLakeHose);
-    DOREPLIFETIME(ABotanicusWaterReserveActor, LakeHoseEnd);
+    DOREPLIFETIME(ABotanicusWaterReserveActor, Hose);
 }
 
 ABotanicusWateringCanActor* ABotanicusWaterReserveActor::GetDockedCan() const {return State.Can;}

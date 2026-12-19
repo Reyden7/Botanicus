@@ -1,4 +1,6 @@
 #include "Growing/BotanicusWaterSource.h"
+#include "Growing/BotanicusBucketSurface.h"
+#include "ProceduralMeshComponent.h"
 
 #include "BotanicusGameMode.h"
 #include "BotanicusPlayerController.h"
@@ -93,6 +95,7 @@ ABotanicusWaterSource::ABotanicusWaterSource()
 	SuspendedBucket = AddVisual(TEXT("WellSuspendedBucket"), HookTarget, BucketMesh.Get());
 	SuspendedBucket->SetRelativeLocation(FVector(2, 0, -41));
 	SuspendedBucket->SetRelativeScale3D(FVector(.04));
+	BucketWaterMaterial = BotanicusBucketSurface::LoadMaterial();
 
 	SplashAudio = CreateDefaultSubobject<UAudioComponent>(TEXT("WellSplashAudio"));
 	SplashAudio->SetupAttachment(GetRootComponent());
@@ -331,7 +334,17 @@ void ABotanicusWaterSource::UpdateCrankAudio()
 
 void ABotanicusWaterSource::OnRep_Winch()
 {
-	SuspendedBucket->SetVisibility(IsMechanicalWell() && HasBucket());
+	const bool bShowBucket = IsMechanicalWell() && HasBucket();
+	SuspendedBucket->SetVisibility(bShowBucket);
+	const bool bShowWater = bShowBucket && Winch.WaterLevel > KINDA_SMALL_NUMBER && GetNetMode() != NM_DedicatedServer;
+	if (bShowWater && !BucketWaterSurface && BucketWaterMaterial && SuspendedBucket->GetStaticMesh())
+		BucketWaterSurface = BotanicusBucketSurface::Create(*SuspendedBucket, *BucketWaterMaterial);
+	if (BucketWaterSurface)
+	{
+		BucketWaterSurface->SetVisibility(bShowWater);
+		if (bShowWater)
+			BotanicusBucketSurface::SetFill(*BucketWaterSurface, Winch.WaterLevel);
+	}
 	UpdateWinchPose(Winch.Direction == 0 ? Winch.Depth : GetRopeDepth(GetServerTime()));
 	UpdateCrankAudio();
 }

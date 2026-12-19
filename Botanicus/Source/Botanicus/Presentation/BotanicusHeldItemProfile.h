@@ -102,6 +102,9 @@ struct FBotanicusHeldItemPose
 	float RightLayerInfluence = 1.f;
 	EBotanicusFingerGrip FingerGrip = EBotanicusFingerGrip::Automatic;
 
+	bool bKeepRightGrip = false;
+	bool bKeepLeftGrip = false;
+
 	bool IsSet() const { return Left.IsSet() || Right.IsSet(); }
 };
 

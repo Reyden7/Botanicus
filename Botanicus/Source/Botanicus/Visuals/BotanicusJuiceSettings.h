@@ -51,6 +51,8 @@ public:
 	UPROPERTY(EditAnywhere,Config,Category="Quality") bool bPlantingBurst=true;
 	UPROPERTY(EditAnywhere,Config,Category="Quality") bool bRemoteHeldCan=true;
 	UPROPERTY(EditAnywhere,Config,Category="Assets") TSoftObjectPtr<UNiagaraSystem> WaterSystem;
+	UPROPERTY(EditAnywhere,Config,Category="Assets") TSoftObjectPtr<UMaterialInterface> WaterStreamMaterial;
+	UPROPERTY(EditAnywhere,Config,Category="Assets") TSoftObjectPtr<UMaterialInterface> WateringCanFlowMaterial;
 	UPROPERTY(EditAnywhere,Config,Category="Assets") TSoftObjectPtr<UNiagaraSystem> BurstSystem;
 	UPROPERTY(EditAnywhere,Config,Category="Assets") TSoftClassPtr<ABotanicusWateringCanActor> WateringCanClass;
 	UPROPERTY(EditAnywhere,Config,Category="Water",meta=(ClampMin="0",ClampMax="160")) float DropsPerSecond=65;

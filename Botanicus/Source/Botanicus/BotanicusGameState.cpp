@@ -161,6 +161,7 @@ void ABotanicusGameState::RestoreVendorProgression(const FBotanicusVendorProgres
 	{
 		VendorProgression.SetLevel(Track, InProgression.GetLevel(Track));
 	}
+	OnRep_VendorProgression();
 	ForceNetUpdate();
 }
 
@@ -181,8 +182,14 @@ bool ABotanicusGameState::BuyVendorUpgrade(EBotanicusUpgradeTrack Track, int32 T
 	// Advance before broadcasting the balance change, so listeners see one committed purchase.
 	VendorProgression.SetLevel(Track, TargetLevel);
 	TrySpendSharedFunds(Steps[TargetLevel - 1].Cost);
+	OnRep_VendorProgression();
 	ForceNetUpdate();
 	return true;
+}
+
+void ABotanicusGameState::OnRep_VendorProgression()
+{
+	OnVendorProgressionChanged.Broadcast();
 }
 
 int32 ABotanicusGameState::GetTargetVisitorPopulation() const
