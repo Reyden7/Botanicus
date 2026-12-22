@@ -44,13 +44,13 @@ bool FBotanicusIllegalTradeDefaultsTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Noctiflore uses less than the former 0.0025/s water rate"),
 			Plant->WaterConsumptionPerSecond > 0.0f &&
 			Plant->WaterConsumptionPerSecond < 0.0025f);
-		TestTrue(TEXT("Three distinct growth skins are configured"),
-			!Plant->SeedlingMesh.IsNull() && !Plant->YoungMesh.IsNull() &&
-			!Plant->MatureMesh.IsNull() &&
-			Plant->SeedlingMesh != Plant->YoungMesh &&
-			Plant->YoungMesh != Plant->MatureMesh);
+		const TSet<FSoftObjectPath> GrowthSkins = {
+			Plant->SeedlingMesh.ToSoftObjectPath(), Plant->YoungMesh.ToSoftObjectPath(),
+			Plant->LargeMesh.ToSoftObjectPath(), Plant->MatureMesh.ToSoftObjectPath()};
+		TestEqual(TEXT("Four distinct growth skins are configured"), GrowthSkins.Num(), 4);
 		TestNotNull(TEXT("Seedling skin loads"), Plant->SeedlingMesh.LoadSynchronous());
 		TestNotNull(TEXT("Young skin loads"), Plant->YoungMesh.LoadSynchronous());
+		TestNotNull(TEXT("Large skin loads"), Plant->LargeMesh.LoadSynchronous());
 		TestNotNull(TEXT("Mature skin loads"), Plant->MatureMesh.LoadSynchronous());
 		TestTrue(TEXT("Harvest gives at least one product"), Plant->HarvestQuantity > 0);
 		TestEqual(TEXT("Noctiflore unit sale value"), Plant->UnitSaleValue, 150);

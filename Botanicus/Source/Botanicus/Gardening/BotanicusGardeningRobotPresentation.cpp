@@ -1,5 +1,7 @@
 #include "Gardening/BotanicusGardeningRobot.h"
 #include "Gardening/BotanicusRobotFaceComponent.h"
+#include "Gardening/BotanicusWaterRobotAnimInstance.h"
+#include "NiagaraComponent.h"
 #include "Gardening/BotanicusGardeningRobotBase.h"
 #include "Growing/BotanicusPlantPotActor.h"
 #include "Growing/BotanicusAutomaticWatering.h"
@@ -19,18 +21,36 @@
 
 void ABotanicusGardeningRobot::SetupAnimatedVisual()
 {
-    auto* Asset=RobotSkeletalMesh.LoadSynchronous();if(!Asset)return;
-    auto* Visual=GetMesh();if(Visual->GetSkeletalMeshAsset()!=Asset)Visual->SetSkeletalMesh(Asset);
+    static const FSoftObjectPath V2Path(TEXT("/Game/Botanicus/Items/RobotAroseurV2/Robot.Robot"));
+    static const FSoftObjectPath LegacyPath(TEXT("/Game/Botanicus/Items/robot_aroseur/rig.rig"));
+    // An existing Blueprint or placed instance may still serialize the original mesh reference.
+    bUsingV2Visual = RobotSkeletalMesh.ToSoftObjectPath() == V2Path || RobotSkeletalMesh.ToSoftObjectPath() == LegacyPath;
+    const bool bV2 = bUsingV2Visual;
+    auto* Asset = bV2 ? Cast<USkeletalMesh>(V2Path.TryLoad()) : RobotSkeletalMesh.LoadSynchronous();
+    if (!Asset)
+        return;
+
+    auto* Visual = GetMesh();
+    if (Visual->GetSkeletalMeshAsset() != Asset)
+        Visual->SetSkeletalMesh(Asset);
+    if (bV2)
+    {
+        const float V2Scale = .28f * FMath::Max(.1f, RobotSizeMultiplier);
+        const FVector Feet(0, 0, -GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight());
+        const FRotator Facing(0, -90, 0);
+        Visual->SetRelativeTransform(FTransform(Facing, Feet, FVector(V2Scale)));
+        Visual->EmptyOverrideMaterials();
+        CacheInitialMeshOffset(Feet, Facing);
+    }
     // Preserve the component transform authored in the Blueprint, including network smoothing's base offset.
     // A simulated proxy may already include an initial smoothing displacement in BeginPlay.
     const auto* Authored=GetLocalRole()==ROLE_SimulatedProxy ? GetClass()->GetDefaultObject<ABotanicusGardeningRobot>()->GetMesh() : Visual;
-    CacheInitialMeshOffset(Authored->GetRelativeLocation(),Authored->GetRelativeRotation());
+    if (!bV2) CacheInitialMeshOffset(Authored->GetRelativeLocation(),Authored->GetRelativeRotation());
     GetCharacterMovement()->SetUpdateNavAgentWithOwnersCollisions(true);
     GetCharacterMovement()->UpdateNavAgent(*GetCapsuleComponent());
     Visual->SetCollisionEnabled(ECollisionEnabled::NoCollision);Visual->SetGenerateOverlapEvents(false);Visual->SetCanEverAffectNavigation(false);
     Visual->SetVisibility(true);Visual->SetHiddenInGame(false);Visual->SetSimulatePhysics(false);
     Visual->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
-    if(auto* AnimClass=RobotAnimationBlueprint.LoadSynchronous())if(Visual->GetAnimClass()!=AnimClass)Visual->SetAnimInstanceClass(AnimClass);
     auto Attachment=[&](FName Bone,FVector Position,FVector Scale)
     {
         const auto& Ref=Asset->GetRefSkeleton();int32 Index=Ref.FindBoneIndex(Bone);FTransform Frame=FTransform::Identity;
@@ -41,6 +61,43 @@ void ABotanicusGardeningRobot::SetupAnimatedVisual()
         }
         return FTransform(Frame.GetRotation().Inverse(),Frame.InverseTransformPosition(Position),Scale/Frame.GetScale3D());
     };
+    if (bV2)
+    {
+        if (Visual->GetAnimClass() != UBotanicusWaterRobotAnimInstance::StaticClass() || Visual->GetAnimationMode() != EAnimationMode::AnimationBlueprint)
+            Visual->SetAnimInstanceClass(UBotanicusWaterRobotAnimInstance::StaticClass());
+        static const FName TankBone(TEXT("base"));
+        if (Visual->DoesSocketExist(TankBone))
+        {
+            if (WaterTankMount->GetAttachParent() != Visual || WaterTankMount->GetAttachSocketName() != TankBone)
+                WaterTankMount->AttachToComponent(Visual, FAttachmentTransformRules::KeepRelativeTransform, TankBone);
+            WaterTankMount->SetRelativeTransform(Attachment(TankBone, FVector::ZeroVector, FVector::OneVector));
+            WaterTankPivot->SetRelativeTransform(FTransform(FQuat::Identity, V2ReservoirCenter, V2ReservoirScale));
+            Body->SetRelativeTransform(FTransform::Identity);
+            ReservoirVisual->Configure(Body, false);
+            Body->SetHiddenInGame(false, true);
+            Body->SetVisibility(true);
+            // Show the Blueprint caps with the tank, while leaving the unused station gauge hidden.
+            for (const auto& Part : ReservoirVisual->GetAttachChildren())
+                if (auto* Cap = Cast<UStaticMeshComponent>(Part.Get()))
+                    Cap->SetVisibility(true);
+        }
+        else
+        {
+            Body->SetVisibility(false, true);
+            Body->SetHiddenInGame(true, true);
+            ReservoirVisual->SetReservoirVisible(false);
+        }
+
+        // Only the particle emitter follows the hose. The existing gameplay trace keeps its fixed origin.
+        static const FName HoseTip(TEXT("hose24"));
+        if (Visual->DoesSocketExist(HoseTip))
+            Stream->AttachToComponent(Visual, FAttachmentTransformRules::SnapToTargetNotIncludingScale, HoseTip);
+        if (RobotFace)
+            RobotFace->Configure(Visual, true);
+        OnRep_Water();
+        return;
+    }
+    if(auto* AnimClass=RobotAnimationBlueprint.LoadSynchronous())if(Visual->GetAnimClass()!=AnimClass)Visual->SetAnimInstanceClass(AnimClass);
     if(Visual->DoesSocketExist(ReservoirSocket))
     {
         // Only the hidden calibration mount is recomputed. The authored pivot transform is never reset.
@@ -81,23 +138,61 @@ void ABotanicusGardeningRobot::SetActivity(EBotanicusRobotActivity Activity,floa
 void ABotanicusGardeningRobot::OnRep_Activity()
 {
     const auto A=Presentation.Activity;
-    const bool bControlled=A==EBotanicusRobotActivity::WhipBump || A==EBotanicusRobotActivity::TurningAtDock || A==EBotanicusRobotActivity::ReversingToDock || A==EBotanicusRobotActivity::LeavingDock || A==EBotanicusRobotActivity::AimingAtPlant;
-    SetActorTickEnabled(HasAuthority() && bControlled);
-    if(HasAuthority())
+    const bool bCentering = A == EBotanicusRobotActivity::CenteringAtDock;
+    const bool bDockManeuver = bCentering || A == EBotanicusRobotActivity::StoppingAtDock ||
+        A == EBotanicusRobotActivity::TurningAtDock || A == EBotanicusRobotActivity::ReversingToDock ||
+        A == EBotanicusRobotActivity::LeavingDock;
+    const bool bControlled = bDockManeuver || A == EBotanicusRobotActivity::WhipBump || A == EBotanicusRobotActivity::AimingAtPlant;
+    SetActorTickEnabled(HasAuthority() && bControlled && A != EBotanicusRobotActivity::StoppingAtDock);
+    if (HasAuthority())
     {
-        GetCharacterMovement()->bOrientRotationToMovement=!bControlled && A!=EBotanicusRobotActivity::Docked;
-        if(!bControlled)GetCharacterMovement()->MaxWalkSpeed=Config.MovementSpeed;
-        if(bControlled){DockLastProgress=GetWorld()->GetTimeSeconds();DockLastPosition=GetActorLocation();}
+        auto* Movement = GetCharacterMovement();
+        Movement->bOrientRotationToMovement = bCentering || (!bControlled && A != EBotanicusRobotActivity::Docked);
+        if (bDockManeuver && !AvoidanceBeforeDockManeuver.IsSet())
+        {
+            AvoidanceBeforeDockManeuver = Movement->bUseRVOAvoidance;
+            Movement->SetAvoidanceEnabled(false);
+        }
+        else if (!bDockManeuver && AvoidanceBeforeDockManeuver.IsSet())
+        {
+            Movement->SetAvoidanceEnabled(AvoidanceBeforeDockManeuver.GetValue());
+            AvoidanceBeforeDockManeuver.Reset();
+        }
+        if (!bControlled)
+            Movement->MaxWalkSpeed = Config.MovementSpeed;
+        if (bControlled)
+        {
+            DockLastProgress = GetWorld()->GetTimeSeconds();
+            DockLastPosition = GetActorLocation();
+        }
     }
     if(HasActorBegunPlay())UpdateCosmetics();
 }
 bool ABotanicusGardeningRobot::GetDockApproach(FVector& Point) const
 {
     if(!Base || !Base->IsStationAvailable())return false;
-    const FVector Desired=Base->ApproachLocation();
-    auto* Nav=FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());FNavLocation Ground;
-    if(!Nav || !Nav->ProjectPointToNavigation(Desired,Ground,FVector(35,35,150)))return false;
-    Point=Ground.Location;return true;
+    const FVector Desired = GetDockCenterPoint(Base->ApproachLocation());
+    auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+    FNavLocation Ground;
+    if (!Nav || !Nav->ProjectPointToNavigation(Desired, Ground, FVector(35, 35, 150), &GetNavAgentPropertiesRef()))
+        return false;
+
+    const float DistanceInFront = FVector::DotProduct(Ground.Location - Base->DockLocation(), Base->DockForward());
+    if (DistanceInFront < 2.f * GetCapsuleComponent()->GetScaledCapsuleRadius())
+        return false;
+
+    Point = Ground.Location;
+    return true;
+}
+FVector ABotanicusGardeningRobot::GetDockCenterPoint(const FVector& Approach) const
+{
+    const FVector Forward = Base->DockForward();
+    const FVector Dock = Base->DockLocation();
+    const float MinimumDistance = 2.f * GetCapsuleComponent()->GetScaledCapsuleRadius() + 10.f;
+    const double DistanceInFront = FMath::Max(double(MinimumDistance), FVector::DotProduct(Approach - Dock, Forward));
+    FVector Center = Dock + Forward * DistanceInFront;
+    Center.Z = Approach.Z;
+    return Center;
 }
 bool ABotanicusGardeningRobot::DockLaneClear(const FVector& To) const
 {
@@ -110,27 +205,36 @@ bool ABotanicusGardeningRobot::DockLaneClear(const FVector& To) const
 void ABotanicusGardeningRobot::FailDocking()
 {
     ReleaseTarget();
-    GetCharacterMovement()->StopMovementImmediately();SetActivity(EBotanicusRobotActivity::None);
-    State=EBotanicusGardeningState::Blocked;NextSearch=GetWorld()->GetTimeSeconds()+Config.UnreachableRetrySeconds;
+    GetCharacterMovement()->StopMovementImmediately();
+    // A failed departure can leave the capsule seated on the pad and still able to recharge.
+    const bool bOnPad = IsAtDockPosition();
+    if (bOnPad)
+        SetActorRotation(FRotator(0, Base->DockForward().Rotation().Yaw, 0));
+    State = EBotanicusGardeningState::Blocked;
+    NextSearch = GetWorld()->GetTimeSeconds() + Config.UnreachableRetrySeconds;
+    SetActivity(bOnPad ? EBotanicusRobotActivity::Docked : EBotanicusRobotActivity::None);
 }
 void ABotanicusGardeningRobot::BeginWaterPreparation()
 {
     Presentation.WateringCompletedAt=-1;
     if(auto* AI=Cast<AAIController>(GetController()))AI->StopMovement();GetCharacterMovement()->StopMovementImmediately();
-    SetActivity(EBotanicusRobotActivity::StoppingForWater,StopRunDuration());
+    SetActivity(EBotanicusRobotActivity::StoppingForWater,bUsingV2Visual ? 0.f : StopRunDuration());
 }
 void ABotanicusGardeningRobot::FinishWatering(bool bReturn,bool bRetry)
 {
     const auto A=Presentation.Activity;bReturnAfterFinish=bReturn;
-    auto* Arm=ArmAnimation.LoadSynchronous();const float Length=Arm?Arm->GetPlayLength():0;
+    auto* Arm=GetWaterArmAnimation().LoadSynchronous();const float Length=Arm?Arm->GetPlayLength():0;
     const float Rate=Arm?FMath::Max(.01f,FMath::Abs(Arm->RateScale)):1;
-    float Position=0;
-    if(A==EBotanicusRobotActivity::PreparingWater)Position=FMath::Clamp(Length-float(PresentationNow()-Presentation.StartedAt)*Rate,0.f,Length);
-    else if(A!=EBotanicusRobotActivity::Watering)Position=Length;
+    float Deployed = 0.f;
+    if (A == EBotanicusRobotActivity::PreparingWater)
+        Deployed = FMath::Clamp(float(PresentationNow() - Presentation.StartedAt) * Rate, 0.f, Length);
+    else if (A == EBotanicusRobotActivity::Watering)
+        Deployed = Length;
+    const float Position = bUsingV2Visual ? Deployed : Length - Deployed;
     bRetryAfterFinish = bRetry;
     if (!bRetry) ReleaseTarget();
     State=EBotanicusGardeningState::SearchingPlant;
-    SetActivity(EBotanicusRobotActivity::FinishingWater,(Length-Position)/Rate,Position);
+    SetActivity(EBotanicusRobotActivity::FinishingWater,Deployed/Rate,Position);
 }
 bool ABotanicusGardeningRobot::UpdateActivity(double Now)
 {
@@ -179,7 +283,8 @@ bool ABotanicusGardeningRobot::UpdateActivity(double Now)
         if(!Base || !Base->IsStationAvailable()){FailDocking();return true;}
         SetActivity(EBotanicusRobotActivity::TurningAtDock,5);
     }
-    if(A==EBotanicusRobotActivity::TurningAtDock || A==EBotanicusRobotActivity::ReversingToDock || A==EBotanicusRobotActivity::LeavingDock)
+    if(A==EBotanicusRobotActivity::CenteringAtDock || A==EBotanicusRobotActivity::TurningAtDock ||
+        A==EBotanicusRobotActivity::ReversingToDock || A==EBotanicusRobotActivity::LeavingDock)
     {
         if(!Base || !Base->IsStationAvailable() || Battery<=0 || !bEnabled || Age>Presentation.Duration+2){FailDocking();return true;}
     }
@@ -198,33 +303,85 @@ void ABotanicusGardeningRobot::Tick(float Dt)
         if (FMath::Abs(FMath::FindDeltaAngleDegrees(Next, Yaw)) <= 5.f)
         {
             SetActorRotation(FRotator(0, Yaw, 0));
-            SetActivity(EBotanicusRobotActivity::PreparingWater, AnimationDuration(ArmAnimation));
+            SetActivity(EBotanicusRobotActivity::PreparingWater, AnimationDuration(GetWaterArmAnimation()));
         }
         return;
     }
-    if(A==EBotanicusRobotActivity::TurningAtDock)
+    const FVector Forward = Base->DockForward();
+    auto TurnTo = [this, Dt](const FVector& Direction)
     {
-        const float Yaw=Base->DockForward().Rotation().Yaw;
-        const float Next=FMath::FixedTurn(GetActorRotation().Yaw,Yaw,DockTurnSpeed*Dt);SetActorRotation(FRotator(0,Next,0));
-        if(FMath::Abs(FMath::FindDeltaAngleDegrees(Next,Yaw))<1)
+        const float GoalYaw = Direction.Rotation().Yaw;
+        const float Yaw = FMath::FixedTurn(GetActorRotation().Yaw, GoalYaw, DockTurnSpeed * Dt);
+        SetActorRotation(FRotator(0, Yaw, 0));
+        return FMath::Abs(FMath::FindDeltaAngleDegrees(Yaw, GoalYaw)) < 1.f;
+    };
+
+    if (A == EBotanicusRobotActivity::TurningAtDock)
+    {
+        if (TurnTo(Forward))
         {
-            DockDestination=Base->DockLocation()+FVector(0,0,GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
-            if(!DockLaneClear(DockDestination)){FailDocking();return;}
-            SetActivity(EBotanicusRobotActivity::ReversingToDock,12);
+            SetActorRotation(FRotator(0, Forward.Rotation().Yaw, 0));
+            DockDestination = Base->DockLocation() + FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+            if (!DockLaneClear(DockDestination))
+            {
+                FailDocking();
+                return;
+            }
+            SetActivity(EBotanicusRobotActivity::ReversingToDock, 12.f);
         }
         return;
     }
-    if(A!=EBotanicusRobotActivity::ReversingToDock && A!=EBotanicusRobotActivity::LeavingDock)return;
-    FVector Delta=DockDestination-GetActorLocation();Delta.Z=0;const float Distance=Delta.Size();
-    if(Distance<=1.5f)
+
+    const bool bCentering = A == EBotanicusRobotActivity::CenteringAtDock;
+    const bool bReversing = A == EBotanicusRobotActivity::ReversingToDock;
+    if (!bCentering && !bReversing && A != EBotanicusRobotActivity::LeavingDock)
+        return;
+
+    auto* Movement = GetCharacterMovement();
+    FVector Delta = DockDestination - GetActorLocation();
+    Delta.Z = 0;
+    const float Distance = Delta.Size();
+    const float DistanceAlongLane = FVector::DotProduct(-Delta, Forward);
+    if (bReversing && DistanceAlongLane <= DockPositionTolerance)
     {
-        GetCharacterMovement()->StopMovementImmediately();
-        if(A==EBotanicusRobotActivity::ReversingToDock){SetActivity(EBotanicusRobotActivity::Docked);State=GetDockedState();}
-        else {const FVector Next=PendingDestination;const auto NextState=PendingState;SetActivity(EBotanicusRobotActivity::None);if(!Navigate(Next,NextState))FailDocking();}
+        if (Distance > 2.f * DockPositionTolerance || !IsAtDockPosition())
+        {
+            FailDocking();
+            return;
+        }
+        Movement->StopMovementImmediately();
+        State = GetDockedState();
+        SetActivity(EBotanicusRobotActivity::Docked);
         return;
     }
-    GetCharacterMovement()->MaxWalkSpeed=FMath::Clamp(Distance*2.f,8.f,FMath::Max(8.f,DockSpeed));
-    AddMovementInput(Delta/Distance,1,true);
-    if(FVector::DistSquared2D(GetActorLocation(),DockLastPosition)>4){DockLastPosition=GetActorLocation();DockLastProgress=GetWorld()->GetTimeSeconds();}
-    if(GetWorld()->GetTimeSeconds()-DockLastProgress>3)FailDocking();
+
+    if (Distance <= DockPositionTolerance)
+    {
+        Movement->StopMovementImmediately();
+        if (bCentering)
+        {
+            // Face the station before the separate, stationary half-turn.
+            if (TurnTo(-Forward))
+                SetActivity(EBotanicusRobotActivity::StoppingAtDock, bUsingV2Visual ? 0.f : StopRunDuration());
+        }
+        else
+        {
+            const FVector Next = PendingDestination;
+            const auto NextState = PendingState;
+            SetActivity(EBotanicusRobotActivity::None);
+            if (!Navigate(Next, NextState))
+                FailDocking();
+        }
+        return;
+    }
+
+    Movement->MaxWalkSpeed = FMath::Clamp(Distance * 2.f, 8.f, FMath::Max(8.f, DockSpeed));
+    AddMovementInput(bReversing ? -Forward : Delta / Distance, 1, true);
+    if (FVector::Dist2D(DockDestination, DockLastPosition) > Distance + 2.f)
+    {
+        DockLastPosition = GetActorLocation();
+        DockLastProgress = GetWorld()->GetTimeSeconds();
+    }
+    if (GetWorld()->GetTimeSeconds() - DockLastProgress > 3.f)
+        FailDocking();
 }

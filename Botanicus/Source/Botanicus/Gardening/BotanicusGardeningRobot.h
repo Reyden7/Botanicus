@@ -21,7 +21,7 @@ class BOTANICUS_API ABotanicusGardeningRobot : public ACharacter, public IBotani
     GENERATED_BODY()
 public:
     ABotanicusGardeningRobot();
-    /** The calibrated bone mount is internal; edit WaterTankPivot with the Blueprint transform gizmo. */
+    /** The bone mount is calibrated for the active mesh. */
     UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Category="Reservoir") TObjectPtr<USceneComponent> WaterTankMount;
     UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Category="Reservoir") TObjectPtr<USceneComponent> WaterTankPivot;
     UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Category="Robot|Audio") TObjectPtr<UBotanicusRobotAudioComponent> RobotAudio;
@@ -40,9 +40,17 @@ public:
     UPROPERTY(EditAnywhere,Category="Robot|Animation") TSoftObjectPtr<UAnimSequence> ArmAnimation;
     UPROPERTY(EditAnywhere,Category="Robot|Animation") TSoftObjectPtr<UAnimSequence> WaterAnimation;
     UPROPERTY(EditAnywhere,Category="Robot|Animation") TSoftObjectPtr<UAnimSequence> RunAnimation;
+    /** Multiplier for the V2 model, including its attached reservoir. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Robot|Appearance", meta=(ClampMin="0.1", UIMin="0.5", UIMax="2.0"))
+    float RobotSizeMultiplier = 1.f;
     UPROPERTY() FVector VisualScale=FVector(.11f);
     UPROPERTY() FRotator VisualRotation=FRotator(0,-90,0);
     UPROPERTY() FVector VisualOffset=FVector(0,0,-41.4888f);
+    /** Position and scale of the V2 reservoir in the skeletal mesh's reference pose. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Robot|Reservoir")
+    FVector V2ReservoirCenter = FVector(0, -96, 120);
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Robot|Reservoir")
+    FVector V2ReservoirScale = FVector(.70f, .70f, 1.02f);
     UPROPERTY(EditAnywhere,Category="Robot|Reservoir") FName ReservoirSocket=TEXT("corps");
     UPROPERTY(EditAnywhere,Category="Robot|Reservoir") FVector ReservoirMeshSpaceCenter=FVector(0,-290,470);
     UPROPERTY(EditAnywhere,Category="Robot|Appearance") FVector OutletMeshSpacePosition=FVector(-275,414,340);
@@ -106,6 +114,10 @@ private:
     double NextWhipAllowed=0;
     EBotanicusGardeningState WhipResumeState=EBotanicusGardeningState::SearchingPlant;
     void SetupAnimatedVisual();
+    bool bUsingV2Visual = false;
+    UPROPERTY() TSoftObjectPtr<UAnimSequence> V2WaterArmAnimation;
+    UPROPERTY() TSoftObjectPtr<UBotanicusRobotContactSurface> V2WhipContactSurface;
+    const TSoftObjectPtr<UAnimSequence>& GetWaterArmAnimation() const { return bUsingV2Visual ? V2WaterArmAnimation : ArmAnimation; }
     void SetActivity(EBotanicusRobotActivity Activity,float Duration=0,float AnimationStart=0);
     UFUNCTION() void OnRep_Activity();
     bool UpdateActivity(double Now);
@@ -116,7 +128,12 @@ private:
     void AbandonWateringTarget();
     bool IsWithinWateringReach(const FVector& Soil) const;
     bool GetDockApproach(FVector& Point) const;
+    FVector GetDockCenterPoint(const FVector& Approach) const;
+    static constexpr float DockPositionTolerance = 2.f;
+    TOptional<bool> AvoidanceBeforeDockManeuver;
+    bool IsAtDockPosition() const;
     bool DockLaneClear(const FVector& To) const;
+    bool bWhipDockRecovery = false;
     void FailDocking();
     float AnimationDuration(const TSoftObjectPtr<UAnimSequence>& Animation) const;
     float StopRunDuration() const {return AnimationDuration(StopRunAnimation)/FMath::Max(.01f,StopRunPlayRate);}

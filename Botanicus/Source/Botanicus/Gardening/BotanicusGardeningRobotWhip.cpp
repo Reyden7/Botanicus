@@ -18,11 +18,9 @@
 
 bool ABotanicusGardeningRobot::CanReceiveWhip() const
 {
-    if(Carrier || IsActorBeingDestroyed() || IsDocked() || State==EBotanicusGardeningState::Charging ||
-        State==EBotanicusGardeningState::RefillingWater)return false;
-    const auto A=Presentation.Activity;
-    return A!=EBotanicusRobotActivity::Docked && A!=EBotanicusRobotActivity::StoppingAtDock &&
-        A!=EBotanicusRobotActivity::TurningAtDock && A!=EBotanicusRobotActivity::ReversingToDock && A!=EBotanicusRobotActivity::LeavingDock;
+    return !Carrier && !IsActorBeingDestroyed() &&
+        Presentation.Activity != EBotanicusRobotActivity::WhipBump &&
+        (!IsDocked() || State == EBotanicusGardeningState::Blocked);
 }
 
 bool ABotanicusGardeningRobot::ApplyElectricWhip(AActor* InstigatorActor)
@@ -36,21 +34,55 @@ bool ABotanicusGardeningRobot::ApplyElectricWhip(AActor* InstigatorActor)
     FCollisionQueryParams Q(SCENE_QUERY_STAT(RobotWhipContact),false,InstigatorActor);
     if(!GetWorld()->LineTraceSingleByChannel(Contact,Eye,Eye+View.Vector()*500,ECC_Visibility,Q) || Contact.GetActor()!=this)return false;
     FVector ContactPoint=Contact.ImpactPoint,ContactNormal=Contact.ImpactNormal;
-    if(auto* Surface=WhipContactSurface.LoadSynchronous())Surface->Trace(GetMesh(),Body,Contact,ContactPoint,ContactNormal);
-    WhipDirection=(GetActorLocation()-InstigatorActor->GetActorLocation()).GetSafeNormal2D();
-    if(WhipDirection.IsNearlyZero())return false;
+    if(auto* Surface=(bUsingV2Visual ? V2WhipContactSurface : WhipContactSurface).LoadSynchronous())Surface->Trace(GetMesh(),bUsingV2Visual ? nullptr : Body.Get(),Contact,ContactPoint,ContactNormal);
+    const auto A = Presentation.Activity;
+    bWhipDockRecovery = IsValid(Base) && Base->IsStationAvailable() &&
+        (A == EBotanicusRobotActivity::Docked || A == EBotanicusRobotActivity::LeavingDock ||
+         A == EBotanicusRobotActivity::ReversingToDock || A == EBotanicusRobotActivity::TurningAtDock ||
+         A == EBotanicusRobotActivity::StoppingAtDock || A == EBotanicusRobotActivity::CenteringAtDock ||
+         (State == EBotanicusGardeningState::Blocked &&
+          FVector::DistSquared2D(GetActorLocation(), Base->DockLocation()) <=
+          FVector::DistSquared2D(Base->ApproachLocation(), Base->DockLocation())));
+    WhipDirection = (GetActorLocation() - InstigatorActor->GetActorLocation()).GetSafeNormal2D();
+    WhipDistance = FMath::Max(0.f, WhipBumpDistance);
+    if (bWhipDockRecovery)
+    {
+        // Prefer the station exit. A diagonal can clear a player standing directly in front.
+        const FVector Forward = Base->DockForward();
+        const FVector Directions[] = { Forward, Forward.RotateAngleAxis(40., FVector::UpVector),
+            Forward.RotateAngleAxis(-40., FVector::UpVector) };
+        const auto* Capsule = GetCapsuleComponent();
+        const FCollisionShape Shape = Capsule->GetCollisionShape();
+        const FCollisionResponseParams Responses(Capsule->GetCollisionResponseToChannels());
+        FCollisionQueryParams Lane(SCENE_QUERY_STAT(RobotWhipExit), false, this);
+        float BestFraction = -1.f;
+        for (const FVector& Direction : Directions)
+        {
+            FHitResult Hit;
+            GetWorld()->SweepSingleByChannel(Hit, GetActorLocation(), GetActorLocation() + Direction * WhipDistance,
+                GetActorQuat(), Capsule->GetCollisionObjectType(), Shape, Lane, Responses);
+            if (Hit.Time > BestFraction)
+            {
+                WhipDirection = Direction;
+                BestFraction = Hit.Time;
+            }
+            if (BestFraction >= 1.f)
+                break;
+        }
+    }
+    if (WhipDirection.IsNearlyZero())
+        return false;
     NextWhipAllowed=GetWorld()->GetTimeSeconds()+FMath::Max(.1f,WhipCooldown);
-    WhipResumeState=State;
+    WhipResumeState = bWhipDockRecovery ? EBotanicusGardeningState::Blocked : State;
     if(auto* AI=Cast<AAIController>(GetController()))AI->StopMovement();
     GetCharacterMovement()->StopMovementImmediately();
-    const auto A=Presentation.Activity;
     if(State==EBotanicusGardeningState::Watering || A==EBotanicusRobotActivity::StoppingForWater ||
         A==EBotanicusRobotActivity::AimingAtPlant || A==EBotanicusRobotActivity::PreparingWater || A==EBotanicusRobotActivity::FinishingWater)
     {
         FinishWatering(); // Releases the existing reservation and immediately stops water/audio.
         WhipResumeState=EBotanicusGardeningState::SearchingPlant;
     }
-    WhipApplied=0;WhipDistance=FMath::Max(0.f,WhipBumpDistance);
+    WhipApplied=0;
     SetActivity(EBotanicusRobotActivity::WhipBump,FMath::Max(.01f,WhipBumpDuration));
     MulticastWhipImpact(ContactPoint+ContactNormal*.3f,ContactNormal);return true;
 }
@@ -70,6 +102,13 @@ void ABotanicusGardeningRobot::UpdateWhipBump()
 
 void ABotanicusGardeningRobot::FinishWhipBump()
 {
+    const bool bStayedOnPad = bWhipDockRecovery && IsAtDockPosition();
+    bWhipDockRecovery = false;
+    if (bStayedOnPad)
+    {
+        FailDocking();
+        return;
+    }
     SetActivity(EBotanicusRobotActivity::None);GetCharacterMovement()->StopMovementImmediately();
     if(!bEnabled || Battery<=0 || !Base || !Base->IsStationAvailable())
     {ReleaseTarget();State=Battery<=0?EBotanicusGardeningState::Blocked:EBotanicusGardeningState::Inactive;return;}

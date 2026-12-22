@@ -27,8 +27,14 @@ FTransform FBotanicusWateringCanFlow::GetViewPose(const ABotanicusWateringCanAct
     const FRotationMatrix Basis(View);
     const double Distance = FMath::Clamp(70. + Can.GetPlacementBoxExtent().GetAbs().GetMax() * .35, 75., 130.);
     const FVector Position = Eye + View.Vector() * Distance + Basis.GetUnitAxis(EAxis::Y) * 24. - Basis.GetUnitAxis(EAxis::Z) * 24.;
-    const float Tilt = GetStrength(View.Vector()) * 20.f;
-    return FTransform(FRotator(Tilt, View.Yaw + 180., 0.), Position);
+    const float PourTilt = GetStrength(View.Vector()) * 20.f;
+    const FQuat Rotation = View.Quaternion() * FRotator(PourTilt, 180., 0.).Quaternion();
+
+    // Pivot around the rose so the new pitch keeps the established outlet position.
+    const FVector NozzleOffset = Can.GetFlowNozzlePose().GetLocation();
+    const FQuat OutletBasis = FRotator(PourTilt, View.Yaw + 180., 0.).Quaternion();
+    const FVector Outlet = Position + OutletBasis.RotateVector(NozzleOffset);
+    return FTransform(Rotation, Outlet - Rotation.RotateVector(NozzleOffset));
 }
 
 FBotanicusWateringCanFlow FBotanicusWateringCanFlow::Make(const ABotanicusCharacter& Character)
@@ -46,19 +52,21 @@ FBotanicusWateringCanFlow FBotanicusWateringCanFlow::Make(const ABotanicusCharac
     if (!Can)
         return Flow;
 
-    const FVector Forward = FRotator(0., View.Yaw, 0.).Vector();
-    Flow.Start = GetViewPose(*Can, Eye, View).TransformPosition(Can->GetFlowNozzleOffset());
+    const FTransform Nozzle = Can->GetFlowNozzlePose() * GetViewPose(*Can, Eye, View);
+    const FVector Direction = Nozzle.GetUnitAxis(EAxis::X);
+    Flow.Start = Nozzle.GetLocation();
     Flow.Gravity = FMath::Max(1.f, -Character.GetWorld()->GetGravityZ());
     const float MaxHorizontalRange = FMath::Max(.1f, Can->WateringCanMaxReachMeters) * 100.f;
-    const float FullPourSpeed = MaxHorizontalRange / .57f;
-    const float LightPourSpeed = FMath::Lerp(30.f, 61.f, FMath::Min(1.f, Flow.Strength / LevelFlowStrength));
-    const float FullPourWeight = FMath::Max(0.f, (Flow.Strength - LevelFlowStrength) / (1.f - LevelFlowStrength));
-    const float HorizontalSpeed = FMath::Lerp(FMath::Min(LightPourSpeed, FullPourSpeed), FullPourSpeed, FullPourWeight);
-    const float DownSpeed = FMath::Lerp(12.f, 92.f, Flow.Strength);
-    Flow.Velocity = Forward * HorizontalSpeed - FVector::UpVector * DownSpeed;
-    // The limit is measured horizontally from the spout. Gravity can still
-    // carry the slow trickle down to the floor without giving it forward force.
-    Flow.Duration = FMath::Min(MaxHorizontalRange / HorizontalSpeed, .75f);
+
+    // The strongest projection is halfway through the camera's downward range.
+    // Tipping farther keeps the volume high while water falls close to the rose.
+    const float DownAngle = static_cast<float>(-FRotator::NormalizeAxis(View.Pitch));
+    const float OpenWeight = FMath::SmoothStep(12.f, 31.f, DownAngle);
+    const float RangeWeight = OpenWeight * (1.f - FMath::SmoothStep(31.f, 59.f, DownAngle));
+    const float PeakSpeed = MaxHorizontalRange / .49f;
+    const float DripSpeed = FMath::Min(PeakSpeed, 18.f + 14.f * Flow.Strength);
+    Flow.Velocity = Direction * FMath::Lerp(DripSpeed, PeakSpeed, RangeWeight);
+    Flow.Duration = FMath::Min(.85f, MaxHorizontalRange / FMath::Max(1.f, static_cast<float>(Flow.Velocity.Size2D())));
     return Flow;
 }
 

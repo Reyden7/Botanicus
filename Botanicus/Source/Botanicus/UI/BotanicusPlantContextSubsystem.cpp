@@ -22,6 +22,7 @@
 #include "Engine/World.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Texture2D.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "TimerManager.h"
 
 namespace
@@ -98,6 +99,9 @@ void UBotanicusPlantContextSubsystem::RegisterReadyPlant(AActor* Plant)
     {
         // Depth-tested world widgets remain local. Tagged components are positioned only by this coordinator.
         Widget->SetBlendMode(EWidgetBlendMode::Transparent);Widget->SetTintColorAndOpacity(FLinearColor::White);Widget->SetTwoSided(true);Widget->SetCollisionEnabled(ECollisionEnabled::NoCollision);ShowWidget(Widget,0);
+        // A registered widget can still hold the masked MID it created before the blend mode changed.
+        if (const auto* Instance = Widget->GetMaterialInstance(); Instance && Instance->Parent != Widget->GetMaterial(0))
+            Widget->SetMaterial(0, Widget->GetMaterial(0));
         Widget->ComponentTags.AddUnique(TEXT("BotanicusPlantContextUI"));
     }
     if(Entry.Alert.IsValid()) Entry.Alert->SetRelativeScale3D(FVector(.14f));

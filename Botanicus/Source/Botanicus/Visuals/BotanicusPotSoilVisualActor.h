@@ -60,13 +60,13 @@ protected:
 		meta=(ClampMin="0.001", ClampMax="0.25"))
 	float MinimumFillFraction = 0.02f;
 
-	/** Thickness of the small rim below the horizontal soil surface. */
+	/** Depth of the visible soil layer below the contact surface. */
 	UPROPERTY(
 		EditDefaultsOnly,
 		BlueprintReadOnly,
 		Category="Botanicus|Soil",
 		meta=(ClampMin="0.0", ClampMax="5.0", Units="cm"))
-	float SurfaceThickness = 0.75f;
+	float SurfaceThickness = 2.5f;
 
 	/** Values below 1 make the soil darken earlier as soon as it is watered. */
 	UPROPERTY(

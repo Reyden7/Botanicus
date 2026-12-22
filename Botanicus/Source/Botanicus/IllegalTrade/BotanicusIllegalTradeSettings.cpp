@@ -8,13 +8,15 @@ UBotanicusIllegalTradeSettings::UBotanicusIllegalTradeSettings()
 {
 	FBotanicusIllegalPlantDefinition& Noctiflore = Plants.AddDefaulted_GetRef();
 	const FString MeshRoot =
-		TEXT("/Game/Botanicus/Items/itemsMesh/Trafic/plantes/");
+		TEXT("/Game/Botanicus/Items/itemsMesh/plantes/Clandestine/");
 	Noctiflore.SeedlingMesh = TSoftObjectPtr<UStaticMesh>(
-		FSoftObjectPath(MeshRoot + TEXT("1/1.1")));
+		FSoftObjectPath(MeshRoot + TEXT("1_Baked.1_Baked")));
 	Noctiflore.YoungMesh = TSoftObjectPtr<UStaticMesh>(
-		FSoftObjectPath(MeshRoot + TEXT("2/2.2")));
+		FSoftObjectPath(MeshRoot + TEXT("2_Baked.2_Baked")));
+	Noctiflore.LargeMesh = TSoftObjectPtr<UStaticMesh>(
+		FSoftObjectPath(MeshRoot + TEXT("3_Baked.3_Baked")));
 	Noctiflore.MatureMesh = TSoftObjectPtr<UStaticMesh>(
-		FSoftObjectPath(MeshRoot + TEXT("3/3.3")));
+		FSoftObjectPath(MeshRoot + TEXT("4_Baked.4_Baked")));
 	PlanterLevels.AddDefaulted();
 	CustomerClass = TSoftClassPtr<ABotanicusIllegalCustomerCharacter>(FSoftClassPath(
 		TEXT("/Game/Botanicus/blueprints/BP_IllegalCustomer.BP_IllegalCustomer_C")));

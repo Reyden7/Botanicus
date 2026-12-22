@@ -54,7 +54,7 @@ UENUM(BlueprintType)
 enum class EBotanicusRobotActivity : uint8
 {
     None, StoppingForWater, AimingAtPlant, PreparingWater, Watering, FinishingWater,
-    ApproachingDock, StoppingAtDock, TurningAtDock, ReversingToDock, Docked, LeavingDock, WhipBump
+    ApproachingDock, StoppingAtDock, TurningAtDock, ReversingToDock, Docked, LeavingDock, WhipBump, CenteringAtDock
 };
 USTRUCT(BlueprintType)
 struct FBotanicusRobotPresentation

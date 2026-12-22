@@ -115,6 +115,8 @@ void ABotanicusPotSoilVisualActor::RebuildSoilMesh()
 	const float SkirtBottomZ = FMath::Max(
 		0.0f,
 		CurrentHeight - FMath::Clamp(SurfaceThickness, 0.0f, 5.0f));
+	const FVector2D SkirtBottomRadii = FMath::Lerp(
+		CurrentBottomRadii, CurrentTopRadii, SkirtBottomZ / CurrentFullHeight);
 	const auto GetProfilePoint =
 		[this](float CosAngle, float SinAngle, const FVector2D& Radii)
 		{
@@ -138,15 +140,15 @@ void ABotanicusPotSoilVisualActor::RebuildSoilMesh()
 	TArray<FVector2D> UVs;
 	TArray<FLinearColor> Colors;
 	TArray<FProcMeshTangent> Tangents;
-	Vertices.Reserve(Segments * 3 + 2);
-	Normals.Reserve(Segments * 3 + 2);
-	UVs.Reserve(Segments * 3 + 2);
-	Colors.Reserve(Segments * 3 + 2);
-	Tangents.Reserve(Segments * 3 + 2);
+	constexpr int32 TopRingCount = 3;
+	const int32 VertexCount = Segments * (2 + TopRingCount) + 1;
+	Vertices.Reserve(VertexCount);
+	Normals.Reserve(VertexCount);
+	UVs.Reserve(VertexCount);
+	Colors.Reserve(VertexCount);
+	Tangents.Reserve(VertexCount);
 
-	// Only generate a very short skirt immediately below the visible surface.
-	// The pot itself hides it; unlike the old full cone it can never appear as
-	// a large wall while the soil is being filled.
+	// Follow the pot profile so the thicker soil edge stays inside tapered pots.
 	for (int32 Ring = 0; Ring < 2; ++Ring)
 	{
 		const float Z = Ring == 0 ? SkirtBottomZ : CurrentHeight;
@@ -158,7 +160,7 @@ void ABotanicusPotSoilVisualActor::RebuildSoilMesh()
 			const float CosAngle = FMath::Cos(Angle);
 			const float SinAngle = FMath::Sin(Angle);
 			const FVector2D ProfilePoint =
-				GetProfilePoint(CosAngle, SinAngle, FilledTopRadii);
+				GetProfilePoint(CosAngle, SinAngle, Ring == 0 ? SkirtBottomRadii : FilledTopRadii);
 			Vertices.Add(FVector(
 				ProfilePoint.X,
 				ProfilePoint.Y,
@@ -172,35 +174,45 @@ void ABotanicusPotSoilVisualActor::RebuildSoilMesh()
 		}
 	}
 
-	// A dedicated top ring gives the visible soil surface upward normals and
-	// planar UVs instead of reusing the stretched side-wall vertices.
+	// Keep the rim and planting centre at the fill height. Shape the soil between them.
 	const int32 TopCapRingStart = Vertices.Num();
-	for (int32 Index = 0; Index < Segments; ++Index)
+	const double Relief = FMath::Min3(2.4, CurrentHeight * 0.22, FilledTopRadii.GetMin() * 0.10);
+	for (int32 Ring = 1; Ring <= TopRingCount; ++Ring)
 	{
-		const float Angle =
-			2.0f * PI * static_cast<float>(Index) /
-			static_cast<float>(Segments);
-		const float CosAngle = FMath::Cos(Angle);
-		const float SinAngle = FMath::Sin(Angle);
-		const FVector2D ProfilePoint =
-			GetProfilePoint(CosAngle, SinAngle, FilledTopRadii);
-		Vertices.Add(FVector(
-			ProfilePoint.X,
-			ProfilePoint.Y,
-			CurrentHeight));
-		Normals.Add(FVector::UpVector);
-		UVs.Add(FVector2D(
-			0.5f + ProfilePoint.X / FilledTopRadii.X * 0.5f,
-			0.5f + ProfilePoint.Y / FilledTopRadii.Y * 0.5f));
-		Colors.Add(FLinearColor::White);
-		Tangents.Add(FProcMeshTangent(1.0f, 0.0f, 0.0f));
+		const double RadiusFraction = static_cast<double>(Ring) / TopRingCount;
+		for (int32 Index = 0; Index < Segments; ++Index)
+		{
+			const double Angle = 2.0 * UE_DOUBLE_PI * Index / Segments;
+			const FVector2D Point = RadiusFraction *
+				GetProfilePoint(FMath::Cos(Angle), FMath::Sin(Angle), FilledTopRadii);
+			const double Shape = 0.55 + 0.26 * FMath::Sin(3.0 * Angle + 0.4) +
+				0.17 * FMath::Cos(5.0 * Angle - 0.7);
+			const double Offset = Ring == TopRingCount
+				? 0.0 : Relief * FMath::Sin(UE_DOUBLE_PI * RadiusFraction) * Shape;
+			Vertices.Add(FVector(Point.X, Point.Y, CurrentHeight + Offset));
+			Normals.Add(FVector::ZeroVector);
+			UVs.Add(FVector2D(
+				0.5 + Point.X / FilledTopRadii.X * 0.5,
+				0.5 + Point.Y / FilledTopRadii.Y * 0.5));
+			Colors.Add(FLinearColor::White);
+			Tangents.Add(FProcMeshTangent(1.0f, 0.0f, 0.0f));
+		}
 	}
 
-	const int32 TopCenter = Vertices.Add(FVector(0.0f, 0.0f, CurrentHeight));
-	Normals.Add(FVector::UpVector);
-	UVs.Add(FVector2D(0.5f, 0.5f));
+	const int32 TopCenter = Vertices.Add(FVector(0.0, 0.0, CurrentHeight));
+	Normals.Add(FVector::ZeroVector);
+	UVs.Add(FVector2D(0.5, 0.5));
 	Colors.Add(FLinearColor::White);
 	Tangents.Add(FProcMeshTangent(1.0f, 0.0f, 0.0f));
+
+	const auto AddTopTriangle = [&](int32 A, int32 B, int32 C)
+	{
+		Triangles.Append({A, B, C});
+		const FVector Normal = FVector::CrossProduct(Vertices[C] - Vertices[A], Vertices[B] - Vertices[A]);
+		Normals[A] += Normal;
+		Normals[B] += Normal;
+		Normals[C] += Normal;
+	};
 
 	for (int32 Index = 0; Index < Segments; ++Index)
 	{
@@ -211,12 +223,19 @@ void ABotanicusPotSoilVisualActor::RebuildSoilMesh()
 		const int32 UpperB = Segments + Next;
 		Triangles.Append({LowerA, UpperB, UpperA, LowerA, LowerB, UpperB});
 
-		// Unreal uses clockwise front faces. Reverse the previous cap winding so
-		// the horizontal soil surface is visible when viewed from above.
-		Triangles.Append({
-			TopCenter,
-			TopCapRingStart + Next,
-			TopCapRingStart + Index});
+		AddTopTriangle(TopCenter, TopCapRingStart + Next, TopCapRingStart + Index);
+		for (int32 Ring = 0; Ring < TopRingCount - 1; ++Ring)
+		{
+			const int32 Inner = TopCapRingStart + Ring * Segments;
+			const int32 Outer = Inner + Segments;
+			AddTopTriangle(Inner + Index, Outer + Next, Outer + Index);
+			AddTopTriangle(Inner + Index, Inner + Next, Outer + Next);
+		}
+	}
+
+	for (int32 Index = TopCapRingStart; Index < Normals.Num(); ++Index)
+	{
+		Normals[Index].Normalize();
 	}
 
 	SoilMesh->CreateMeshSection_LinearColor(

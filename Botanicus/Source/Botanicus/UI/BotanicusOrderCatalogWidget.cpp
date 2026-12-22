@@ -2210,7 +2210,7 @@ void UBotanicusOrderCatalogWidget::HandleCloseClicked()
 	if (BotanicusController)
 	{
 		BotanicusController->NotifyOrderCatalogButtonPressed();
-		BotanicusController->ToggleOrderCatalog();
+		BotanicusController->CloseOrderCatalog();
 	}
 }
 

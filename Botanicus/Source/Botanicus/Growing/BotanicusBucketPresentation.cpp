@@ -180,11 +180,17 @@ void ABotanicusWateringCanActor::PresentBucketInView(const ABotanicusCharacter& 
     if (!Mesh || !Mesh->GetStaticMesh())
         return;
 
-    const float Tilt = Character.GetBucketPour().Tilt(Character.GetRobotActionTime());
+    const FBotanicusBucketPour& Pour = Character.GetBucketPour();
+    const double Now = Character.GetRobotActionTime();
+    const float Age = Pour.Age(Now);
+    const float Tilt = Pour.Tilt(Now);
+    const float ClearView = FMath::SmoothStep(.08f, FBotanicusBucketPour::ReleaseAt, Age)
+        * (1.f - FMath::SmoothStep(FBotanicusBucketPour::FirstImpact + .10f, .94f, Age));
     const FQuat ViewFrame = View.Quaternion();
     const FQuat Facing = FRotator(0, View.Yaw, 0).Quaternion();
     const FQuat Rotation = Facing * FRotator(-108.f * Tilt, 0, 0).Quaternion();
-    const FVector PalmTarget = FMath::Lerp(FVector(48, 14, -32), FVector(64, 18, -15), Tilt);
+    const FVector PalmTarget = FMath::Lerp(FVector(48, 14, -32), FVector(64, 18, -15), Tilt)
+        + FVector(-9, 29, 13) * ClearView;
     FVector Grip = Camera + ViewFrame.RotateVector(PalmTarget);
 
     if (!Character.IsEmoteCameraInUse())
@@ -198,7 +204,8 @@ void ABotanicusWateringCanActor::PresentBucketInView(const ABotanicusCharacter& 
     if (BucketViewArm)
     {
         const FVector LeftGrip = Mesh->GetComponentTransform().TransformPosition(GetBucketSideGrip(true, Tilt));
-        PoseBucketViewHand(BucketViewLeft, true, ViewFrame.UnrotateVector(LeftGrip - Camera), Tilt);
+        const FVector LeftPalm = FMath::Lerp(ViewFrame.UnrotateVector(LeftGrip - Camera), FVector(26, -36, -46), ClearView);
+        PoseBucketViewHand(BucketViewLeft, true, LeftPalm, Tilt);
         BucketViewArm->SetVisibility(!Character.IsEmoteCameraInUse());
         BucketViewArm->SetWorldLocationAndRotation(Camera, View);
         BucketViewArm->MarkRefreshTransformDirty();

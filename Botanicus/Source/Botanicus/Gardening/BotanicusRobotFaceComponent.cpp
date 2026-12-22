@@ -17,19 +17,30 @@ UBotanicusRobotFaceComponent::UBotanicusRobotFaceComponent()
 {
     PrimaryComponentTick.bCanEverTick=false;
     bEditableWhenInherited=true;
+    OverlayMaterial = TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(TEXT("/Game/Botanicus/Items/RobotAroseurV2/M_RobotFaceV2.M_RobotFaceV2")));
     FaceMaterial=TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(TEXT("/Game/Botanicus/Items/robot_aroseur/Face/MI_Botanicus_RobotFace.MI_Botanicus_RobotFace")));
 }
-void UBotanicusRobotFaceComponent::Configure(USkeletalMeshComponent* Mesh)
+void UBotanicusRobotFaceComponent::Configure(USkeletalMeshComponent* Mesh, bool bUseOverlay)
 {
     if(!Mesh || !GetWorld() || GetWorld()->GetNetMode()==NM_DedicatedServer)return;
-    const int32 Slot=Mesh->GetMaterialIndex(FaceMaterialSlot);
-    if(Slot==INDEX_NONE)return; // Never overwrite an unrelated slot on a different robot mesh.
-    auto* Parent=FaceMaterial.LoadSynchronous();if(!Parent)return;
+    const int32 Slot = bUseOverlay ? INDEX_NONE : Mesh->GetMaterialIndex(FaceMaterialSlot);
+    if (!bUseOverlay && Slot == INDEX_NONE)
+        return;
+
+    auto* Parent = (bUseOverlay ? OverlayMaterial : FaceMaterial).LoadSynchronous();
+    if (!Parent)
+        return;
+    if (bOverlay && !bUseOverlay && Visual == Mesh)
+        Mesh->SetOverlayMaterial(nullptr);
+    bOverlay = bUseOverlay;
     if(!FaceMID || Visual!=Mesh || FaceMID->Parent!=Parent)
     {
         FaceMID=UMaterialInstanceDynamic::Create(Parent,this);Visual=Mesh;
     }
-    Mesh->SetMaterial(Slot,FaceMID);
+    if (bOverlay)
+        Mesh->SetOverlayMaterial(FaceMID);
+    else
+        Mesh->SetMaterial(Slot, FaceMID);
     PushSettings();
     FaceMID->SetVectorParameterValue(TEXT("FromWeights"),Color(FromWeights));
     FaceMID->SetVectorParameterValue(TEXT("ToWeights"),Color(ToWeights));
@@ -43,7 +54,7 @@ void UBotanicusRobotFaceComponent::Configure(USkeletalMeshComponent* Mesh)
 }
 void UBotanicusRobotFaceComponent::PushSettings()
 {
-    const float Aspect=FMath::Max(.1f,ScreenAspect);
+    const float Aspect=FMath::Max(.1f,GetScreenAspect());
     const float Width=FMath::Clamp(EyeScale,.05f,FMath::Min(.48f,.90f/Aspect));
     const float Height=Width*Aspect; // The source eye is square; preserve its proportions on the physical screen.
     const float Spacing=FMath::Clamp(EyeSpacing,Width*.65f,.94f-Width);
@@ -53,9 +64,13 @@ void UBotanicusRobotFaceComponent::PushSettings()
     FaceMID->SetScalarParameterValue(TEXT("FaceBrightness"),FMath::Clamp(FaceBrightness,0.f,5.f));
     FaceMID->SetVectorParameterValue(TEXT("EyeLayout"),FLinearColor(Width,Height,Spacing,0));
     FaceMID->SetVectorParameterValue(TEXT("EyeCenter"),FLinearColor(Center.X,Center.Y,0,0));
-    FaceMID->SetVectorParameterValue(TEXT("ScreenUVRect"),Color(ScreenUVRect));
-    FaceMID->SetScalarParameterValue(TEXT("UnfoldMirroredU"),bUnfoldMirroredScreenU?1:0);
-    FaceMID->SetVectorParameterValue(TEXT("ScreenMapping"),FLinearColor(FMath::DegreesToRadians(ScreenUVRotation),bFlipScreenU?1:0,bFlipScreenV?1:0,Aspect));
+    // The V2 visor has its own unmirrored region in the shared body atlas.
+    const FVector4 UVRect = bOverlay ? FVector4(.361f, .384f, .147f, .074f) : ScreenUVRect;
+    FaceMID->SetVectorParameterValue(TEXT("ScreenUVRect"),Color(UVRect));
+    FaceMID->SetScalarParameterValue(TEXT("UnfoldMirroredU"),!bOverlay && bUnfoldMirroredScreenU ? 1.f : 0.f);
+    FaceMID->SetVectorParameterValue(TEXT("ScreenMapping"), bOverlay
+        ? FLinearColor(0, 0, 1, Aspect)
+        : FLinearColor(FMath::DegreesToRadians(ScreenUVRotation),bFlipScreenU?1:0,bFlipScreenV?1:0,Aspect));
 }
 float UBotanicusRobotFaceComponent::BlendAt(double Now) const{return SmoothAge(Now,BlendStart,BlendDuration);}
 FVector2D UBotanicusRobotFaceComponent::GazeAt(double Now) const{return FMath::Lerp(GazeFrom,GazeTo,SmoothAge(Now,GazeStart,GazeDuration));}
@@ -106,7 +121,7 @@ void UBotanicusRobotFaceComponent::ShowWhipSurprise(float Duration)
     if(!GetWorld() || !FaceMID)return;
     SurpriseUntil=GetWorld()->GetTimeSeconds()+FMath::Max(0.f,Duration);
     SetExpression(0,GetWorld()->GetTimeSeconds());
-    const float Width=FMath::Min(.47f,EyeScale*1.08f),Height=FMath::Min(.90f,Width*ScreenAspect*1.12f);
+    const float Width=FMath::Min(.47f,EyeScale*1.08f),Height=FMath::Min(.90f,Width*GetScreenAspect()*1.12f);
     FaceMID->SetVectorParameterValue(TEXT("EyeLayout"),FLinearColor(Width,Height,FMath::Min(EyeSpacing,.94f-Width),0));
     bWasSurprised=true;
     GazeFrom=GazeTo=FVector2D::ZeroVector;GazeStart=GetWorld()->GetTimeSeconds();GazeDuration=0;

@@ -2,6 +2,7 @@
 #include "Visuals/BotanicusJuiceWorldSubsystem.h"
 #include "Visuals/BotanicusJuiceSettings.h"
 #include "Visuals/BotanicusPotSoilVisualActor.h"
+#include "Visuals/BotanicusSoilPourComponent.h"
 #include "Audio/BotanicusAudioWorldSubsystem.h"
 #include "BotanicusCharacter.h"
 #include "BotanicusPlayerController.h"
@@ -175,6 +176,22 @@ bool UBotanicusJuiceValidation::Step(UObject* Context,FName Action)
 		const int32 Quantity=Bar->GetSelectedSlot().Quantity;Begin();return Bar->GetSelectedSlot().Quantity==Quantity-1;
 	}
 	if(Action==TEXT("RejectedPlant")) {Begin();return true;}
+	if (Action == TEXT("SoilStreamBegin") || Action == TEXT("SoilStreamEnd"))
+	{
+		auto* Pour = Target->FindComponentByClass<UBotanicusSoilPourComponent>();
+		if (!Pour) return false;
+		if (Action == TEXT("SoilStreamBegin"))
+		{
+			Clear();
+			if (!Select(TEXT("PottingSoil"))) return false;
+			Pour->Transferred(Pawn, 0);
+		}
+		else
+		{
+			Pour->StopTransfer();
+		}
+		return true;
+	}
 	if(Action==TEXT("WaterPrepare"))
 	{
 		FBotanicusCarriedItemState State;State.bHasWateringCanState=true;State.WateringCanWaterLevel=1;int32 Slot;

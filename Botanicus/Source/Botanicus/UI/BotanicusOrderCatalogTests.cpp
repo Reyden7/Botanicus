@@ -268,12 +268,23 @@ bool FBotanicusOrderCatalogTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	ExitBlend->SetPropertyValue_InContainer(Controller, 0.0f);
+	ExitBlend->SetPropertyValue_InContainer(Controller, 0.4f);
+	Controller->ClientOpenOrderCatalogFromComputer(nullptr);
 	Widget->HandleCloseClicked();
 	TestEqual(TEXT("Closing collapses the terminal"), Widget->GetVisibility(), ESlateVisibility::Collapsed);
 	TestTrue(TEXT("Closing the terminal clears the search"), Widget->SearchInput->GetText().IsEmpty());
-	TestFalse(TEXT("Closing restores movement and look"),
+	TestFalse(TEXT("Closing restores movement and look immediately after a repeated open"),
 		Controller->IsMoveInputIgnored() || Controller->IsLookInputIgnored());
+	Widget->HandleCloseClicked();
+	TestEqual(TEXT("A second close keeps the terminal closed"), Widget->GetVisibility(), ESlateVisibility::Collapsed);
+
+	Controller->SetIgnoreMoveInput(true);
+	Controller->ClientOpenOrderCatalogFromComputer(nullptr);
+	Widget->HandleCloseClicked();
+	TestTrue(TEXT("Closing preserves a movement lock from another system"), Controller->IsMoveInputIgnored());
+	TestFalse(TEXT("The reopened terminal releases its look lock"), Controller->IsLookInputIgnored());
+	Controller->SetIgnoreMoveInput(false);
+	TestFalse(TEXT("The terminal leaves no movement lock behind"), Controller->IsMoveInputIgnored());
 	return true;
 }
 

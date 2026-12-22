@@ -32,12 +32,14 @@ DEFINE_LOG_CATEGORY_STATIC(LogBotanicusRobotRecovery, Log, All);
 
 ABotanicusGardeningRobot::ABotanicusGardeningRobot()
 {
+    V2WaterArmAnimation = TSoftObjectPtr<UAnimSequence>(FSoftObjectPath(TEXT("/Game/Botanicus/Items/RobotAroseurV2/StartWatering.StartWatering")));
+    V2WhipContactSurface = TSoftObjectPtr<UBotanicusRobotContactSurface>(FSoftObjectPath(TEXT("/Game/Botanicus/Items/RobotAroseurV2/DA_RobotWhipContactSurfaceV2.DA_RobotWhipContactSurfaceV2")));
     WhipImpactSound=TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Botanicus/Audio/Sounds/S_MultiToolElectricWhip.S_MultiToolElectricWhip")));
     WhipSparks=TSoftObjectPtr<UNiagaraSystem>(FSoftObjectPath(TEXT("/Game/Botanicus/Items/robot_aroseur/VFX/NS_Robot_WhipImpact.NS_Robot_WhipImpact")));
     WhipContactSurface=TSoftObjectPtr<UBotanicusRobotContactSurface>(FSoftObjectPath(TEXT("/Game/Botanicus/Items/robot_aroseur/VFX/DA_RobotWhipContactSurface.DA_RobotWhipContactSurface")));
     bReplicates=true;SetReplicateMovement(true);SetNetUpdateFrequency(10);
     PrimaryActorTick.bCanEverTick=true;PrimaryActorTick.bStartWithTickEnabled=false;
-    RobotSkeletalMesh=TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(TEXT("/Game/Botanicus/Items/robot_aroseur/rig.rig")));
+    RobotSkeletalMesh=TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(TEXT("/Game/Botanicus/Items/RobotAroseurV2/Robot.Robot")));
     RobotAnimationBlueprint=TSoftClassPtr<UAnimInstance>(FSoftObjectPath(TEXT("/Game/Botanicus/Items/robot_aroseur/animations/ABP_BotanicusGardeningRobot.ABP_BotanicusGardeningRobot_C")));
     const FString AnimRoot=TEXT("/Game/Botanicus/Items/robot_aroseur/animations/");
     StartRunAnimation=TSoftObjectPtr<UAnimSequence>(FSoftObjectPath(AnimRoot+TEXT("start_Run.start_Run")));
@@ -83,7 +85,7 @@ void ABotanicusGardeningRobot::BeginPlay()
     Super::BeginPlay();
     if(HasAuthority() && Base && Presentation.Activity==EBotanicusRobotActivity::Docked)SetActorRotation(FRotator(0,Base->DockForward().Rotation().Yaw,0));
     SetupAnimatedVisual();OnRep_Water();GetCharacterMovement()->MaxWalkSpeed=Config.MovementSpeed;
-    if(HasAuthority())WhipContactSurface.LoadSynchronous();
+    if (HasAuthority()) (bUsingV2Visual ? V2WhipContactSurface : WhipContactSurface).LoadSynchronous();
     if(GetNetMode()!=NM_DedicatedServer)if(auto* Impact=WhipSparks.LoadSynchronous())Impact->PrecacheAssetPSOs();
     if(HasAuthority() && !GetController())SpawnDefaultController();
     if(auto* Clock=GetWorld()->GetGameState<ABotanicusGameState>())LastClock=Clock->GetDayTimeMinutes();
@@ -125,7 +127,11 @@ FBotanicusGardeningSave ABotanicusGardeningRobot::Capture() const
 }
 bool ABotanicusGardeningRobot::IsDocked() const
 {
-    return Presentation.Activity==EBotanicusRobotActivity::Docked && IsValid(Base) && Base->IsStationAvailable() && !Carrier &&
+    return Presentation.Activity == EBotanicusRobotActivity::Docked && IsAtDockPosition();
+}
+bool ABotanicusGardeningRobot::IsAtDockPosition() const
+{
+    return IsValid(Base) && Base->IsStationAvailable() && !Carrier &&
         FVector::Dist2D(GetActorLocation(),Base->DockLocation())<=Config.DockingDistance &&
         FMath::Abs(GetActorLocation().Z-GetCapsuleComponent()->GetScaledCapsuleHalfHeight()-Base->DockLocation().Z)<25;
 }
@@ -304,9 +310,18 @@ bool ABotanicusGardeningRobot::Navigate(const FVector& Point,EBotanicusGardening
     if(NextState==EBotanicusGardeningState::ReturningToBase && !GetDockApproach(MovePoint))return false;
     if(IsDocked() && NextState!=EBotanicusGardeningState::ReturningToBase)
     {
-        FVector Approach;if(!GetDockApproach(Approach))return false;
-        DockDestination=Approach+FVector(0,0,GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
-        if(!DockLaneClear(DockDestination))return false;
+        FVector Approach;
+        if (!GetDockApproach(Approach))
+        {
+            FailDocking();
+            return false;
+        }
+        DockDestination = GetDockCenterPoint(Approach) + FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+        if (!DockLaneClear(DockDestination))
+        {
+            FailDocking();
+            return false;
+        }
         PendingDestination=Point;PendingState=NextState;State=NextState;
         AI->StopMovement();SetActivity(EBotanicusRobotActivity::LeavingDock,12);return true;
     }
@@ -324,7 +339,7 @@ bool ABotanicusGardeningRobot::Navigate(const FVector& Point,EBotanicusGardening
         SetActivity(EBotanicusRobotActivity::AimingAtPlant, 3.f);
         return true;
     }
-    const float Acceptance=NextState==EBotanicusGardeningState::ReturningToBase?5.f:8.f;
+    const float Acceptance=NextState==EBotanicusGardeningState::ReturningToBase ? DockPositionTolerance : 8.f;
     if (NextState == EBotanicusGardeningState::MovingToPlant)
     {
         Destination = MovePoint;
@@ -393,6 +408,11 @@ void ABotanicusGardeningRobot::Search()
     // Bound costly navigation work. Unreachable candidates enter cooldown, allowing later candidates next search.
     FVector DockApproach;
     const bool bHasDockApproach = !Candidates.IsEmpty() && GetDockApproach(DockApproach);
+    if (!Candidates.IsEmpty() && !bHasDockApproach && IsDocked())
+    {
+        FailDocking();
+        return;
+    }
     const int32 Count = bHasDockApproach ? FMath::Min(8, Candidates.Num()) : 0;
     for(int32 I=0;I<Count;++I)
     {
@@ -414,7 +434,11 @@ void ABotanicusGardeningRobot::Search()
         LastWaterMoveRequest = INDEX_NONE;
         RejectedWateringPositions.Reset();
         Destination = Point;
-        if (!Navigate(Point, EBotanicusGardeningState::MovingToPlant)) RecoverWatering(TEXT("move request rejected"));
+        if (!Navigate(Point, EBotanicusGardeningState::MovingToPlant) &&
+            !(IsDocked() && State == EBotanicusGardeningState::Blocked))
+        {
+            RecoverWatering(TEXT("move request rejected"));
+        }
     }
     else if (IsDocked()) State = GetDockedState();
     else ReturnToBase();
@@ -581,7 +605,7 @@ void ABotanicusGardeningRobot::UpdateRobot()
         if(auto* AI=Cast<AAIController>(GetController()))AI->StopMovement();MoveFailures=0;
         if (HasDockDepartureCharge() && CurrentWater >= Config.WaterCapacity && Now >= NextSearch)
             Search();
-        else
+        else if (State != EBotanicusGardeningState::Blocked)
             State = GetDockedState();
     }
     else if(State==EBotanicusGardeningState::Watering)
@@ -668,10 +692,22 @@ void ABotanicusGardeningRobot::UpdateRobot()
                 }
             }
         }
-        else if(AI && AI->GetMoveStatus()==EPathFollowingStatus::Idle && !IsDocked())
+        else if (AI && !IsDocked())
         {
-            if(FVector::Dist2D(GetActorLocation(),Destination)<25){GetCharacterMovement()->StopMovementImmediately();SetActivity(EBotanicusRobotActivity::StoppingAtDock,StopRunDuration());}
-            else FailMove();
+            const auto* Capsule = GetCapsuleComponent();
+            const FVector Center = GetDockCenterPoint(Destination);
+            // Give the precision approach control before path following starts circling the waypoint.
+            const float HandoffRadius = 1.5f * Capsule->GetScaledCapsuleRadius();
+            if (FVector::Dist2D(GetActorLocation(), Center) <= HandoffRadius &&
+                DockLaneClear(Center + FVector(0, 0, Capsule->GetScaledCapsuleHalfHeight())))
+            {
+                AI->StopMovement();
+                GetCharacterMovement()->StopMovementImmediately();
+                DockDestination = Center;
+                SetActivity(EBotanicusRobotActivity::CenteringAtDock, 8.f);
+            }
+            else if (AI->GetMoveStatus() == EPathFollowingStatus::Idle)
+                FailMove();
         }
         if (State == EBotanicusGardeningState::ReturningToBase && Presentation.Activity == EBotanicusRobotActivity::ApproachingDock)
         {
@@ -697,7 +733,7 @@ void ABotanicusGardeningRobot::UpdateCosmetics()
     if(RobotAudio)RobotAudio->SetWaterActive(bWater);
     if(RobotFace)RobotFace->UpdatePresentation(bWater);
     if(!bWater){if(Stream->IsActive())Stream->DeactivateImmediate();if(Splash->IsActive())Splash->DeactivateImmediate();return;}
-    const FVector Nozzle=WaterOutlet->GetComponentLocation();
+    const FVector Nozzle=Stream->GetComponentLocation();
     const float Flight=FMath::Clamp(FVector::Distance(Nozzle,WaterTarget)/450.f,.1f,.6f);
     Stream->SetVariableFloat(TEXT("User.SpawnRate"),25);Stream->SetVariableFloat(TEXT("User.Lifetime"),Flight);
     Stream->SetVariableFloat(TEXT("User.Size"),1.1f);Stream->SetVariableVec3(TEXT("User.Gravity"),FVector(0,0,-500));

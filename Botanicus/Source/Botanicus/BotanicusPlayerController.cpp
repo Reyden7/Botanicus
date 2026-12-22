@@ -3587,25 +3587,33 @@ void ABotanicusPlayerController::ToggleOrderCatalog()
 		return;
 	}
 
-	const bool bOpening =
-		OrderCatalogWidget->GetVisibility() !=
-			ESlateVisibility::Visible;
-	if (!bOpening && bOrderCatalogOpenedFromComputer)
+	if (bOrderCatalogOpenedFromComputer ||
+		OrderCatalogWidget->GetVisibility() == ESlateVisibility::Visible)
 	{
-		CloseOrderCatalogFromComputer();
+		CloseOrderCatalog();
 		return;
 	}
-	OrderCatalogWidget->SetVisibility(
-		bOpening
-			? ESlateVisibility::Visible
-			: ESlateVisibility::Collapsed);
-	if (bOpening)
+	OrderCatalogWidget->SetVisibility(ESlateVisibility::Visible);
+	bAzertyForwardPressed = false;
+	bAzertyBackwardPressed = false;
+	bAzertyLeftPressed = false;
+	bAzertyRightPressed = false;
+	OrderCatalogWidget->Refresh();
+}
+
+void ABotanicusPlayerController::CloseOrderCatalog()
+{
+	if (!IsLocalPlayerController())
 	{
-		bAzertyForwardPressed = false;
-		bAzertyBackwardPressed = false;
-		bAzertyLeftPressed = false;
-		bAzertyRightPressed = false;
-		OrderCatalogWidget->Refresh();
+		return;
+	}
+	if (bOrderCatalogOpenedFromComputer)
+	{
+		CloseOrderCatalogFromComputer();
+	}
+	else if (OrderCatalogWidget)
+	{
+		OrderCatalogWidget->SetVisibility(ESlateVisibility::Collapsed);
 	}
 }
 
@@ -3632,12 +3640,14 @@ void ABotanicusPlayerController::ToggleDevelopmentPanel()
 			: ESlateVisibility::Collapsed);
 	if (bOpening)
 	{
-		if (OrderCatalogWidget)
+		if (bOrderCatalogOpenedFromComputer)
 		{
-			OrderCatalogWidget->SetVisibility(
-				ESlateVisibility::Collapsed);
+			CloseOrderCatalogFromComputer(false);
 		}
-		bOrderCatalogOpenedFromComputer = false;
+		else if (OrderCatalogWidget)
+		{
+			OrderCatalogWidget->SetVisibility(ESlateVisibility::Collapsed);
+		}
 		bAzertyForwardPressed = false;
 		bAzertyBackwardPressed = false;
 		bAzertyLeftPressed = false;
@@ -3732,6 +3742,15 @@ ClientOpenOrderCatalogFromComputer_Implementation(
 		return;
 	}
 
+	if (bOrderCatalogOpenedFromComputer && ActiveComputerView.Get() == Computer)
+	{
+		return;
+	}
+	if (!bOrderCatalogOpenedFromComputer)
+	{
+		SetIgnoreMoveInput(true);
+		SetIgnoreLookInput(true);
+	}
 	bOrderCatalogOpenedFromComputer = true;
 	ActiveComputerView = Computer;
 	if (IsValid(LocalEquippedQuickBarItem))
@@ -3741,8 +3760,6 @@ ClientOpenOrderCatalogFromComputer_Implementation(
 	bAzertyBackwardPressed = false;
 	bAzertyLeftPressed = false;
 	bAzertyRightPressed = false;
-	SetIgnoreMoveInput(true);
-	SetIgnoreLookInput(true);
 	bShowMouseCursor = false;
 	SetInputMode(FInputModeGameOnly());
 
@@ -3832,47 +3849,37 @@ void ABotanicusPlayerController::FinishOpenOrderCatalogFromComputer()
 
 void ABotanicusPlayerController::CloseOrderCatalogFromComputer(bool bBlendCamera)
 {
-	ServerOrderCatalogInput(ActiveComputerView.Get(), true);
+	if (!bOrderCatalogOpenedFromComputer)
+	{
+		return;
+	}
+
+	ABotanicusComputerActor* Computer = ActiveComputerView.Get();
+	bOrderCatalogOpenedFromComputer = false;
+	ActiveComputerView.Reset();
 	GetWorldTimerManager().ClearTimer(ComputerViewTransitionTimer);
+	ServerOrderCatalogInput(Computer, true);
 	if (OrderCatalogWidget)
 	{
 		OrderCatalogWidget->SetVisibility(ESlateVisibility::Collapsed);
 	}
-	bOrderCatalogOpenedFromComputer = false;
-	bShowMouseCursor = false;
-	SetInputMode(FInputModeGameOnly());
 
-	APawn* ControlledPawn = GetPawn();
-	if (bBlendCamera && ControlledPawn && ComputerCameraExitBlendTime > KINDA_SMALL_NUMBER)
-	{
-		SetViewTargetWithBlend(
-			ControlledPawn,
-			ComputerCameraExitBlendTime,
-			EViewTargetBlendFunction::VTBlend_Cubic);
-		GetWorldTimerManager().SetTimer(
-			ComputerViewTransitionTimer,
-			this,
-			&ABotanicusPlayerController::FinishCloseOrderCatalogFromComputer,
-			ComputerCameraExitBlendTime,
-			false);
-	}
-	else
-	{
-		if (ControlledPawn)
-			SetViewTarget(ControlledPawn);
-		FinishCloseOrderCatalogFromComputer();
-	}
-}
-
-void ABotanicusPlayerController::FinishCloseOrderCatalogFromComputer()
-{
-	ActiveComputerView.Reset();
 	if (IsValid(LocalEquippedQuickBarItem))
+	{
 		LocalEquippedQuickBarItem->SetActorHiddenInGame(false);
+	}
 	SetIgnoreMoveInput(false);
 	SetIgnoreLookInput(false);
 	bShowMouseCursor = false;
 	SetInputMode(FInputModeGameOnly());
+
+	if (APawn* ControlledPawn = GetPawn())
+	{
+		SetViewTargetWithBlend(
+			ControlledPawn,
+			bBlendCamera ? ComputerCameraExitBlendTime : 0.0f,
+			EViewTargetBlendFunction::VTBlend_Cubic);
+	}
 }
 
 void ABotanicusPlayerController::
@@ -3903,7 +3910,6 @@ void ABotanicusPlayerController::
 		DevelopmentPanelWidget->SetVisibility(
 			ESlateVisibility::Collapsed);
 	}
-	bOrderCatalogOpenedFromComputer = false;
 	bAzertyForwardPressed = false;
 	bAzertyBackwardPressed = false;
 	bAzertyLeftPressed = false;
@@ -7145,6 +7151,20 @@ bool ABotanicusPlayerController::ResolveQuickBarItemPlacement(
 				const_cast<ABotanicusPlayerController*>(this), ItemKey, OutTransform, Item);
 	}
 
+	const bool bIsFloorSalesDisplay = ItemKey == TEXT("SalesDisplay");
+	const ABotanicusPlaceableItemActor* PlacementPlaceable =
+		IsValid(IgnoredWorldItem)
+			? Cast<ABotanicusPlaceableItemActor>(IgnoredWorldItem)
+			: LocalQuickBarItemPreview.Get();
+	const bool bIsFurniturePlacement = bIsFloorSalesDisplay || IsFurnitureActor(PlacementPlaceable);
+	const ABotanicusPlaceableItemActor* FloorDisplayDefaults = nullptr;
+	if (bIsFloorSalesDisplay && !IsValid(PlacementPlaceable) && Definition)
+	{
+		// The server can validate the first placement without a local preview.
+		if (UClass* ItemClass = Definition->WorldActorClass.LoadSynchronous())
+			FloorDisplayDefaults = Cast<ABotanicusPlaceableItemActor>(ItemClass->GetDefaultObject());
+	}
+
 	FVector BoxExtent(20.0f);
 	float PlacementBottomOffset = BoxExtent.Z;
 	if (IsValid(LocalQuickBarItemPreview))
@@ -7180,6 +7200,12 @@ bool ABotanicusPlayerController::ResolveQuickBarItemPlacement(
 			}
 		}
 	}
+	if (FloorDisplayDefaults && FloorDisplayDefaults->UsesBlueprintAppearance() &&
+		FloorDisplayDefaults->Mesh && FloorDisplayDefaults->Mesh->GetStaticMesh())
+	{
+		const auto* Mesh = FloorDisplayDefaults->Mesh.Get();
+		BoxExtent = Mesh->GetStaticMesh()->GetBounds().BoxExtent * Mesh->GetRelativeScale3D().GetAbs();
+	}
 	const FVector PlacementScale =
 		IsValid(IgnoredWorldItem)
 			? IgnoredWorldItem->GetActorScale3D()
@@ -7199,14 +7225,9 @@ bool ABotanicusPlayerController::ResolveQuickBarItemPlacement(
 		PlacementBottomOffset = EffectiveBoxExtent.Z;
 	}
 	float PlacementGroundOffset = PlacementBottomOffset;
-	const ABotanicusPlaceableItemActor* PlacementPlaceable =
-		IsValid(IgnoredWorldItem)
-			? Cast<ABotanicusPlaceableItemActor>(IgnoredWorldItem)
-			: LocalQuickBarItemPreview.Get();
+	const auto* FurnitureAppearance = IsValid(PlacementPlaceable) ? PlacementPlaceable : FloorDisplayDefaults;
 	const bool bUsesBlueprintFurnitureGrounding =
-		IsValid(PlacementPlaceable) &&
-		IsFurnitureActor(PlacementPlaceable) &&
-		PlacementPlaceable->UsesBlueprintAppearance();
+		bIsFurniturePlacement && FurnitureAppearance && FurnitureAppearance->UsesBlueprintAppearance();
 	if (bUsesBlueprintFurnitureGrounding)
 	{
 		// Designer-authored furniture uses the Blueprint actor pivot as its
@@ -7507,7 +7528,7 @@ bool ABotanicusPlayerController::ResolveQuickBarItemPlacement(
 		}
 	}
 
-	if (!IsFurnitureActor(PlacementPlaceable))
+	if (!bIsFurniturePlacement)
 	{
 		const auto GetFurnitureBounds = [&]()
 		{
@@ -7574,11 +7595,6 @@ bool ABotanicusPlayerController::ResolveQuickBarItemPlacement(
 		ECC_Visibility,
 		FloorQuery);
 
-	const bool bIsFurniturePlacement =
-		(IsValid(LocalQuickBarItemPreview) &&
-		 IsFurnitureActor(LocalQuickBarItemPreview)) ||
-		(IsValid(IgnoredWorldItem) &&
-		 IsFurnitureActor(IgnoredWorldItem));
 	const float GroundClearance =
 		bIsFurniturePlacement ? 0.0f : (bCalibratedWateringCan ? ABotanicusWateringCanActor::GroundClearance:3.0f);
 	const FVector PlacementLocation(

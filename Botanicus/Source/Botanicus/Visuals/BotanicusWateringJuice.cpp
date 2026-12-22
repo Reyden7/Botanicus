@@ -44,23 +44,20 @@ void DrawWaterArc(UProceduralMeshComponent& Stream, const FBotanicusWateringCanF
     UVs.Reserve(StreamRings * RingStride);
 
     const float BaseRadius = FMath::Lerp(.50f, 4.f, Flow.Strength);
-    // Each viewer sees the start at the actual rose on their held model.
-    // Fit its visible fall to the common collision point while keeping gravity.
-    const FVector Span = Contact.Point - Nozzle;
-    const double Drop = FMath::Max(0., -Span.Z);
-    const double DownSpeed = -Flow.Velocity.Z;
-    const double Flight = 2. * Drop / (FMath::Sqrt(FMath::Square(DownSpeed) + 2. * Flow.Gravity * Drop) + DownSpeed);
-    const FVector PlanarSpan(Span.X, Span.Y, 0.);
-    const FVector Sideways = FVector::CrossProduct(FVector::UpVector, Span).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::RightVector);
+    // Each viewer starts at the rose on their held model. Blend the small
+    // positional difference towards the shared impact while preserving the launch tangent.
+    const FVector EndCorrection = Contact.Point - Nozzle - (Flow.At(Contact.Time) - Flow.Start);
+    const FVector Sideways = FVector::CrossProduct(FVector::UpVector, Flow.Velocity)
+        .GetSafeNormal2D(UE_SMALL_NUMBER, FVector::RightVector);
     const float Phase = static_cast<float>(FMath::Fmod(Now, 600.)) * 13.f;
 
     for (int32 Ring = 0; Ring < StreamRings; ++Ring)
     {
         const float Along = static_cast<float>(Ring) / (StreamRings - 1);
         const float T = Along * Contact.Time;
-        const double Time = Along * Flight;
-        const FVector Centre = PlanarSpan * Along - FVector::UpVector * (DownSpeed * Time + .5 * Flow.Gravity * FMath::Square(Time));
-        const FVector Tangent = (PlanarSpan - FVector::UpVector * ((DownSpeed + Flow.Gravity * Time) * Flight)).GetSafeNormal();
+        const FVector Centre = Flow.At(T) - Flow.Start + EndCorrection * FMath::Square(Along);
+        const FVector Velocity = Flow.Velocity - FVector::UpVector * (Flow.Gravity * T);
+        const FVector Tangent = (Velocity * Contact.Time + EndCorrection * (2.f * Along)).GetSafeNormal();
         const FVector Up = FVector::CrossProduct(Tangent, Sideways).GetSafeNormal();
         const FVector Across = FVector::CrossProduct(Up, Tangent).GetSafeNormal();
         const float Travel = T * 30.f - Phase;
@@ -221,7 +218,7 @@ void UBotanicusJuiceWorldSubsystem::UpdateWater(float DeltaTime)
         const FBotanicusWateringCanFlow Flow = FBotanicusWateringCanFlow::Make(*Character);
         const FBotanicusWateringCanContact Contact = Flow.Trace(*Character);
         const FVector Nozzle = Can->GetJuiceNozzleLocation();
-        if (Contact.Time < .01f || Contact.Point.Z >= Nozzle.Z)
+        if (Contact.Time < .01f)
         {
             if (Visual.Stream)
                 Visual.Stream->SetVisibility(false);

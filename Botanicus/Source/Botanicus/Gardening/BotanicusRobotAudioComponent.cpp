@@ -76,7 +76,8 @@ void UBotanicusRobotAudioComponent::UpdatePresentation()
         bArmBaseline=false;ArmMotionAt=-1;
     }
     const bool bAllowed=R->bEnabled && !R->GetAttachParentActor() &&
-        (A==EBotanicusRobotActivity::None || A==EBotanicusRobotActivity::ApproachingDock || A==EBotanicusRobotActivity::LeavingDock || A==EBotanicusRobotActivity::ReversingToDock);
+        (A==EBotanicusRobotActivity::None || A==EBotanicusRobotActivity::ApproachingDock || A==EBotanicusRobotActivity::CenteringAtDock ||
+         A==EBotanicusRobotActivity::LeavingDock || A==EBotanicusRobotActivity::ReversingToDock);
     const float Speed=R->GetVelocity().Size2D();
     bool bWant=bMotorWanted?bAllowed && Speed>3:bAllowed && Speed>8;
     if(!bWant && bMotorWanted && bAllowed){if(QuietSince<0)QuietSince=Now;if(Now-QuietSince<.12)bWant=true;}else QuietSince=-1;
@@ -98,9 +99,13 @@ void UBotanicusRobotAudioComponent::ObserveEvaluatedArmMotion()
     const double Now=R->PresentationNow();auto* Rig=R->GetMesh();
     if(ArmMotionAt<0)
     {
-        const FTransform Torso=Rig->GetSocketTransform(TEXT("corps"),RTS_Component);
-        const FVector VisualScale=Rig->GetComponentScale().GetAbs();
-        static const FName Bones[]={TEXT("b1"),TEXT("b2"),TEXT("b3"),TEXT("poigné")};bool bMoved=false;
+        static const FName LegacyBones[] = {TEXT("b1"), TEXT("b2"), TEXT("b3"), TEXT("poigné")};
+        static const FName HoseBones[] = {TEXT("hose"), TEXT("hose8"), TEXT("hose16"), TEXT("hose24")};
+        const bool bV2 = Rig->DoesSocketExist(HoseBones[3]);
+        const auto& Bones = bV2 ? HoseBones : LegacyBones;
+        const FTransform Torso = Rig->GetSocketTransform(bV2 ? FName(TEXT("base")) : FName(TEXT("corps")), RTS_Component);
+        const FVector VisualScale = Rig->GetComponentScale().GetAbs();
+        bool bMoved = false;
         for(int32 I=0;I<4;++I)
         {
             const FTransform Bone=Rig->GetSocketTransform(Bones[I],RTS_Component);

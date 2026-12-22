@@ -43,6 +43,10 @@ namespace
 
 	int32 GetGrowthStage(float Progress)
 	{
+		if (Progress >= 1.0f - KINDA_SMALL_NUMBER)
+		{
+			return 4;
+		}
 		return Progress >= 0.70f ? 3 : Progress >= 0.30f ? 2 : 1;
 	}
 
@@ -718,7 +722,9 @@ void ABotanicusIllegalPlanterActor::RefreshVisuals()
 			Settings->FindPlant(Slot.PlantId);
 		const TSoftObjectPtr<UStaticMesh>* StageReference = Plant
 			? (Stage == 1 ? &Plant->SeedlingMesh
-				: Stage == 2 ? &Plant->YoungMesh : &Plant->MatureMesh)
+				: Stage == 2 ? &Plant->YoungMesh
+				: Stage == 3 && !Plant->LargeMesh.IsNull() ? &Plant->LargeMesh
+				: &Plant->MatureMesh)
 			: nullptr;
 		UStaticMesh* StageMesh = StageReference && !StageReference->IsNull()
 			? StageReference->LoadSynchronous() : nullptr;

@@ -34,9 +34,9 @@ public:
     void SetRefillStation(ABotanicusWaterReserveActor* Station);
     UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Category="Botanicus|Water") TObjectPtr<USceneComponent> WateringCanFillTarget;
 	FVector GetJuiceNozzleLocation() const;
-	FVector GetFlowNozzleOffset() const;
+	FTransform GetFlowNozzlePose() const;
 
-	/** Horizontal reach measured from the spout at a full pour, in metres. */
+	/** Maximum horizontal reach from the spout when angled for distance, in metres. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Arrosage|Jet",
 		meta=(DisplayName="Portée maximale du jet incliné", ClampMin="0.1", Units="m"))
 	float WateringCanMaxReachMeters = 1.5f;

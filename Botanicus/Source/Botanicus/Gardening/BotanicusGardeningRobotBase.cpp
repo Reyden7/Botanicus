@@ -77,7 +77,18 @@ void ABotanicusGardeningRobotBase::GetLifetimeReplicatedProps(TArray<FLifetimePr
 }
 FVector ABotanicusGardeningRobotBase::DockLocation() const {return DockPoint->GetComponentLocation();}
 FVector ABotanicusGardeningRobotBase::DockForward() const {return DockPoint->GetForwardVector().GetSafeNormal2D();}
-FVector ABotanicusGardeningRobotBase::ApproachLocation() const {return ApproachPoint->GetComponentLocation();}
+FVector ABotanicusGardeningRobotBase::ApproachLocation() const
+{
+    const FVector Authored = ApproachPoint->GetComponentLocation();
+    const FVector Dock = DockLocation();
+    const FVector Forward = DockForward();
+    // Older station instances can have the approach point practically on the charging pad.
+    constexpr double MinimumApproachDistance = 60.;
+    if (FVector::DotProduct(Authored - Dock, Forward) < MinimumApproachDistance)
+        return Dock + Forward * FMath::Max(MinimumApproachDistance, DockApproachLocalOffset.X);
+
+    return Authored;
+}
 bool ABotanicusGardeningRobotBase::IsStationAvailable() const
 {return !bEnding && !GetCarrier() && !IsInPlacementMode();}
 void ABotanicusGardeningRobotBase::ConfirmPlacement()

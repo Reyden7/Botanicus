@@ -2,7 +2,6 @@
 
 #include "BotanicusCharacter.h"
 #include "Growing/BotanicusWateringCanActor.h"
-#include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
 #include "Visuals/BotanicusJuiceSettings.h"
 
@@ -10,62 +9,119 @@ namespace
 {
 constexpr int32 BlobRings = 12;
 constexpr int32 BlobSides = 16;
-constexpr int32 BlobStride = BlobSides + 1;
-constexpr float BucketWaterRadius = 15.f;
+constexpr int32 DropCount = 32;
+constexpr int32 DropRings = 5;
+constexpr int32 DropSides = 8;
+constexpr float BucketWaterRadius = 22.f;
 
-TArray<int32> MakeBlobIndices()
+struct FWaterGeometry
 {
-    TArray<int32> Indices;
-    Indices.Reserve(BlobRings * BlobSides * 6);
-    for (int32 Ring = 0; Ring < BlobRings; ++Ring)
+    TArray<FVector> Vertices;
+    TArray<FVector> Normals;
+    TArray<FVector2D> UVs;
+
+    explicit FWaterGeometry(int32 VertexCount)
     {
-        for (int32 Side = 0; Side < BlobSides; ++Side)
+        Vertices.Reserve(VertexCount);
+        Normals.Reserve(VertexCount);
+        UVs.Reserve(VertexCount);
+    }
+};
+
+TArray<int32> MakeBlobIndices(int32 Count, int32 Rings, int32 Sides)
+{
+    const int32 Stride = Sides + 1;
+    const int32 VerticesPerBlob = (Rings + 1) * Stride;
+    TArray<int32> Indices;
+    Indices.Reserve(Count * Rings * Sides * 6);
+    for (int32 Blob = 0; Blob < Count; ++Blob)
+    {
+        for (int32 Ring = 0; Ring < Rings; ++Ring)
         {
-            const int32 A = Ring * BlobStride + Side;
-            const int32 B = A + BlobStride;
-            Indices.Append({A, A + 1, B + 1, A, B + 1, B});
+            for (int32 Side = 0; Side < Sides; ++Side)
+            {
+                const int32 A = Blob * VerticesPerBlob + Ring * Stride + Side;
+                const int32 B = A + Stride;
+                Indices.Append({A, A + 1, B + 1, A, B + 1, B});
+            }
         }
     }
     return Indices;
 }
 
-void DrawBlob(UProceduralMeshComponent& Mesh, int32 Section, const FVector& Position,
+void AppendBlob(FWaterGeometry& Geometry, int32 Rings, int32 Sides, const FVector& Origin,
     const FQuat& Rotation, const FVector& Size, float Phase)
 {
-    TArray<FVector> Vertices, Normals;
-    TArray<FVector2D> UVs;
-    Vertices.Reserve((BlobRings + 1) * BlobStride);
-    Normals.Reserve((BlobRings + 1) * BlobStride);
-    UVs.Reserve((BlobRings + 1) * BlobStride);
-    const FVector Origin = Position - Mesh.GetComponentLocation();
-
-    for (int32 Ring = 0; Ring <= BlobRings; ++Ring)
+    for (int32 Ring = 0; Ring <= Rings; ++Ring)
     {
-        const float V = static_cast<float>(Ring) / BlobRings;
+        const float V = static_cast<float>(Ring) / Rings;
         const float Polar = PI * V;
-        for (int32 Side = 0; Side <= BlobSides; ++Side)
+        const float SinPolar = FMath::Sin(Polar);
+        const float CosPolar = FMath::Cos(Polar);
+        for (int32 Side = 0; Side <= Sides; ++Side)
         {
-            const float U = static_cast<float>(Side) / BlobSides;
+            const float U = static_cast<float>(Side) / Sides;
             const float Longitude = 2.f * PI * U;
-            const FVector Radial(FMath::Sin(Polar) * FMath::Cos(Longitude), FMath::Sin(Polar) * FMath::Sin(Longitude), FMath::Cos(Polar));
+            const FVector Radial(SinPolar * FMath::Cos(Longitude), SinPolar * FMath::Sin(Longitude), CosPolar);
             const float Wobble = 1.f + .10f * FMath::Sin(4.5f * Radial.X + 2.7f * Radial.Z + Phase)
                 + .06f * FMath::Cos(5.2f * Radial.Y - Phase * .75f);
-            Vertices.Add(Origin + Rotation.RotateVector(Radial * Size * Wobble));
-            Normals.Add(Rotation.RotateVector((Radial / Size).GetSafeNormal()));
-            UVs.Emplace(U, V);
+            Geometry.Vertices.Add(Origin + Rotation.RotateVector(Radial * Size * Wobble));
+            Geometry.Normals.Add(Rotation.RotateVector((Radial / Size).GetSafeNormal()));
+            Geometry.UVs.Emplace(U, V);
         }
     }
+}
 
+void DrawBlobSection(UProceduralMeshComponent& Mesh, int32 Section, const FWaterGeometry& Geometry,
+    const TArray<int32>& Indices)
+{
     if (Section < Mesh.GetNumSections())
     {
-        Mesh.UpdateMeshSection_LinearColor(Section, Vertices, Normals, UVs, {}, {});
+        Mesh.UpdateMeshSection_LinearColor(Section, Geometry.Vertices, Geometry.Normals, Geometry.UVs, {}, {});
     }
     else
     {
-        static const TArray<int32> Indices = MakeBlobIndices();
-        Mesh.CreateMeshSection_LinearColor(Section, Vertices, Indices, Normals, UVs, {}, {}, false);
+        Mesh.CreateMeshSection_LinearColor(Section, Geometry.Vertices, Indices, Geometry.Normals, Geometry.UVs, {}, {}, false);
         Mesh.SetMaterial(Section, Mesh.GetMaterial(0));
     }
+}
+
+void DrawMainBlob(UProceduralMeshComponent& Mesh, const FVector& Position,
+    const FQuat& Rotation, const FVector& Size, float Phase)
+{
+    FWaterGeometry Geometry((BlobRings + 1) * (BlobSides + 1));
+    AppendBlob(Geometry, BlobRings, BlobSides, Position - Mesh.GetComponentLocation(), Rotation, Size, Phase);
+    static const TArray<int32> Indices = MakeBlobIndices(1, BlobRings, BlobSides);
+    DrawBlobSection(Mesh, 0, Geometry, Indices);
+}
+
+void DrawSplashDrops(UProceduralMeshComponent& Mesh, const FVector& Normal, const FQuat& SurfaceFrame,
+    const FVector& Incoming, float Seconds)
+{
+    FWaterGeometry Geometry(DropCount * (DropRings + 1) * (DropSides + 1));
+    FRandomStream Pattern(193);
+    const FVector Drift = FVector::VectorPlaneProject(Incoming, Normal) * 55.f;
+    const FVector Gravity(0., 0., -980.);
+    for (int32 Index = 0; Index < DropCount; ++Index)
+    {
+        const float Angle = Index * 2.39996323f;
+        const FVector Radial = SurfaceFrame.RotateVector(FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.));
+        const FVector Velocity = Radial * Pattern.FRandRange(80.f, 220.f)
+            + Normal * Pattern.FRandRange(100.f, 275.f) + Drift;
+        const FVector Centre = Normal * 4.f + Radial * Pattern.FRandRange(2.f, 8.f)
+            + Velocity * Seconds + Gravity * (.5f * FMath::Square(Seconds));
+        const float BaseRadius = Pattern.FRandRange(.65f, 3.1f);
+        const float Lifetime = Pattern.FRandRange(.24f, .40f);
+        const float Fade = 1.f - FMath::SmoothStep(Lifetime * .52f, Lifetime, Seconds);
+        // Fade drops on re-entering the surface so the crown stays on the impact side.
+        const float Clearance = FMath::SmoothStep(0.f, 4.f, static_cast<float>(FVector::DotProduct(Centre, Normal)));
+        const float Radius = FMath::Max(.01f, BaseRadius * Fade * Clearance);
+        const FVector Direction = (Velocity + Gravity * Seconds).GetSafeNormal(UE_SMALL_NUMBER, Normal);
+        const FQuat Axis = FRotationMatrix::MakeFromX(Direction).ToQuat();
+        AppendBlob(Geometry, DropRings, DropSides, Centre, Axis, FVector(1.48, .85, .85) * Radius, 10.f * Seconds + Index);
+    }
+    static const TArray<int32> Indices = MakeBlobIndices(DropCount, DropRings, DropSides);
+    DrawBlobSection(Mesh, 1, Geometry, Indices);
 }
 }
 
@@ -76,18 +132,7 @@ UProceduralMeshComponent* UBotanicusJuiceWorldSubsystem::CreateWaterMesh(bool bB
     Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Component->SetCanEverAffectNavigation(false);
     Component->SetCastShadow(false);
-    UMaterialInterface* Material = !bBucket && WateringCanFlowMaterial
-        ? WateringCanFlowMaterial.Get() : WaterStreamMaterial.Get();
-    if (bBucket && Material)
-    {
-        auto* Liquid = UMaterialInstanceDynamic::Create(Material, Component);
-        Liquid->SetScalarParameterValue(TEXT("Center Opacity"), .70f);
-        Liquid->SetScalarParameterValue(TEXT("Edge Opacity"), .90f);
-        Liquid->SetScalarParameterValue(TEXT("White Edge Strength"), .96f);
-        Liquid->SetScalarParameterValue(TEXT("Emissive Strength"), .16f);
-        Material = Liquid;
-    }
-    Component->SetMaterial(0, Material);
+    Component->SetMaterial(0, WateringCanFlowMaterial ? WateringCanFlowMaterial.Get() : WaterStreamMaterial.Get());
     Component->RegisterComponentWithWorld(GetWorld());
     ++WaterStarts;
     return Component;
@@ -129,14 +174,14 @@ void UBotanicusJuiceWorldSubsystem::UpdateBucketWater(FBotanicusWaterJuice& Visu
     {
         const float T = FMath::GetMappedRangeValueClamped(
             FVector2f(FBotanicusBucketPour::ReleaseAt, FBotanicusBucketPour::FirstImpact), FVector2f(0.f, 1.f), Age);
-        const FVector End = Impact + Normal * (BucketWaterRadius * .55f);
+        const FVector End = Impact + Normal * (BucketWaterRadius * .88f);
         const FVector Span = End - Visual.BucketLaunch;
         const double Lift = FBotanicusBucketPour::GetArcLift(Span);
         const FVector Centre = FBotanicusBucketPour::GetArcPosition(Visual.BucketLaunch, Span, Lift, T);
         const FVector Velocity = Span + FVector::UpVector * (Lift * (1.f - 2.f * T));
         const FQuat Axis = FRotationMatrix::MakeFromX(Velocity.GetSafeNormal(UE_SMALL_NUMBER, Character.GetActorForwardVector())).ToQuat();
         const FVector Shape = FMath::Lerp(FVector(.90, .90, .78), FVector(1.13, .86, .78), T) * BucketWaterRadius;
-        DrawBlob(Mesh, 0, Centre, Axis, Shape, 16.f * Age);
+        DrawMainBlob(Mesh, Centre, Axis, Shape, 16.f * Age);
         return;
     }
 
@@ -146,40 +191,32 @@ void UBotanicusJuiceWorldSubsystem::UpdateBucketWater(FBotanicusWaterJuice& Visu
         Visual.bBucketImpactPlayed = true;
         if (Settings->bSplashes)
             SpawnBurst(IsValid(Pour.Surface) ? Pour.Surface.Get() : &Character, Impact + Normal * 2.f,
-                Settings->WaterTint, 16, Settings->DropletSize * 1.35f, .32f, 130.f, &Character);
+                Settings->WaterTint, 32, Settings->DropletSize * .85f, .32f, 145.f, &Character);
     }
 
     const float Seconds = Age - FBotanicusBucketPour::FirstImpact;
-    const float Burst = FMath::Clamp(Seconds / (FBotanicusBucketPour::SplashEnd - FBotanicusBucketPour::FirstImpact), 0.f, 1.f);
     const FQuat SurfaceFrame = FRotationMatrix::MakeFromZ(Normal).ToQuat();
-    // Flatten the main mass at contact, then let the droplets carry the motion outwards.
-    const float Flattened = FMath::Clamp(Burst / .48f, 0.f, 1.f);
-    const float Spread = FMath::Lerp(1.12f, 1.85f, Flattened);
-    const float Remaining = 1.f - Flattened;
-    if (Remaining > 0.02f)
+    const float Flattened = FMath::SmoothStep(0.f, .12f, Seconds);
+    const float Remaining = 1.f - FMath::SmoothStep(.075f, .18f, Seconds);
+    if (Remaining > .02f)
     {
-        DrawBlob(Mesh, 0, Impact + Normal * FMath::Lerp(5.f, 1.5f, Flattened), SurfaceFrame,
-            FVector(Spread, Spread * .87, .36f) * (BucketWaterRadius * Remaining), 14.f * Age);
+        const float Spread = FMath::Lerp(1.02f, 1.70f, Flattened) * Remaining;
+        const float Thickness = FMath::Lerp(.58f, .12f, Flattened) * Remaining;
+        DrawMainBlob(Mesh, Impact + Normal * (Thickness * BucketWaterRadius), SurfaceFrame,
+            FVector(Spread, Spread * .86f, Thickness) * BucketWaterRadius, 14.f * Age);
         Mesh.SetMeshSectionVisible(0, true);
     }
     else
     {
-        // A late viewer may first see the droplets, before there is a main puddle section.
+        // A client can receive the pour after the main splash has already flattened.
         if (Mesh.GetNumSections() == 0)
-            DrawBlob(Mesh, 0, Impact, SurfaceFrame, FVector(1), 0.f);
+            DrawMainBlob(Mesh, Impact, SurfaceFrame, FVector(1.), 0.f);
         Mesh.SetMeshSectionVisible(0, false);
     }
 
-    constexpr int32 Chunks = 6;
-    for (int32 Index = 0; Index < Chunks; ++Index)
+    if (Settings->bSplashes)
     {
-        const float Angle = Index * (2.f * PI / Chunks) + .25f * FMath::Sin(Index * 2.7f);
-        const FVector Radial = SurfaceFrame.RotateVector(FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0));
-        const FVector Travel = Radial * (94.f + 14.f * (Index % 3)) + Normal * (104.f + 21.f * (Index % 4));
-        const FVector Centre = Impact + Normal * 4.f + Radial * 7.f + Travel * Seconds + FVector(0, 0, -235.f) * FMath::Square(Seconds);
-        const FVector Direction = Travel + FVector(0, 0, -470.f) * Seconds;
-        const FQuat Axis = FRotationMatrix::MakeFromX(Direction).ToQuat();
-        const float Radius = (5.7f - .46f * Index) * FMath::Square(1.f - Burst) + .35f;
-        DrawBlob(Mesh, Index + 1, Centre, Axis, FVector(1.28, .81, .86) * Radius, 12.f * Seconds + Index);
+        const FVector Incoming = (Impact - Visual.BucketLaunch).GetSafeNormal();
+        DrawSplashDrops(Mesh, Normal, SurfaceFrame, Incoming, Seconds);
     }
 }

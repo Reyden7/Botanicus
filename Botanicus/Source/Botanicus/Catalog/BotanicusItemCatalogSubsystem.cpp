@@ -3,6 +3,7 @@
 #include "Catalog/BotanicusItemCatalogSubsystem.h"
 #include "Growing/BotanicusPlantSubsystem.h"
 #include "Growing/BotanicusCarnivorePrototype.h"
+#include "IllegalTrade/BotanicusIllegalTradeSettings.h"
 #include "Hunting/BotanicusHuntingRifle.h"
 #include "Hunting/BotanicusHuntingProgressionActors.h"
 #include "Progression/BotanicusVendorProgression.h"
@@ -800,10 +801,6 @@ void UBotanicusItemCatalogSubsystem::Initialize(
 			Harvest.Category = EBotanicusItemCategory::Supply;
 			Harvest.CatalogTabs =
 				static_cast<int32>(EBotanicusCatalogTab::Sales);
-			Harvest.WorldMesh = TSoftObjectPtr<UStaticMesh>(
-				FSoftObjectPath(TEXT(
-					"/Game/Botanicus/Items/itemsMesh/plantes/normal/"
-					"AuréliaDouce/niv4/niv4.niv4")));
 			Harvest.WorldScale = FVector::OneVector;
 			Harvest.MaximumStack = 1;
 			Harvest.bWholePlant = true;
@@ -818,13 +815,23 @@ void UBotanicusItemCatalogSubsystem::Initialize(
 		};
 	for (const FNativePlantItemEntry& Entry : NativePlantItems)
 	{
+		const FName HarvestKey(*(FString(TEXT("Harvest_")) + Entry.Key));
 		AddHarvestDefinition(
-			FName(*(FString(TEXT("Harvest_")) + Entry.Key)),
+			HarvestKey,
 			FText::FromString(Entry.DisplayName),
 			Entry.SalePrice,
 			FName(Entry.ColorTag),
 			FName(Entry.TypeTag),
 			Entry.Appeal);
+
+		if (const FBotanicusItemDefinition* Authored = LoadedCatalog
+			? LoadedCatalog->FindItem(HarvestKey)
+			: nullptr)
+		{
+			FBotanicusItemDefinition& Harvest = NativeFallbackItems.Last();
+			Harvest.WorldMesh = Authored->WorldMesh;
+			Harvest.WorldScale = Authored->WorldScale;
+		}
 	}
 
 	const auto AddCarnivoreProduct = [&](const FBotanicusPlantDefinition& Species)
@@ -1288,10 +1295,13 @@ void UBotanicusItemCatalogSubsystem::Initialize(
 	NoctifloreProduct.Category = EBotanicusItemCategory::Supply;
 	NoctifloreProduct.CatalogTabs =
 		static_cast<int32>(EBotanicusCatalogTab::Seeds);
-	NoctifloreProduct.WorldMesh = TSoftObjectPtr<UStaticMesh>(
-		FSoftObjectPath(TEXT(
-			"/Game/Botanicus/Items/itemsMesh/Trafic/plantes/3/3.3")));
-	NoctifloreProduct.WorldScale = FVector(0.22f);
+	if (const FBotanicusIllegalPlantDefinition* Noctiflore =
+		GetDefault<UBotanicusIllegalTradeSettings>()->FindPlant(TEXT("Noctiflore")))
+	{
+		NoctifloreProduct.WorldMesh = Noctiflore->MatureMesh;
+	}
+	// Keep the harvested model at its previous visual height (about 42 cm).
+	NoctifloreProduct.WorldScale = FVector(0.171756f);
 	NoctifloreProduct.MaximumStack = 20;
 	NoctifloreProduct.WeightClass = EBotanicusItemWeightClass::Hotbar;
 	NoctifloreProduct.SalePrice = 150;

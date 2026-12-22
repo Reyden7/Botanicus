@@ -350,6 +350,22 @@ FString UBotanicusJuiceAssetTools::BuildRobotWhipImpact()
 {
 #if WITH_EDITOR
     const FString Folder=TEXT("/Game/Botanicus/Items/robot_aroseur/VFX/");
+    const FString V2Folder = TEXT("/Game/Botanicus/Items/RobotAroseurV2/");
+    const FString V2SurfacePath = V2Folder + TEXT("DA_RobotWhipContactSurfaceV2");
+    if (!FPackageName::DoesPackageExist(V2SurfacePath))
+    {
+        auto* Mesh = LoadObject<USkeletalMesh>(nullptr, *(V2Folder + TEXT("Robot.Robot")));
+        auto* Package = CreatePackage(*V2SurfacePath);
+        auto* Data = NewObject<UBotanicusRobotContactSurface>(Package, TEXT("DA_RobotWhipContactSurfaceV2"), RF_Public | RF_Standalone | RF_Transactional);
+        if (!Data->Bake(Mesh, nullptr))
+            return TEXT("V2_SURFACE_BAKE_FAILED");
+        FAssetRegistryModule::AssetCreated(Data);
+        Package->MarkPackageDirty();
+        FSavePackageArgs Args;
+        Args.TopLevelFlags = RF_Public | RF_Standalone;
+        if (!UPackage::SavePackage(Package, Data, *FPackageName::LongPackageNameToFilename(V2SurfacePath, FPackageName::GetAssetPackageExtension()), Args))
+            return TEXT("V2_SURFACE_SAVE_FAILED");
+    }
     const FString SurfacePath=Folder+TEXT("DA_RobotWhipContactSurface");
     if(!FPackageName::DoesPackageExist(SurfacePath))
     {

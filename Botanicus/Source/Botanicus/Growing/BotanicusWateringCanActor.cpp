@@ -332,17 +332,20 @@ FVector ABotanicusWateringCanActor::GetJuiceNozzleLocation() const
     return WaterNozzle ? WaterNozzle->GetComponentLocation() : GetActorLocation();
 }
 
-FVector ABotanicusWateringCanActor::GetFlowNozzleOffset() const
+FTransform ABotanicusWateringCanActor::GetFlowNozzlePose() const
 {
     const bool bAuthoredNozzle = WaterNozzle && !WaterNozzle->GetRelativeLocation().IsNearlyZero();
     const USceneComponent* Component = bAuthoredNozzle ? WaterNozzle.Get() : Mesh.Get();
-    FVector Offset = bAuthoredNozzle ? FVector::ZeroVector : GetDefault<UBotanicusJuiceSettings>()->NozzleMeshLocalOffset;
+    // The fallback direction is the outward normal of the rose on the watering-can mesh.
+    FTransform Pose = bAuthoredNozzle ? FTransform::Identity
+        : FTransform(FRotationMatrix::MakeFromX(FVector(-.78, 0., .63)).ToQuat(),
+            GetDefault<UBotanicusJuiceSettings>()->NozzleMeshLocalOffset);
     while (Component && Component != GetRootComponent())
     {
-        Offset = Component->GetRelativeTransform().TransformPosition(Offset);
+        Pose = Pose * Component->GetRelativeTransform();
         Component = Component->GetAttachParent();
     }
-    return Offset;
+    return Pose;
 }
 
 FVector ABotanicusWateringCanActor::GetFillTargetLocation() const {return WateringCanFillTarget->GetComponentLocation();}

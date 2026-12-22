@@ -53,6 +53,9 @@ struct BOTANICUS_API FBotanicusIllegalPlantDefinition
 	TSoftObjectPtr<UStaticMesh> YoungMesh;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Visuals")
+	TSoftObjectPtr<UStaticMesh> LargeMesh;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Visuals")
 	TSoftObjectPtr<UStaticMesh> MatureMesh;
 };
 

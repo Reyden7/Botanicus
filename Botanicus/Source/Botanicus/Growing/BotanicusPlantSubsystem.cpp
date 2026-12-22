@@ -137,20 +137,6 @@ void UBotanicusPlantSubsystem::Initialize(
 							: Element == EBotanicusPlantElement::Shadow
 								? FLinearColor(0.16f, 0.01f, 0.28f, 1.0f)
 								: FLinearColor(0.42f, 0.72f, 0.20f, 1.0f);
-
-			// Until each variety receives authored meshes, reuse Aurélia's
-			// complete four-stage visual instead of reverting to primitives.
-			const FString MeshRoot =
-				TEXT("/Game/Botanicus/Items/itemsMesh/plantes/normal/")
-				TEXT("AuréliaDouce/");
-			Plant.SmallGrowthMesh = TSoftObjectPtr<UStaticMesh>(
-				FSoftObjectPath(MeshRoot + TEXT("niv1/niv1.niv1")));
-			Plant.MediumGrowthMesh = TSoftObjectPtr<UStaticMesh>(
-				FSoftObjectPath(MeshRoot + TEXT("niv2/niv2.niv2")));
-			Plant.LargeGrowthMesh = TSoftObjectPtr<UStaticMesh>(
-				FSoftObjectPath(MeshRoot + TEXT("niv3/niv3.niv3")));
-			Plant.MatureGrowthMesh = TSoftObjectPtr<UStaticMesh>(
-				FSoftObjectPath(MeshRoot + TEXT("niv4/niv4.niv4")));
 		};
 	AddPlant(TEXT("AureliaSweet"), TEXT("Aurélia Douce"), EBotanicusPlantElement::Normal);
 	AddPlant(TEXT("CoraliaPerchee"), TEXT("Coralia Perchée"), EBotanicusPlantElement::Normal);

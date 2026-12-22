@@ -241,6 +241,7 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Botanicus|Delivery")
 	void ToggleOrderCatalog();
+	void CloseOrderCatalog();
 
 	void OpenOrderCatalogFromComputer(ABotanicusComputerActor& Computer);
 	void NotifyOrderCatalogButtonPressed();
@@ -577,7 +578,6 @@ protected:
 	void InitializeOrderCatalogWidget();
 	void FinishOpenOrderCatalogFromComputer();
 	void CloseOrderCatalogFromComputer(bool bBlendCamera = true);
-	void FinishCloseOrderCatalogFromComputer();
 	void InitializeWorkbenchUpgradeWidget();
 	void InitializeDevelopmentPanelWidget();
 	void InitializeBotanistNotebookWidget();

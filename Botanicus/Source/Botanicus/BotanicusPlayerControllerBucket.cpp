@@ -197,15 +197,17 @@ void ABotanicusPlayerController::ServerPourBucket_Implementation(FGuid InstanceI
     Pour.StartedAt = PlayerRobot->GetRobotActionTime();
     Pour.FillBeforeRelease = static_cast<uint8>(FMath::RoundToInt(Fill * 255.f));
     PlayerRobot->StartBucketPour(Pour);
+    if (!Pour.bHit)
+        return;
 
     FTimerHandle Impact;
     GetWorldTimerManager().SetTimer(Impact,
-        [World = TWeakObjectPtr<UWorld>(GetWorld()), Source = TWeakObjectPtr<AActor>(PlayerRobot),
+        [World = TWeakObjectPtr<UWorld>(GetWorld()), Location = ImpactResult.Point,
             WeakPot = TWeakObjectPtr<ABotanicusPlantPotActor>(Pot),
             WeakPlanter = TWeakObjectPtr<ABotanicusIllegalPlanterActor>(Planter), Slot, WaterUnits]()
         {
-            if (Source.IsValid())
-                UBotanicusAudioWorldSubsystem::WaterPulse(Source.Get());
+            if (UWorld* ImpactWorld = World.Get())
+                UBotanicusAudioWorldSubsystem::Emit(ImpactWorld, TEXT("BucketSplash"), Location);
             if (Slot == INDEX_NONE)
                 return;
             if (WeakPot.IsValid())

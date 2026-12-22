@@ -15,7 +15,7 @@ class BOTANICUS_API UBotanicusRobotFaceComponent : public UActorComponent
     GENERATED_BODY()
 public:
     UBotanicusRobotFaceComponent();
-    void Configure(USkeletalMeshComponent* Mesh);
+    void Configure(USkeletalMeshComponent* Mesh, bool bUseOverlay = false);
     void ShowWhipSurprise(float Duration=.5f);
     void UpdatePresentation(bool bActualWatering);
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Face") TSoftObjectPtr<UMaterialInterface> FaceMaterial;
@@ -44,7 +44,10 @@ public:
     UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Transient,Category="Face") int32 CurrentExpression=0;
     UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Transient,Category="Face") TObjectPtr<UMaterialInstanceDynamic> FaceMID;
 private:
+    float GetScreenAspect() const { return bOverlay ? 1.65f : ScreenAspect; }
     float BlendAt(double Now) const;
+    bool bOverlay = false;
+    UPROPERTY() TSoftObjectPtr<UMaterialInterface> OverlayMaterial;
     FVector2D GazeAt(double Now) const;
     void SetExpression(int32 Expression,double Now);
     void PushSettings();
