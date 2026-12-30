@@ -37,6 +37,7 @@
 #include "IllegalTrade/BotanicusIllegalTradeManager.h"
 #include "Sales/BotanicusSalesDisplayActor.h"
 #include "Sales/BotanicusSalesShelfActor.h"
+#include "Growing/BotanicusPotStack.h"
 #include "Sales/BotanicusSalePotActor.h"
 #include "Sales/BotanicusCommercialCarnivore.h"
 #include "Sales/BotanicusCashRegisterActor.h"
@@ -833,6 +834,7 @@ bool ABotanicusGameMode::BotanicusSaveNow()
 		BookBeforeTeardown = *PreviousBook;
 	}
 	CurrentSaveGame->WorldItems.Reset();
+	TMap<const ABotanicusPlaceableItemActor*, int32> SavedPotIndices;
 	CurrentSaveGame->HuntedPigeons.Reset();
 	for (TActorIterator<ABotanicusPigeon> Bird(World); Bird; ++Bird)
 	{
@@ -985,6 +987,8 @@ bool ABotanicusGameMode::BotanicusSaveNow()
 		SavedItem.Transform = Meat ? Meat->GetHuntingSaveTransform() : ItemIt->GetDeliverySaveTransform();
 		SavedItem.ItemKey = ItemIt->GetItemKey();
 		SavedItem.Quantity = ItemIt->GetQuantity();
+		if (BotanicusPotStack::SupportsItem(SavedItem.ItemKey))
+			SavedPotIndices.Add(*ItemIt, CurrentSaveGame->WorldItems.Num() - 1);
 		if (ItemIt->IsA<ABotanicusBotanistBookActor>())
 		{
 			SavedItem.BotanistBookInstanceId = ABotanicusBotanistBookActor::BookId();
@@ -1014,6 +1018,7 @@ bool ABotanicusGameMode::BotanicusSaveNow()
 				MultiPlanter->GetPlantSlots())
 			{
 				SavedItem.MultiPlanterPlantKeys.Add(Slot.PlantKey);
+				SavedItem.MultiPlanterPlantVisualSizes.Add(Slot.PlantVisualSize);
                 SavedItem.PlanterPlantPlacementVariations.Add(Slot.PlantPlacementVariation);
 				SavedItem.MultiPlanterWaterLevels.Add(
 					Slot.WaterLevel);
@@ -1041,6 +1046,7 @@ bool ABotanicusGameMode::BotanicusSaveNow()
 			SavedItem.bPlantPotHasSoil = PlantPot->HasSoil();
 			SavedItem.PlantCarnivore = PlantPot->GetSavedCarnivoreState();
 			SavedItem.PlantKey = PlantPot->GetPlantKey();
+			SavedItem.PlantVisualSize = PlantPot->GetPlantVisualSize();
 			SavedItem.PlantWaterLevel = PlantPot->GetWaterLevel();
 			SavedItem.PlantGrowthProgress =
 				PlantPot->GetGrowthProgress();
@@ -1105,6 +1111,11 @@ bool ABotanicusGameMode::BotanicusSaveNow()
 	{
 		CapturePlayerInventory(ControllerIt->Get());
 		CapturePlayerEconomy(ControllerIt->Get());
+	}
+	for (const auto& Entry : SavedPotIndices)
+	{
+		if (const int32* ParentIndex = SavedPotIndices.Find(BotanicusPotStack::GetSupport(Entry.Key)))
+			CurrentSaveGame->WorldItems[Entry.Value].PotStackSupportIndex = *ParentIndex;
 	}
 
 	if (BookBeforeTeardown.IsSet() && !CurrentSaveGame->WorldItems.ContainsByPredicate(IsSavedBotanistBook) &&
@@ -1570,6 +1581,7 @@ void ABotanicusGameMode::RestoreWorldState()
 
 	const bool bBuildingTest = UGameplayStatics::GetCurrentLevelName(World) == TEXT("Lvl_BuildingTest");
 	int32 RestoredWorldItemCount = 0;
+	TMap<int32, ABotanicusPlaceableItemActor*> RestoredPots;
 	for (const FBotanicusSavedWorldItem& SavedItem :
 		 CurrentSaveGame->WorldItems)
 	{
@@ -1781,6 +1793,8 @@ void ABotanicusGameMode::RestoreWorldState()
 						Slots.AddDefaulted_GetRef();
 					Slot.PlantKey =
 						SavedItem.MultiPlanterPlantKeys[Index];
+					Slot.PlantVisualSize = SavedItem.MultiPlanterPlantVisualSizes.IsValidIndex(Index)
+						? SavedItem.MultiPlanterPlantVisualSizes[Index] : 0.0f;
                     Slot.PlantPlacementVariation = BotanicusPlanterSoil::ReadSavedPlantVariation(SavedItem.PlanterPlantPlacementVariations, Index);
 					Slot.WaterLevel =
 						SavedItem.MultiPlanterWaterLevels.
@@ -1838,7 +1852,8 @@ void ABotanicusGameMode::RestoreWorldState()
 					CurrentSaveGame->SaveVersion >= 31
 						? SavedItem.PlantDiseaseState
 						: FBotanicusPlantDiseaseState(),
-					SavedItem.PlantCarnivore);
+					SavedItem.PlantCarnivore,
+					SavedItem.PlantVisualSize);
                 PlantPot->RestoreSoilLevels(SavedItem.SoilFillLevels);
 				PlantPot->RestoreWateringCount(
 					SavedItem.PlantWateringCount);
@@ -1916,12 +1931,27 @@ void ABotanicusGameMode::RestoreWorldState()
 		{
 			Item->SetDeliveryLocation(SavedItem.DeliveryPlatform, SavedItem.DeliverySlot, SavedItem.DeliveryObjectId);
 			Item->SetLooseCarnivoreState(SavedItem.LooseCarnivore);
+			if (BotanicusPotStack::SupportsItem(SavedItem.ItemKey))
+				RestoredPots.Add(static_cast<int32>(&SavedItem - CurrentSaveGame->WorldItems.GetData()), Item);
 		}
 		RestoredItem->SetOwner(nullptr);
 		RestoredItem->SetNetDormancy(DORM_Awake);
 		RestoredItem->FlushNetDormancy();
 		RestoredItem->ForceNetUpdate();
 		++RestoredWorldItemCount;
+	}
+	for (const auto& Entry : RestoredPots)
+	{
+		auto* Pot = Entry.Value;
+		auto* Support = RestoredPots.FindRef(CurrentSaveGame->WorldItems[Entry.Key].PotStackSupportIndex);
+		if (IsValid(Support) && Pot->GetItemKey() == Support->GetItemKey() &&
+			Pot->GetActorLocation().Z > Support->GetActorLocation().Z &&
+			BotanicusPotStack::IsEmpty(Pot) && BotanicusPotStack::IsEmpty(Support) &&
+			!BotanicusPotStack::HasPotAbove(Support))
+		{
+			Pot->AttachToActor(Support, FAttachmentTransformRules::KeepWorldTransform);
+			Pot->ForceNetUpdate();
+		}
 	}
 	for (const FBotanicusSavedHuntedPigeon& Saved : CurrentSaveGame->HuntedPigeons)
 	{
@@ -2082,6 +2112,7 @@ void ABotanicusGameMode::CapturePlayerInventory(
 			BotanicusController->GetCarriedTransplantItemKey();
 		SavedInventory->CarriedTransplantGrowth =
 			BotanicusController->GetCarriedTransplantGrowth();
+		SavedInventory->CarriedTransplantVisualSize = BotanicusController->GetCarriedTransplantVisualSize();
 		SavedInventory->CarriedTransplantCare =
 			BotanicusController->GetCarriedTransplantCare();
 		SavedInventory->CarriedTransplantWateringCount =
@@ -2089,6 +2120,7 @@ void ABotanicusGameMode::CapturePlayerInventory(
 		SavedInventory->bCarriedTransplantElementalDead =
 			BotanicusController->IsCarriedTransplantElementalDead();
 		SavedInventory->CarriedTransplantCarnivore = BotanicusController->GetCarriedTransplantCarnivore();
+		SavedInventory->CarriedTransplantDisease = BotanicusController->GetCarriedTransplantDisease();
 	}
 	if (const APawn* Pawn = Controller->GetPawn())
 	{
@@ -2177,7 +2209,9 @@ void ABotanicusGameMode::RestorePlayerInventory(AController* Controller, bool bR
 			SavedInventory->CarriedTransplantCare,
 			SavedInventory->CarriedTransplantWateringCount,
 			SavedInventory->bCarriedTransplantElementalDead,
-			SavedInventory->CarriedTransplantCarnivore);
+			SavedInventory->CarriedTransplantCarnivore,
+			SavedInventory->CarriedTransplantVisualSize,
+			SavedInventory->CarriedTransplantDisease);
 	}
 	// Always ensure that every player owns the cutter required to open
 	// delivery cartons. This also repairs version-16 saves made before the

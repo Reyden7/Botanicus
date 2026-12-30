@@ -428,6 +428,14 @@ struct BOTANICUS_API FBotanicusPlantDefinition
 			ClampMin="1.0", UIMin="30.0", UIMax="250.0"))
 	float MatureGrowthVisualHeight = 100.0f;
 
+	/** A zero size in older saves receives a new visual scale on restore. */
+	static float ResolveVisualSize(float SavedScale = 0.0f)
+	{
+		return SavedScale > 0.0f && FMath::IsFinite(SavedScale)
+			? FMath::Clamp(SavedScale, 0.88f, 1.12f)
+			: FRandomStream(GetTypeHash(FGuid::NewGuid())).FRandRange(0.88f, 1.12f);
+	}
+
 	UPROPERTY(
 		EditAnywhere,
 		BlueprintReadOnly,
@@ -500,6 +508,10 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Catalog")
 	TArray<FBotanicusPlantDefinition> Plants;
+
+	/** Mesh-local XY centre of the base that touches the soil, in centimetres. */
+	UPROPERTY(EditAnywhere, Category="Presentation")
+	TMap<FSoftObjectPath, FVector2D> GrowthMeshRootCentres;
 };
 
 UCLASS(Config=Game, DefaultConfig, meta=(DisplayName="Botanicus Plant Catalog"))

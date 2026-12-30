@@ -19,6 +19,9 @@ public:
 
 	const FBotanicusPlantDefinition* FindPlant(FName PlantKey) const;
 	static FName CommercialCarnivoreKey();
+	static float GetPlantVisualYaw(float VisualSize);
+	static FVector GetGrowthMeshOriginOffset(
+		const AActor& Container, const UStaticMesh& Mesh, const FVector& Scale);
 	const FBotanicusPlantDefinition* GetValidationCarnivoreDefinition() const;
 	static bool AreCarnivoresUnlocked(const UWorld* World, bool bAllowValidation = true);
 	const FBotanicusPlantDefinition* FindPlantBySeed(

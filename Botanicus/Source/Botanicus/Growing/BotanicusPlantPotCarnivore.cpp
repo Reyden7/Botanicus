@@ -9,6 +9,7 @@
 #include "GameFramework/PlayerController.h"
 #include "BotanicusCharacter.h"
 #include "Growing/BotanicusCarnivorePrototype.h"
+#include "Visuals/BotanicusJuiceWorldSubsystem.h"
 
 #include "BotanicusGameState.h"
 #include "Engine/World.h"
@@ -430,6 +431,10 @@ bool ABotanicusPlantPotActor::UpdateCarnivoreVisual(int32 Slot, const FBotanicus
 	Visual->SetActorLocation(Soil);
 	const auto State = GetCarnivoreState(Slot);
 	Visual->SetPlantPresentation(State.Behavior, Height);
+	UBotanicusJuiceWorldSubsystem::SetNormalPlant(Visual->GetCanopy(),
+		Definition->Element == EBotanicusPlantElement::Normal && !ActorHasTag(TEXT("BotanicusPlacementPreview"))
+			? Definition->PlantKey : NAME_None,
+		Growth);
 	Visual->SetEscapeWarning(!Definition->MobileCarnivore.IsNull() && State.EscapeHours > 0.f
 		? FMath::Clamp(State.EscapeHours / FMath::Max(.001f, Definition->Carnivorous.EscapeGracePeriod), 0.f, 1.f)
 		: 0.f);

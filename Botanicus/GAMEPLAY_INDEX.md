@@ -28,7 +28,7 @@ La barre rapide stocke et équipe les objets avec leur état par slot.
 
 ## Placement et transport d’objets
 
-Le placement combine aperçu local, supports compatibles et portage coopératif.
+Le placement combine aperçu local, supports compatibles et portage coopératif. `ResolvePotStackPlacement` emboîte les pots vides d’un même modèle. Les liens de la pile sont restaurés avec les objets du monde.
 - **Sources** `BotanicusPlayerControllerFurniturePlacement.cpp`, `Delivery/BotanicusPlaceableItemActor.cpp`, `Delivery/BotanicusLargeEquipmentActor.cpp`, `Building/BotanicusPlacementSurfaceComponent.cpp`.
 - **Symboles** `ABotanicusPlayerController::BeginWorldItemMove`, `ResolveFurniturePlacement`, `ABotanicusPlaceableItemActor::ConfigureAsLocalPreview`, `ABotanicusLargeEquipmentActor::BeginCooperativeHold`, `ConfirmPlacement`, `UBotanicusPlacementSurfaceComponent::GetSupportedItems`.
 - **Dépendances** Catalogue d’objets, slots de rangement, plans de travail, volume de placement et personnage porteur.
@@ -58,11 +58,13 @@ La croissance dépend de l’espèce et des soins, qui conditionnent la récolte
 - **Dépendances** `UBotanicusPlantCatalog`, terreau, eau, conditions locales, maladies, outil de récolte et hotbar.
 - **Réseau / sauvegarde** Simulation serveur. Croissance et soins repris via `RestoreGrowingState` ou l’état des slots de jardinière.
 
+Une plante morte est noircie, courbée et signalée par une icône de tête de mort. Le clic gauche avec le multi-outil en mode pelle la jette et déclenche un nuage de cendre via le relais visuel. Le serveur vide l’emplacement et conserve le terreau.
+
 ## Rempotage
 
-Le transplantoir transfère une plante et son état de culture vers un pot compatible.
+Un clic droit sur un pot de culture ou un emplacement de jardinière dépote la plante vivante, à tout stade de croissance. Un second clic droit la replante dans un emplacement compatible avec du terreau. La progression, les soins et les maladies suivent la plante. Une motte avec racines accompagne la plante portée et le dépotage déclenche une chute de terre via le relais visuel. Le transplantoir conserve ses interactions de récolte et de préparation à la vente.
 - **Sources** `BotanicusPlayerController.cpp`, `Growing/BotanicusPlantCompatibility.cpp`, `Sales/BotanicusSalePotActor.cpp`.
-- **Symboles** `ABotanicusPlayerController::TryUseGardenTrowelForTransplant`, `ServerUseGardenTrowelForTransplant`, `RestoreCarriedTransplantState`, `ABotanicusSalePotActor::RestoreSalePotState`.
+- **Symboles** `ABotanicusPlayerController::TryContextTransplant`, `ServerUseGardenTrowelForTransplant`, `ResolveTransplantSlot`, `ExchangeTransplantPlant`, `RestoreCarriedTransplantState`.
 - **Dépendances** Outil sélectionné, compatibilité plante/terreau, état du pot cible et éventuel passage au circuit de vente.
 - **Réseau / sauvegarde** Action serveur. Plante portée sauvée dans `FBotanicusSavedPlayerInventory`.
 

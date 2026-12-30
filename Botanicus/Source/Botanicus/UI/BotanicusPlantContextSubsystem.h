@@ -39,6 +39,7 @@ private:
     struct FSlotWidgets
     {
         TWeakObjectPtr<UWidgetComponent> Growth,Environment;
+        TWeakObjectPtr<UWidgetComponent> DeathMarker;
     };
     struct FEntry
     {
@@ -82,6 +83,8 @@ private:
     bool IsPlanted(const FTarget& Target) const;
     FVector PlantPoint(const FTarget& Target) const;
     bool CanSee(APlayerController& Player,const FVector& Point,AActor* Plant,float Distance) const;
+    bool IsDead(const FTarget& Target) const;
+    void UpdateDeathMarker(FSlotWidgets& Slot, const FTarget& Target, const FVector& Eye, bool bVisible);
     void ShowTarget(const FTarget& Target,float Opacity);
     void RefreshAlerts(APlayerController& Player);
     UTexture2D* Icon(const TCHAR* Path);

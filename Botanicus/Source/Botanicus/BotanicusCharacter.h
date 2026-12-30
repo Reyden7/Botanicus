@@ -44,6 +44,19 @@ enum class EBotanicusEquipmentCarryRole : uint8
 	Helper
 };
 
+USTRUCT()
+struct FBotanicusObservedTransplant
+{
+	GENERATED_BODY()
+
+	UPROPERTY() FName PlantKey;
+	UPROPERTY() FName ItemKey;
+	UPROPERTY() float Growth = 0.0f;
+	UPROPERTY() float VisualSize = 1.0f;
+
+	bool operator==(const FBotanicusObservedTransplant&) const = default;
+};
+
 /**
  *  A basic first person character
  */
@@ -272,7 +285,8 @@ public:
 
 	USkeletalMeshComponent* GetRobotMesh() const { return RobotMesh; }
 	void RegisterHeldItem(UBotanicusHeldItemComponent* Item, bool bRegister);
-	void SetObservedQuickBarItem(FName ItemKey);
+	void SetObservedQuickBarItem(FName ItemKey, bool bRebuild = false);
+	void SetObservedTransplant(const FBotanicusObservedTransplant& State);
 	void SetSlingshotCharge(double StartedAt);
 	void NotifySlingshotRelease(float Power, const FVector& Origin);
 private:
@@ -467,6 +481,11 @@ private:
 	TArray<TWeakObjectPtr<UBotanicusHeldItemComponent>> HeldItemSources;
 	TWeakObjectPtr<ABotanicusWaterReserveActor> PresentedLakeHose;
 	TWeakObjectPtr<ABotanicusPlaceableItemActor> ObservedQuickBarItem;
+	bool bShowingLocalTransplantRobot = false;
+	UPROPERTY(ReplicatedUsing=OnRep_ObservedTransplant)
+	FBotanicusObservedTransplant ObservedTransplant;
+	UFUNCTION()
+	void OnRep_ObservedTransplant();
 	TWeakObjectPtr<ABotanicusDeliveryParcelActor> CarriedParcelForAnimation;
 	TWeakObjectPtr<ABotanicusDeliveryOrderPaper> ReadingDeliveryPaper;
 };

@@ -3,6 +3,7 @@
 #include "Visuals/BotanicusPlacementJuiceSettings.h"
 #include "Sales/Checkout/BotanicusCheckoutSettings.h"
 #include "Visuals/BotanicusJuiceRelay.h"
+#include "Growing/BotanicusPlantSubsystem.h"
 #include "Visuals/BotanicusPotSoilVisualActor.h"
 #include "Audio/BotanicusAudioRelay.h"
 #include "BotanicusCharacter.h"
@@ -47,6 +48,31 @@ void UBotanicusJuiceWorldSubsystem::OnWorldBeginPlay(UWorld& World)
 	MotionCatalog=Settings->MotionCatalog.LoadSynchronous();
 	NoctifloreCatalog=GetDefault<UBotanicusNoctifloreSettings>()->GlowCatalog.LoadSynchronous();
 	SporeSystem=GetDefault<UBotanicusNoctifloreSettings>()->SporeSystem.LoadSynchronous();
+	ShadowPlantMaterial = LoadObject<UMaterialInterface>(nullptr,
+		TEXT("/Game/Botanicus/VFX/Shadow/M_ShadowPlantPenumbra.M_ShadowPlantPenumbra"));
+	FirePlantMaterial = LoadObject<UMaterialInterface>(nullptr,
+		TEXT("/Game/Botanicus/VFX/Fire/M_FirePlantHeatPlume.M_FirePlantHeatPlume"));
+	MagmoraLavaCatalog = LoadObject<UBotanicusPlantMotionCatalog>(nullptr,
+		TEXT("/Game/Botanicus/VFX/Fire/DA_MagmoraLava.DA_MagmoraLava"));
+	NormalPlantCatalog = LoadObject<UBotanicusPlantMotionCatalog>(nullptr,
+		TEXT("/Game/Botanicus/VFX/NormalPlants/DA_NormalPlantBreeze.DA_NormalPlantBreeze"));
+	NormalPollenSystem = LoadObject<UNiagaraSystem>(nullptr,
+		TEXT("/Game/Botanicus/VFX/NormalPlants/NS_NormalPlantPollen.NS_NormalPlantPollen"));
+	WaterPlantCatalog = LoadObject<UBotanicusPlantMotionCatalog>(nullptr,
+		TEXT("/Game/Botanicus/VFX/WaterPlants/DA_WaterPlantMaterials.DA_WaterPlantMaterials"));
+	WaterPlantMist = LoadObject<UMaterialInterface>(nullptr,
+		TEXT("/Game/Botanicus/VFX/WaterPlants/M_WaterPlantMist.M_WaterPlantMist"));
+	IceGroundMaterial = LoadObject<UMaterialInterface>(nullptr,
+		TEXT("/Game/Botanicus/VFX/Ice/M_IcePlantGroundFrost.M_IcePlantGroundFrost"));
+	IceSnowMaterial = LoadObject<UMaterialInterface>(nullptr,
+		TEXT("/Game/Botanicus/VFX/Ice/M_IcePlantSoilSnow.M_IcePlantSoilSnow"));
+	IceMistMaterial = LoadObject<UMaterialInterface>(nullptr,
+		TEXT("/Game/Botanicus/VFX/Ice/M_IcePlantWhiteMist.M_IcePlantWhiteMist"));
+	IceFoliageCatalog = LoadObject<UBotanicusPlantMotionCatalog>(nullptr,
+		TEXT("/Game/Botanicus/VFX/Ice/DA_IceFoliageFrost.DA_IceFoliageFrost"));
+	IceFlakeSystem = LoadObject<UNiagaraSystem>(nullptr,
+		TEXT("/Game/Botanicus/VFX/Ice/NS_IcePlantSnowflakes.NS_IcePlantSnowflakes"));
+	PlantEffectSphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	UpdateNoctiflores(); // Apply disabled/custom settings before the first rendered frame.
 	UpdateMotionParameters();
 	WaterStreamMaterial=Settings->WaterStreamMaterial.LoadSynchronous();BurstSystem=Settings->BurstSystem.LoadSynchronous();
@@ -162,11 +188,24 @@ void UBotanicusJuiceWorldSubsystem::Deinitialize()
 	for(auto& Pair:Water) {if(Pair.Value.Stream) Pair.Value.Stream->DestroyComponent();if(IsValid(Pair.Value.RemoteCan)) Pair.Value.RemoteCan->Destroy();}
 	for(auto& Burst:Bursts) if(Burst.Component) {Burst.Component->DeactivateImmediate();Burst.Component->DestroyComponent();}
 	ClearNoctifloreSpores();NoctifloreCandidates.Reset();
+	ClearShadowPlants();
+	ShadowPlantCandidates.Reset();
+	ClearFirePlants();
+	FirePlantCandidates.Reset();
+	ClearWaterPlants();
+	WaterPlantCandidates.Reset();
+	ClearNormalPlants();
+	NormalPlantCandidates.Reset();
+	ClearIcePlants();
+	IcePlantCandidates.Reset();
 	Water.Reset();Bursts.Reset();WetnessTransitions.Reset();Super::Deinitialize();
 }
 
 namespace
 {
+constexpr uint8 DeadPlantDiscardEvent = 5;
+constexpr uint8 PlantUprootEvent = 6;
+
 FVector LifecyclePosition(AActor* Pot,UStaticMeshComponent* Foliage)
 {
 	return IsValid(Foliage) ? Foliage->Bounds.Origin+FVector(0,0,Foliage->Bounds.BoxExtent.Z*.35f) : Pot->GetActorLocation()+FVector(0,0,35);
@@ -186,12 +225,66 @@ void UBotanicusJuiceWorldSubsystem::HarvestSucceeded(AActor* Pot,UStaticMeshComp
 	if(IsValid(Pot) && Pot->HasAuthority()) if(auto* Juice=Pot->GetWorld()->GetSubsystem<UBotanicusJuiceWorldSubsystem>())
 		if(auto* Events=Juice->GetRelay()) Events->Lifecycle(Pot,4,LifecyclePosition(Pot,Foliage));
 }
+void UBotanicusJuiceWorldSubsystem::DeadPlantDiscarded(AActor* Pot, const FVector& Position)
+{
+	if (!IsValid(Pot) || !Pot->HasAuthority()) return;
+	if (auto* Juice = Pot->GetWorld()->GetSubsystem<UBotanicusJuiceWorldSubsystem>())
+	{
+		if (auto* Events = Juice->GetRelay()) Events->Lifecycle(Pot, DeadPlantDiscardEvent, Position);
+	}
+}
+
+void UBotanicusJuiceWorldSubsystem::PlantUprooted(AActor* Pot, const FVector& Position)
+{
+	if (!IsValid(Pot) || !Pot->HasAuthority()) return;
+	if (auto* Juice = Pot->GetWorld()->GetSubsystem<UBotanicusJuiceWorldSubsystem>())
+	{
+		if (auto* Events = Juice->GetRelay()) Events->Lifecycle(Pot, PlantUprootEvent, Position);
+	}
+}
+
 void UBotanicusJuiceWorldSubsystem::ReceiveLifecycle(uint32 Sequence,AActor* Pot,uint8 Event,const FVector& Position)
 {
 	if(Sequence==0 || static_cast<int32>(Sequence-LastLifecycleSequence)<=0) return;
 	LastLifecycleSequence=Sequence;
 	const auto* S=GetDefault<UBotanicusJuiceSettings>();
-	if(!S->bEnabled || !S->bLifecycleBursts || S->TransitionIntensity<=0 || !IsValid(Pot) || Event<1 || Event>4 || FVector::DistSquared(ListenerPosition(),Position)>FMath::Square(S->GrowthDisplayDistance)) return;
+	if(!S->bEnabled || !S->bLifecycleBursts || S->TransitionIntensity<=0 || !IsValid(Pot) ||
+		Event<1 || Event>PlantUprootEvent ||
+		FVector::DistSquared(ListenerPosition(),Position)>FMath::Square(S->GrowthDisplayDistance)) return;
+	if (Event == PlantUprootEvent)
+	{
+		const int32 Previous = Bursts.Num();
+		SpawnBurst(Pot, Position + FVector(0, 0, 14), FLinearColor(0.21f, 0.10f, 0.045f, 0.92f),
+			6, 1.7f, 0.38f, -12.0f);
+		if (Bursts.Num() > Previous)
+		{
+			++LifecycleBursts;
+			LastLifecycleEvent = Event;
+		}
+		return;
+	}
+	if (Event == DeadPlantDiscardEvent)
+	{
+		if (Bursts.Num() >= S->MaximumBurstComponents) return;
+		if (!DeadPlantAshSystem)
+		{
+			DeadPlantAshSystem = LoadObject<UNiagaraSystem>(nullptr,
+				TEXT("/Game/Botanicus/VFX/DeadPlant/NS_DeadPlantAsh.NS_DeadPlantAsh"));
+		}
+		if (auto* Component = CreateEffect(DeadPlantAshSystem))
+		{
+			Component->SetWorldLocation(Position + FVector(0, 0, 5));
+			Component->Activate(true);
+			auto& Burst = Bursts.AddDefaulted_GetRef();
+			Burst.Component = Component;
+			Burst.Surface = Pot;
+			Burst.Source = Pot;
+			Burst.ExpireAt = GetWorld()->GetTimeSeconds() + 1.0;
+			++LifecycleBursts;
+			LastLifecycleEvent = Event;
+		}
+		return;
+	}
 	const int32 Count=FMath::Clamp(FMath::RoundToInt((Event==1 ? S->YoungCount : Event==2 ? S->DevelopedCount : Event==3 ? S->MatureCount : S->HarvestCount)*S->TransitionIntensity),0,16);
 	if(Count==0) return;
 	const int32 Previous=Bursts.Num();
@@ -213,6 +306,80 @@ void UBotanicusJuiceWorldSubsystem::UpdateMotionParameters()
 		CachedMotionParameters=Values;
 	}
 }
+void UBotanicusJuiceWorldSubsystem::ApplyMagmoraLava(UStaticMeshComponent& Foliage)
+{
+	if (!MagmoraLavaCatalog)
+	{
+		return;
+	}
+	for (int32 Index = 0; Index < Foliage.GetNumMaterials(); ++Index)
+	{
+		const auto* Material = MagmoraLavaCatalog->Variants.Find(Foliage.GetMaterial(Index));
+		if (Material && *Material)
+		{
+			Foliage.SetMaterial(Index, Material->Get());
+		}
+	}
+}
+
+void UBotanicusJuiceWorldSubsystem::ApplyFallbackWilt(UStaticMeshComponent* Stem, UStaticMeshComponent* Foliage,
+	const FVector& Base, float VisualSize, bool bDead)
+{
+	if (!Stem || !Foliage) return;
+	const FQuat Tilt = bDead ? FRotator(51.0f, UBotanicusPlantSubsystem::GetPlantVisualYaw(VisualSize), 0.0f).Quaternion() : FQuat::Identity;
+	Stem->SetRelativeRotation(Tilt);
+	if (bDead)
+	{
+		Stem->SetRelativeLocation(Base + Tilt.RotateVector(Stem->GetRelativeLocation() - Base));
+		Foliage->SetRelativeLocation(Base + Tilt.RotateVector(Foliage->GetRelativeLocation() - Base));
+	}
+}
+
+bool UBotanicusJuiceWorldSubsystem::SetPlantCharred(UStaticMeshComponent* Foliage, bool bCharred, bool bWilt)
+{
+	if (!IsValid(Foliage) || !Foliage->GetWorld() || Foliage->GetNetMode() == NM_DedicatedServer ||
+		!Foliage->GetOwner() || Foliage->GetOwner()->ActorHasTag(TEXT("BotanicusPlacementPreview")))
+	{
+		return false;
+	}
+	auto* Juice = Foliage->GetWorld()->GetSubsystem<UBotanicusJuiceWorldSubsystem>();
+	if (!Juice)
+	{
+		return false;
+	}
+	if (bCharred && !Juice->CharredPlantMaterial)
+	{
+		Juice->CharredPlantMaterial = LoadObject<UMaterialInterface>(nullptr,
+			TEXT("/Game/Botanicus/VFX/DeadPlant/M_CharredPlant.M_CharredPlant"));
+	}
+	UMaterialInterface* Charred = Juice->CharredPlantMaterial;
+	if (bCharred && Charred)
+	{
+		// The charred material uses slots 0-2 for wilt strength, root height and mesh height.
+		const UStaticMesh* Mesh = Foliage->GetStaticMesh();
+		Foliage->SetCustomPrimitiveDataFloat(0, bWilt && Mesh ? 1.0f : 0.0f);
+		if (bWilt && Mesh)
+		{
+			const FBox Bounds = Mesh->GetBoundingBox();
+			Foliage->SetCustomPrimitiveDataFloat(1, Bounds.Min.Z);
+			Foliage->SetCustomPrimitiveDataFloat(2, Bounds.GetSize().Z);
+		}
+	}
+	bool bChanged = false;
+	if (Charred)
+	{
+		for (int32 Index = 0; Index < Foliage->GetNumMaterials(); ++Index)
+		{
+			if ((Foliage->GetMaterial(Index) == Charred) != bCharred)
+			{
+				Foliage->SetMaterial(Index, bCharred ? Charred : nullptr);
+				bChanged = true;
+			}
+		}
+	}
+	return bChanged;
+}
+
 void UBotanicusJuiceWorldSubsystem::BindFoliage(UStaticMeshComponent* Foliage,bool bAlive,bool bNoctiflore,float Growth)
 {
 	if(!IsValid(Foliage) || !Foliage->GetWorld() || Foliage->GetWorld()->GetNetMode()==NM_DedicatedServer || !Foliage->GetStaticMesh()) return;
@@ -233,12 +400,49 @@ void UBotanicusJuiceWorldSubsystem::BindFoliage(UStaticMeshComponent* Foliage,bo
 	for(int32 Index=0;Index<Foliage->GetNumMaterials();++Index)
 	{
 		UMaterialInterface* Original=Foliage->GetStaticMesh()->GetMaterial(Index);
-		const auto* Variant=Catalog->Variants.Find(Original);if(!Variant || !*Variant) continue;
+		const auto* Variant = Catalog->Variants.Find(Original);
+		UMaterialInterface* MaterialVariant = Variant ? Variant->Get() : nullptr;
+		if (Juice->NormalPlantCatalog)
+		{
+			const auto* BreezeVariant = Juice->NormalPlantCatalog->Variants.Find(Original);
+			if (BreezeVariant && *BreezeVariant)
+			{
+				MaterialVariant = BreezeVariant->Get();
+			}
+		}
+		if (Juice->WaterPlantCatalog)
+		{
+			const auto* WaterVariant = Juice->WaterPlantCatalog->Variants.Find(Original);
+			if (WaterVariant && *WaterVariant)
+			{
+				MaterialVariant = WaterVariant->Get();
+			}
+		}
+		if (Juice->IceFoliageCatalog)
+		{
+			const auto* FrostVariant = Juice->IceFoliageCatalog->Variants.Find(Original);
+			if (FrostVariant && *FrostVariant)
+			{
+				MaterialVariant = FrostVariant->Get();
+			}
+		}
+		if (!MaterialVariant)
+		{
+			continue;
+		}
+		if (Juice->MagmoraLavaCatalog)
+		{
+			const auto* LavaVariant = Juice->MagmoraLavaCatalog->Variants.Find(MaterialVariant);
+			if (LavaVariant && *LavaVariant)
+			{
+				MaterialVariant = LavaVariant->Get();
+			}
+		}
 		const bool bBehindHologram=HologramCache && HologramCache->Materials.IsValidIndex(Index);
         auto* MID=Cast<UMaterialInstanceDynamic>(bBehindHologram ? HologramCache->Materials[Index].Get() : Foliage->GetMaterial(Index));
-        if(!MID || MID->Parent!=*Variant)
+        if(!MID || MID->Parent!=MaterialVariant)
         {
-            MID=UMaterialInstanceDynamic::Create(*Variant,Foliage);
+            MID=UMaterialInstanceDynamic::Create(MaterialVariant,Foliage);
             if(bBehindHologram) HologramCache->Materials[Index]=MID;else Foliage->SetMaterial(Index,MID);
         }
 		if(bNoctiflore) MID->SetScalarParameterValue(TEXT("NoctGrowthStrength"),FMath::Lerp(.65f,1.f,FMath::Clamp(Growth,0.f,1.f)));

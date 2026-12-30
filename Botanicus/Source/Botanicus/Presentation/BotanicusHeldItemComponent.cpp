@@ -22,9 +22,9 @@ FBotanicusHeldItemSettings UBotanicusHeldItemComponent::ResolveSettings(const FB
 
 void UBotanicusHeldItemComponent::Bind(ABotanicusCharacter* Character, USceneComponent& InMount,
 	UPrimitiveComponent& InGeometry, USceneComponent* InLeftGrip, USceneComponent* InRightGrip,
-	EBotanicusHeldItemSource InSource, const FBotanicusHeldItemSettings& Settings)
+	EBotanicusHeldItemSource InSource, const FBotanicusHeldItemSettings& Settings, bool bAllowLocal)
 {
-	if (!IsValid(Character) || Character->IsLocallyControlled() || GetNetMode() == NM_DedicatedServer)
+	if (!IsValid(Character) || (!bAllowLocal && Character->IsLocallyControlled()) || GetNetMode() == NM_DedicatedServer)
 	{
 		Unbind();
 		return;
@@ -48,16 +48,40 @@ void UBotanicusHeldItemComponent::Bind(ABotanicusCharacter* Character, USceneCom
 	SetSettings(Settings);
 }
 
+void UBotanicusHeldItemComponent::LockRightGrip()
+{
+	const auto* Character = Carrier.Get();
+	auto* Mesh = Character ? Character->GetRobotMesh() : nullptr;
+	if (!Mesh || !RightGrip.IsValid() || HasLockedRightGrip() || !Mesh->DoesSocketExist(TEXT("r-hand"))) return;
+	FinalizedGripHandle = Mesh->RegisterOnBoneTransformsFinalizedDelegate(
+		FOnBoneTransformsFinalizedMultiCast::FDelegate::CreateUObject(this, &UBotanicusHeldItemComponent::AlignToRightHand));
+}
+
+void UBotanicusHeldItemComponent::AlignToRightHand()
+{
+	const auto* Character = Carrier.Get();
+	const auto* Grip = RightGrip.Get();
+	auto* Presentation = Mount.Get();
+	if (!Character || !Grip || !Presentation || GetOwner()->IsHidden()) return;
+
+	// Use the evaluated wrist position. The mount keeps its upright carry rotation.
+	const FVector Offset = Character->GetRobotMesh()->GetSocketLocation(TEXT("r-hand")) - Grip->GetComponentLocation();
+	Presentation->AddWorldOffset(Offset);
+}
+
 void UBotanicusHeldItemComponent::Unbind()
 {
 	if (ABotanicusCharacter* Character = Carrier.Get())
 	{
+		if (FinalizedGripHandle.IsValid() && Character->GetRobotMesh())
+			Character->GetRobotMesh()->UnregisterOnBoneTransformsFinalizedDelegate(FinalizedGripHandle);
 		if (Source == EBotanicusHeldItemSource::Book && Geometry.IsValid())
 			Character->GetRobotMesh()->RemoveTickPrerequisiteComponent(Geometry.Get());
 		Character->RegisterHeldItem(this, false);
 	}
 	if (USceneComponent* Presentation = Mount.Get(); Presentation && GetOwner() && Presentation != GetOwner()->GetRootComponent())
 		Presentation->SetRelativeTransform(OriginalRelativeTransform);
+	FinalizedGripHandle.Reset();
 	Carrier.Reset();
 	Mount.Reset();
 	ToolMotion = {};
@@ -229,7 +253,10 @@ FBotanicusHeldItemPose UBotanicusHeldItemComponent::UpdateMount(float DeltaSecon
 		}
 	}
 	if (bRight)
+	{
 		Pose.Right = Right * Frame;
+		Pose.bKeepRightGrip = HasLockedRightGrip();
+	}
 	return Pose;
 }
 

@@ -165,6 +165,118 @@ bool UBotanicusJuiceAssetTools::BuildSpriteSystems()
 #endif
 }
 
+#if WITH_EDITOR
+namespace
+{
+struct FPlantSpriteDefaults
+{
+	int32 Count;
+	float Lifetime;
+	float Size;
+	float Radius;
+	FLinearColor Tint;
+	FVector3f Velocity;
+	FVector3f Gravity;
+};
+
+bool BuildPlantSpriteSystem(const FString& Path, const TCHAR* MaterialPath, const FPlantSpriteDefaults& Defaults)
+{
+	const FString Name = FPackageName::GetLongPackageAssetName(Path);
+	if (LoadObject<UNiagaraSystem>(nullptr, *(Path + TEXT(".") + Name)))
+	{
+		return true;
+	}
+	const auto* Source = LoadObject<UNiagaraSystem>(nullptr,
+		TEXT("/Game/Botanicus/VFX/Noctiflore/NS_NoctifloreSpores.NS_NoctifloreSpores"));
+	auto* Material = LoadObject<UMaterialInterface>(nullptr, MaterialPath);
+	if (!Source || !Material)
+	{
+		return false;
+	}
+	UPackage* Package = CreatePackage(*Path);
+	auto* System = DuplicateObject<UNiagaraSystem>(Source, Package, *Name);
+	System->SetFlags(RF_Public | RF_Standalone);
+	System->ClearFlags(RF_Transient);
+	bool bFoundSprite = false;
+	for (auto& Handle : System->GetEmitterHandles())
+	{
+		if (auto* Data = Handle.GetInstance().GetEmitterData())
+		{
+			for (auto* Renderer : Data->GetRenderers())
+			{
+				if (auto* Sprite = Cast<UNiagaraSpriteRendererProperties>(Renderer))
+				{
+					Sprite->Material = Material;
+					bFoundSprite = true;
+				}
+			}
+		}
+	}
+	if (!bFoundSprite)
+	{
+		return false;
+	}
+	auto& Store = System->GetExposedParameters();
+	Store.SetParameterValue(Defaults.Count, FNiagaraVariable(FNiagaraTypeDefinition::GetIntDef(), TEXT("User.BurstCount")), true);
+	Store.SetParameterValue(Defaults.Lifetime, FNiagaraVariable(FNiagaraTypeDefinition::GetFloatDef(), TEXT("User.Lifetime")), true);
+	Store.SetParameterValue(Defaults.Size, FNiagaraVariable(FNiagaraTypeDefinition::GetFloatDef(), TEXT("User.Size")), true);
+	Store.SetParameterValue(Defaults.Radius, FNiagaraVariable(FNiagaraTypeDefinition::GetFloatDef(), TEXT("User.Radius")), true);
+	Store.SetParameterValue(Defaults.Tint, FNiagaraVariable(FNiagaraTypeDefinition::GetColorDef(), TEXT("User.Tint")), true);
+	Store.SetParameterValue(Defaults.Velocity, FNiagaraVariable(FNiagaraTypeDefinition::GetVec3Def(), TEXT("User.Velocity")), true);
+	Store.SetParameterValue(Defaults.Gravity, FNiagaraVariable(FNiagaraTypeDefinition::GetVec3Def(), TEXT("User.Gravity")), true);
+	System->SetFixedBounds(FBox(FVector(-160), FVector(160)));
+	System->RequestCompile(true);
+	System->WaitForCompilationComplete(false, false);
+	if (!System->IsReadyToRun())
+	{
+		return false;
+	}
+	FAssetRegistryModule::AssetCreated(System);
+	Package->MarkPackageDirty();
+	FSavePackageArgs Args;
+	Args.TopLevelFlags = RF_Public | RF_Standalone;
+	return UPackage::SavePackage(Package, System, *FPackageName::LongPackageNameToFilename(
+		Path, FPackageName::GetAssetPackageExtension()), Args);
+}
+}
+#endif
+
+bool UBotanicusJuiceAssetTools::BuildIcePlantSnowflakes()
+{
+#if WITH_EDITOR
+	return BuildPlantSpriteSystem(TEXT("/Game/Botanicus/VFX/Ice/NS_IcePlantSnowflakes"),
+		TEXT("/Game/Botanicus/VFX/Ice/M_IcePlantSnowflake.M_IcePlantSnowflake"),
+		{6, 3.8f, 3.3f, 22.f, FLinearColor(0.74f, 0.88f, 1.f, 0.9f),
+			FVector3f(2.9f, 1.6f, -2.8f), FVector3f(0, 0, -0.42f)});
+#else
+	return false;
+#endif
+}
+
+bool UBotanicusJuiceAssetTools::BuildDeadPlantAsh()
+{
+#if WITH_EDITOR
+	return BuildPlantSpriteSystem(TEXT("/Game/Botanicus/VFX/DeadPlant/NS_DeadPlantAsh"),
+		TEXT("/Game/Botanicus/VFX/DeadPlant/M_DeadPlantAsh.M_DeadPlantAsh"),
+		{14, 0.76f, 14.0f, 11.0f, FLinearColor::White,
+			FVector3f(9.0f, -5.0f, 43.0f), FVector3f(0.0f, 0.0f, -35.0f)});
+#else
+	return false;
+#endif
+}
+
+bool UBotanicusJuiceAssetTools::BuildNormalPlantPollen()
+{
+#if WITH_EDITOR
+	return BuildPlantSpriteSystem(TEXT("/Game/Botanicus/VFX/NormalPlants/NS_NormalPlantPollen"),
+		TEXT("/Game/Botanicus/VFX/NormalPlants/M_NormalPlantPollen.M_NormalPlantPollen"),
+		{4, 3.9f, 1.75f, 16.f, FLinearColor(1.f, 0.87f, 0.47f, 0.82f),
+			FVector3f(2.4f, 0.9f, 2.5f), FVector3f(0, 0, -0.23f)});
+#else
+	return false;
+#endif
+}
+
 bool UBotanicusJuiceAssetTools::BuildNoctifloreSpores(bool bResetPreviewDefaults)
 {
 #if WITH_EDITOR

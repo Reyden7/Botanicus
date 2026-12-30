@@ -278,6 +278,11 @@ bool ABotanicusPotSoilVisualActor::IntersectSurface(const FVector& Start, const 
 	return bInside;
 }
 
+UProceduralMeshComponent* ABotanicusPotSoilVisualActor::GetSurfaceMesh() const
+{
+	return SoilMesh;
+}
+
 FVector ABotanicusPotSoilVisualActor::GetSurfaceCentre() const
 {
 	const float Fill = FMath::Lerp(FMath::Clamp(MinimumFillFraction, .001f, .25f), 1.f, CurrentFillAlpha);

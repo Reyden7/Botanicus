@@ -21,6 +21,7 @@
 #include "Components/TextRenderComponent.h"
 #include "Components/WidgetComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Growing/BotanicusPlantSubsystem.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "IllegalTrade/BotanicusIllegalTradeSettings.h"
@@ -746,12 +747,9 @@ void ABotanicusIllegalPlanterActor::RefreshVisuals()
 				GetGrowthVisualHeight(Plant, Slot.GrowthProgress);
 			const float Scale = DesiredHeight /
 				FMath::Max(0.01f, Bounds.GetSize().Z);
-			const FVector Centre = Bounds.GetCenter();
 			Visual->SetRelativeScale3D(FVector(Scale));
-			Visual->SetRelativeLocation(FVector(
-				BaseLocation.X - Centre.X * Scale,
-				BaseLocation.Y - Centre.Y * Scale,
-				BaseLocation.Z - Bounds.Min.Z * Scale));
+			Visual->SetRelativeLocation(
+				BaseLocation + UBotanicusPlantSubsystem::GetGrowthMeshOriginOffset(*this, *StageMesh, FVector(Scale)));
 		}
 	}
 	for (int32 Index=0;Index<PlantVisuals.Num();++Index)

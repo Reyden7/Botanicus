@@ -48,6 +48,8 @@ public:
 	FName GetSoilItemKey() const { return SoilItemKey; }
 	FName GetPlantItemKey() const { return PlantItemKey; }
 	float GetPreparationHeightAdjustment() const;
+	bool IsEmptyForNesting() const;
+	bool IsOnPreparationWorkbench() const;
 
 private:
     friend class UBotanicusPlantContextSubsystem;
@@ -56,7 +58,6 @@ private:
 	FBotanicusCarnivoreState StoredCarnivore;
 	float GetSoilLevel() const;
 	bool IsSoilFull() const;
-	bool IsOnPreparationWorkbench() const;
 	bool IsInteractorStillTargeting(AActor* Interactor) const;
 	FVector2D GetConfiguredSoilHorizontalOffset() const;
 	float GetConfiguredSoilMaximumHeight() const;

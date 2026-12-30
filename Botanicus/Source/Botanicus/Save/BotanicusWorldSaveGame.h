@@ -80,6 +80,9 @@ struct BOTANICUS_API FBotanicusSavedPlayerInventory
 	float CarriedTransplantGrowth = 0.0f;
 
 	UPROPERTY()
+	float CarriedTransplantVisualSize = 0.0f;
+
+	UPROPERTY()
 	float CarriedTransplantCare = 0.0f;
 
 	UPROPERTY()
@@ -90,6 +93,9 @@ struct BOTANICUS_API FBotanicusSavedPlayerInventory
 
 	UPROPERTY()
 	FBotanicusCarnivoreState CarriedTransplantCarnivore;
+
+	UPROPERTY()
+	FBotanicusPlantDiseaseState CarriedTransplantDisease;
 };
 
 USTRUCT()
@@ -182,6 +188,8 @@ struct BOTANICUS_API FBotanicusSavedWorldItem
 {
 	GENERATED_BODY()
 
+	UPROPERTY() int32 PotStackSupportIndex = INDEX_NONE;
+
 	UPROPERTY() FGuid BotanistBookInstanceId;
 	UPROPERTY() FGuid DeliveryObjectId;
 	UPROPERTY() FName DeliveryPlatform;
@@ -226,6 +234,9 @@ struct BOTANICUS_API FBotanicusSavedWorldItem
 	float PlantGrowthProgress = 0.0f;
 
 	UPROPERTY()
+	float PlantVisualSize = 0.0f;
+
+	UPROPERTY()
 	float PlantCareScore = 0.0f;
 
 	UPROPERTY()
@@ -247,6 +258,9 @@ struct BOTANICUS_API FBotanicusSavedWorldItem
 
 	UPROPERTY()
 	TArray<float> MultiPlanterGrowthProgress;
+
+	UPROPERTY()
+	TArray<float> MultiPlanterPlantVisualSizes;
 
 	UPROPERTY()
 	TArray<float> MultiPlanterCareScores;

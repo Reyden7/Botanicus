@@ -15,6 +15,7 @@
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraComponent.h"
 #include "Animation/AnimSequence.h"
+#include "Delivery/BotanicusDeliveryShipAnimInstance.h"
 #include "Animation/AnimSingleNodeInstance.h"
 #include "Engine/SkeletalMesh.h"
 #if WITH_EDITOR
@@ -33,6 +34,9 @@ ABotanicusDeliveryShip::ABotanicusDeliveryShip()
     PrimaryActorTick.bStartWithTickEnabled = false;
 
     DoorAnimation=TSoftObjectPtr<UAnimSequence>(FSoftObjectPath(TEXT("/Game/Botanicus/Items/livreur/animation/Animation_doors.Animation_doors")));
+    DeliveryMeshV2 = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(TEXT("/Game/Botanicus/Items/livreur/V2/LivreurRig.LivreurRig")));
+    DoorAnimationV2 = TSoftObjectPtr<UAnimSequence>(FSoftObjectPath(TEXT("/Game/Botanicus/Items/livreur/V2/openDoors.openDoors")));
+    TurbineAnimationV2 = TSoftObjectPtr<UAnimSequence>(FSoftObjectPath(TEXT("/Game/Botanicus/Items/livreur/V2/turbines.turbines")));
     EngineSound = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Botanicus/Audio/Delivery/SW_DeliveryEngine.SW_DeliveryEngine")));
     HornSound = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Botanicus/Audio/Delivery/SW_DeliveryHorn.SW_DeliveryHorn")));
     DoorSound = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Botanicus/Audio/Delivery/SW_DeliveryDoors.SW_DeliveryDoors")));
@@ -115,7 +119,6 @@ void ABotanicusDeliveryShip::BeginPlay()
         if (Child != VisualPivot && Child != CargoDropPoint)
             Child->AttachToComponent(VisualPivot,FAttachmentTransformRules::KeepRelativeTransform);
     LoadedHorn = HornSound.LoadSynchronous(); LoadedDoors = DoorSound.LoadSynchronous();
-    LoadedDoorAnimation=DoorAnimation.LoadSynchronous();
     InitializeDoorAnimation();
     if (GetNetMode()!=NM_DedicatedServer)
     {
@@ -471,7 +474,9 @@ void ABotanicusDeliveryShip::EmitSmoke()
 
 float ABotanicusDeliveryShip::GetDoorOpenPosition() const
 {
-    return LoadedDoorAnimation?FMath::Clamp(DoorMotionEndTime,0.f,LoadedDoorAnimation->GetPlayLength()):0;
+    if (!LoadedDoorAnimation) return 0.f;
+    const float Length = LoadedDoorAnimation->GetPlayLength();
+    return bUsingDeliveryMeshV2 ? Length : FMath::Clamp(DoorMotionEndTime, 0.f, Length);
 }
 float ABotanicusDeliveryShip::GetDoorMotionDuration() const
 {
@@ -481,23 +486,59 @@ float ABotanicusDeliveryShip::GetDoorMotionDuration() const
 }
 void ABotanicusDeliveryShip::InitializeDoorAnimation()
 {
+    static const FSoftObjectPath LegacyMeshPath(TEXT("/Game/Botanicus/Items/livreur/livreur.livreur"));
+    TInlineComponentArray<USkeletalMeshComponent*> Components(this);
+    for (USkeletalMeshComponent* Component : Components)
+    {
+        if (FSoftObjectPath(Component->GetSkeletalMeshAsset()) != LegacyMeshPath)
+            continue;
+
+        USkeletalMesh* Mesh = DeliveryMeshV2.LoadSynchronous();
+        UAnimSequence* Doors = DoorAnimationV2.LoadSynchronous();
+        if (!Mesh || !Doors || Mesh->GetSkeleton() != Doors->GetSkeleton())
+            break;
+
+        // Align the V2 rig with the flight direction and center its cargo bay under the root.
+        Component->SetSkeletalMeshAsset(Mesh);
+        Component->EmptyOverrideMaterials();
+        Component->SetRelativeTransform(FTransform(FRotator(0, -90, 0), FVector::ZeroVector, FVector(2.f)));
+        DoorAnimatedMesh = Component;
+        LoadedDoorAnimation = Doors;
+        bUsingDeliveryMeshV2 = true;
+        if (GetNetMode() != NM_DedicatedServer)
+        {
+            LoadedTurbineAnimation = TurbineAnimationV2.LoadSynchronous();
+            if (LoadedTurbineAnimation && LoadedTurbineAnimation->GetSkeleton() != Mesh->GetSkeleton())
+                LoadedTurbineAnimation = nullptr;
+        }
+        break;
+    }
+
+    if (!LoadedDoorAnimation)
+        LoadedDoorAnimation = DoorAnimation.LoadSynchronous();
     if(!LoadedDoorAnimation)return;
     auto Compatible=[this](USkeletalMeshComponent* Component)
     {
         const auto* Mesh=Component?Component->GetSkeletalMeshAsset():nullptr;
         return Mesh && Mesh->GetSkeleton()==LoadedDoorAnimation->GetSkeleton();
     };
-    // The current Blueprint owns a separate SkeletalMesh component; its native slot is empty.
-    if(Compatible(ShipSkeletalMesh))DoorAnimatedMesh=ShipSkeletalMesh;
-    else
+    if (!DoorAnimatedMesh)
     {
-        TInlineComponentArray<USkeletalMeshComponent*> Components(this);
-        for(auto* Component:Components)if(Compatible(Component)){DoorAnimatedMesh=Component;break;}
+        if (Compatible(ShipSkeletalMesh)) DoorAnimatedMesh = ShipSkeletalMesh;
+        else for (USkeletalMeshComponent* Component : Components)
+        {
+            if (Compatible(Component)) { DoorAnimatedMesh = Component; break; }
+        }
     }
     if(!DoorAnimatedMesh || GetNetMode()==NM_DedicatedServer)return;
+    DoorAnimatedMesh->AddTickPrerequisiteActor(this);
+    if (bUsingDeliveryMeshV2)
+    {
+        DoorAnimatedMesh->SetAnimInstanceClass(UBotanicusDeliveryShipAnimInstance::StaticClass());
+        return;
+    }
     DoorAnimatedMesh->SetAnimationMode(EAnimationMode::AnimationSingleNode);
     DoorAnimatedMesh->SetAnimation(LoadedDoorAnimation);
-    DoorAnimatedMesh->AddTickPrerequisiteActor(this);
     if(auto* Instance=DoorAnimatedMesh->GetSingleNodeInstance())
     {
         Instance->SetLooping(false);Instance->SetPlaying(false);
@@ -506,21 +547,29 @@ void ABotanicusDeliveryShip::InitializeDoorAnimation()
 void ABotanicusDeliveryShip::UpdateDoorAnimation(bool bRefreshPose)
 {
     if(!DoorAnimatedMesh || !LoadedDoorAnimation || GetNetMode()==NM_DedicatedServer)return;
-    auto* Instance=DoorAnimatedMesh->GetSingleNodeInstance();if(!Instance)return;
+    const double Now = ServerNow();
     const float Length=GetDoorOpenPosition();
-    const float Alpha=Flight.Duration>0?FMath::Clamp(float((ServerNow()-Flight.StartedAt)/Flight.Duration),0.f,1.f):1.f;
+    const float Alpha=Flight.Duration>0?FMath::Clamp(float((Now-Flight.StartedAt)/Flight.Duration),0.f,1.f):1.f;
     float Position=0;
     if(Flight.Phase==EBotanicusDeliveryShipPhase::OpeningDoors)Position=Length*Alpha;
     else if(Flight.Phase==EBotanicusDeliveryShipPhase::Dropping)Position=Length;
     else if(Flight.Phase==EBotanicusDeliveryShipPhase::ClosingDoors)Position=Length*(1-Alpha);
-    // Absolute server time drives both directions. No local accumulated time, looping, notifies or per-frame RPC.
-    if(bRefreshPose || Position!=LastDoorPosition)
+    // Absolute server time drives the door pose and keeps the turbines spinning across phase changes.
+    if (auto* Anim = Cast<UBotanicusDeliveryShipAnimInstance>(DoorAnimatedMesh->GetAnimInstance()))
     {
-        Instance->SetPosition(Position,false);LastDoorPosition=Position;
-        if(bRefreshPose)
-        {
-            DoorAnimatedMesh->TickAnimation(0,false);
-            DoorAnimatedMesh->RefreshBoneTransforms();
-        }
+        const double FlightAge = Flight.Phase == EBotanicusDeliveryShipPhase::Inactive
+            ? 0.0 : FMath::Max(0.0, Now - Flight.SequenceStartedAt);
+        Anim->SetPose(LoadedDoorAnimation, Position, LoadedTurbineAnimation, FlightAge);
+    }
+    else if (auto* Instance = DoorAnimatedMesh->GetSingleNodeInstance(); Instance && (bRefreshPose || Position != LastDoorPosition))
+    {
+        Instance->SetPosition(Position, false);
+        LastDoorPosition = Position;
+    }
+
+    if (bRefreshPose)
+    {
+        DoorAnimatedMesh->TickAnimation(0, false);
+        DoorAnimatedMesh->RefreshBoneTransforms();
     }
 }

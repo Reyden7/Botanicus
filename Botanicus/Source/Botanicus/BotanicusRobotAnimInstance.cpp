@@ -10,6 +10,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerState.h"
 #include "GameFramework/WorldSettings.h"
+#include "Presentation/BotanicusHeldItemComponent.h"
 #include "Tools/BotanicusMultiToolComponent.h"
 
 namespace
@@ -255,7 +256,8 @@ bool UBotanicusRobotAnimInstance::HasActiveInteractionPose(const ABotanicusChara
 	const UAnimInstance* LegacyAnimation = Owner.GetMesh()->GetAnimInstance();
 	const UBotanicusMultiToolComponent* Tool = MultiTool.Get();
 	const auto* Controller = Cast<ABotanicusPlayerController>(Owner.GetController());
-	return bIsCarryingBox || Owner.IsCarryingEquipment() || Owner.GetHeldWateringCan() ||
+	const auto* Grip = Owner.GetRobotHeldGrip();
+	return (Grip && Grip->HasLockedRightGrip()) || bIsCarryingBox || Owner.IsCarryingEquipment() || Owner.GetHeldWateringCan() ||
 		Owner.IsUsingOrderComputer() || Owner.IsRobotEmotePlaying() ||
 		(Controller && Controller->IsQuickBarInputBlocked(false)) ||
 		(Tool && Tool->GetMode() != EBotanicusMultiToolMode::Neutral) ||

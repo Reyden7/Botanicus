@@ -3,7 +3,6 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
-#include "Styling/SlateBrush.h"
 #include "Growing/BotanicusPlantCatalog.h"
 #include "BotanicusBotanistNotebookWidget.generated.h"
 
@@ -36,18 +35,15 @@ private:
 		TWeakObjectPtr<UTextBlock> Name;
 		TWeakObjectPtr<UTextBlock> Illustration;
 		TWeakObjectPtr<UImage> IllustrationImage;
-		FSlateBrush DefaultIllustrationBrush;
 		TWeakObjectPtr<UImage> ElementIcon;
 		TWeakObjectPtr<UImage> TemperatureIcon;
 		TWeakObjectPtr<UImage> AirHumidityIcon;
 		TWeakObjectPtr<UImage> LuminosityIcon;
-		TWeakObjectPtr<UImage> WaterIcon;
 		TWeakObjectPtr<UImage> GrowthIcon;
 		TWeakObjectPtr<UTextBlock> Element;
 		TWeakObjectPtr<UTextBlock> Temperature;
 		TWeakObjectPtr<UTextBlock> AirHumidity;
 		TWeakObjectPtr<UTextBlock> Luminosity;
-		TWeakObjectPtr<UTextBlock> Water;
 		TWeakObjectPtr<UTextBlock> Growth;
 		TWeakObjectPtr<URichTextBlock> Note;
 	};

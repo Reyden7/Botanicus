@@ -8,6 +8,7 @@
 
 class UTextBlock;
 class UImage;
+class UTexture2D;
 class UOverlay;
 class UProgressBar;
 class UCanvasPanel;
@@ -21,12 +22,14 @@ class BOTANICUS_API UBotanicusInteractionTargetWidget
 	GENERATED_BODY()
 
 public:
+	explicit UBotanicusInteractionTargetWidget(const FObjectInitializer& ObjectInitializer);
 	void SetTargetName(const FText& TargetName);
     void SetContextStatus(const FText& Status);
 	void SetKeyboardPrompt(
 		const FText& ActionText,
 		const FText& TargetName);
 	void SetPassivePlantPrompt(const FText& PlantName);
+	void SetRightMousePrompt(const FText& InActionText, const FText& InTargetName);
 	void SetLeftMousePrompt(
 		const FText& ActionText,
 		const FText& TargetName,
@@ -59,12 +62,16 @@ private:
     ESlateVisibility ContextBackgroundVisibility=ESlateVisibility::HitTestInvisible;
 	void UpdateAdaptiveHeight();
 	void ApplyPanelSize(float NewWidth, float NewHeight);
-	void SetPromptIcon(bool bLeftMouse);
+	void SetPromptIcon(bool bLeftMouse, bool bRightMouse = false);
+	void SetMousePrompt(const FText& InActionText, const FText& InTargetName, bool bRequiresHold, bool bRightMouse);
 	void EnsureHoldIndicators();
 	void RefreshHoldIndicators();
 
 	UPROPERTY(Transient, meta=(BindWidgetOptional))
 	TObjectPtr<UTextBlock> TargetNameText;
+
+	UPROPERTY()
+	TObjectPtr<UTexture2D> RightMouseIcon;
 
 	UPROPERTY(Transient, meta=(BindWidgetOptional))
 	TObjectPtr<UTextBlock> ActionLabel;

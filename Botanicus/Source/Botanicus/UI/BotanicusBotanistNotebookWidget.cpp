@@ -6,6 +6,7 @@
 #include "BotanicusGameState.h"
 #include "Catalog/BotanicusItemCatalogSubsystem.h"
 #include "Components/Button.h"
+#include "Components/CanvasPanelSlot.h"
 #include "Components/Image.h"
 #include "Components/RichTextBlock.h"
 #include "Components/TextBlock.h"
@@ -16,6 +17,8 @@
 #include "Growing/BotanicusPlantSubsystem.h"
 #include "Input/Reply.h"
 #include "InputCoreTypes.h"
+#include "Misc/PackageName.h"
+#include "Styling/CoreStyle.h"
 
 namespace
 {
@@ -67,6 +70,22 @@ float DiseaseDelaySeconds(
 		return Plant.DiseaseSusceptibility.ExcessLightDelaySeconds;
 	}
 	return 0.0f;
+}
+
+UTexture2D* LoadNotebookIllustration(const FBotanicusPlantDefinition& Definition)
+{
+	if (!Definition.CarnivoreIllustration.IsNull())
+	{
+		return Definition.CarnivoreIllustration.LoadSynchronous();
+	}
+
+	const FString AssetName = FString::Printf(TEXT("T_Notebook_%s"), *Definition.PlantKey.ToString());
+	const FString PackageName = TEXT("/Game/Botanicus/UI/Botanist/PlantIllustrations/") + AssetName;
+	if (!FPackageName::DoesPackageExist(PackageName))
+	{
+		return nullptr;
+	}
+	return LoadObject<UTexture2D>(nullptr, *(PackageName + TEXT(".") + AssetName));
 }
 
 UTexture2D* PlantElementIcon(EBotanicusPlantElement Element)
@@ -151,21 +170,50 @@ void UBotanicusBotanistNotebookWidget::BindPageWidgets(
 	OutWidgets.Name = FindText(TEXT("PlantNameLabel"));
 	OutWidgets.Illustration = FindText(TEXT("PlantIllustrationLabel"));
 	OutWidgets.IllustrationImage = FindImage(TEXT("PlantImage"));
-	if (OutWidgets.IllustrationImage.IsValid())
-		OutWidgets.DefaultIllustrationBrush = OutWidgets.IllustrationImage->GetBrush();
 	OutWidgets.ElementIcon = FindImage(TEXT("ElementIcon"));
 	OutWidgets.TemperatureIcon = FindImage(TEXT("TemperatureIcon"));
 	OutWidgets.AirHumidityIcon = FindImage(TEXT("AirHumidityIcon"));
 	OutWidgets.LuminosityIcon = FindImage(TEXT("LuminosityIcon"));
-	OutWidgets.WaterIcon = FindImage(TEXT("WaterIcon"));
 	OutWidgets.GrowthIcon = FindImage(TEXT("GrowthIcon"));
 	OutWidgets.Element = FindText(TEXT("ElementLabel"));
 	OutWidgets.Temperature = FindText(TEXT("TemperatureLabel"));
+	if (UTextBlock* TemperatureLabel = OutWidgets.Temperature.Get())
+	{
+		// The notebook font has no glyph for the degree sign.
+		FSlateFontInfo TemperatureFont = TemperatureLabel->GetFont();
+		const TSharedRef<FStandaloneCompositeFont> CompositeFont = MakeShared<FStandaloneCompositeFont>();
+		static_cast<FCompositeFont&>(*CompositeFont) = *TemperatureFont.GetCompositeFont();
+		FCompositeSubFont& DegreeFont = CompositeFont->SubTypefaces.AddDefaulted_GetRef();
+		DegreeFont.Typeface = FCoreStyle::GetDefaultFont()->DefaultTypeface;
+		constexpr int32 DegreeSign = 0x00B0;
+		DegreeFont.CharacterRanges.Add(FInt32Range::Inclusive(DegreeSign, DegreeSign));
+		TemperatureFont.FontObject = nullptr;
+		TemperatureFont.CompositeFont = CompositeFont;
+		TemperatureLabel->SetFont(TemperatureFont);
+	}
 	OutWidgets.AirHumidity = FindText(TEXT("AirHumidityLabel"));
 	OutWidgets.Luminosity = FindText(TEXT("LuminosityLabel"));
-	OutWidgets.Water = FindText(TEXT("WaterLabel"));
 	OutWidgets.Growth = FindText(TEXT("GrowthLabel"));
 	OutWidgets.Note = FindRichText(TEXT("NoteLabel"));
+
+	// Existing notebook Blueprints still have the former soil row.
+	auto ReplaceSoilWidget = [](UWidget* SoilWidget, UWidget* GrowthWidget)
+	{
+		if (!SoilWidget)
+		{
+			return;
+		}
+		SoilWidget->SetVisibility(ESlateVisibility::Collapsed);
+		const UCanvasPanelSlot* SoilSlot = Cast<UCanvasPanelSlot>(SoilWidget->Slot);
+		if (UCanvasPanelSlot* GrowthSlot = GrowthWidget ? Cast<UCanvasPanelSlot>(GrowthWidget->Slot) : nullptr;
+			SoilSlot && GrowthSlot && SoilWidget->GetParent() == GrowthWidget->GetParent())
+		{
+			const FVector2D GrowthPosition = GrowthSlot->GetPosition();
+			GrowthSlot->SetPosition(FVector2D(GrowthPosition.X, SoilSlot->GetPosition().Y));
+		}
+	};
+	ReplaceSoilWidget(FindImage(TEXT("WaterIcon")), OutWidgets.GrowthIcon.Get());
+	ReplaceSoilWidget(FindText(TEXT("WaterLabel")), OutWidgets.Growth.Get());
 }
 
 void UBotanicusBotanistNotebookWidget::BindDesignerWidgets()
@@ -444,13 +492,11 @@ void UBotanicusBotanistNotebookWidget::ShowPlantOnPage(
 		SetDetailText(Page.Temperature, FText::GetEmpty());
 		SetDetailText(Page.AirHumidity, FText::GetEmpty());
 		SetDetailText(Page.Luminosity, FText::GetEmpty());
-		SetDetailText(Page.Water, FText::GetEmpty());
 		SetDetailText(Page.Growth, FText::GetEmpty());
 		SetNoteText(Page.Note, FText::GetEmpty());
 		const TWeakObjectPtr<UImage> Images[] = {
 			Page.IllustrationImage, Page.ElementIcon, Page.TemperatureIcon,
-			Page.AirHumidityIcon, Page.LuminosityIcon, Page.WaterIcon,
-			Page.GrowthIcon};
+			Page.AirHumidityIcon, Page.LuminosityIcon, Page.GrowthIcon};
 		for (const TWeakObjectPtr<UImage>& Image : Images)
 		{
 			if (Image.IsValid()) Image->SetVisibility(ESlateVisibility::Collapsed);
@@ -465,7 +511,7 @@ void UBotanicusBotanistNotebookWidget::ShowPlantOnPage(
 	const FBotanicusPlantDefinition& Definition = PlantDefinitions[PlantIndex];
 	const TWeakObjectPtr<UImage> DetailIcons[] = {
 		Page.ElementIcon, Page.TemperatureIcon, Page.AirHumidityIcon,
-		Page.LuminosityIcon, Page.WaterIcon, Page.GrowthIcon};
+		Page.LuminosityIcon, Page.GrowthIcon};
 	for (const TWeakObjectPtr<UImage>& Icon : DetailIcons)
 	{
 		if (Icon.IsValid()) Icon->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
@@ -475,35 +521,57 @@ void UBotanicusBotanistNotebookWidget::ShowPlantOnPage(
 	if (!bDiscoveredCarnivoreGuide && !DiscoveredPlantKeys.Contains(Definition.PlantKey))
 	{
 		SetDetailText(Page.Name, FText::FromString(TEXT("????????????")));
-		SetDetailText(Page.Illustration, FText::FromString(TEXT("?")));
+		SetDetailText(Page.Illustration, NSLOCTEXT("BotanistNotebook", "UndiscoveredPlant", "Non découverte"));
 		SetDetailText(Page.Element, FText::FromString(TEXT("Type : ???")));
 		SetDetailText(Page.Temperature, FText::FromString(TEXT("Température : ???")));
 		SetDetailText(Page.AirHumidity, FText::FromString(TEXT("Humidité : ???")));
 		SetDetailText(Page.Luminosity, FText::FromString(TEXT("Luminosité : ???")));
-		SetDetailText(Page.Water, FText::FromString(TEXT("Terreau : ???")));
 		SetDetailText(Page.Growth, FText::FromString(TEXT("Croissance : ???")));
 		SetNoteText(Page.Note, FText::FromString(TEXT("Note : ???")));
 		if (Page.IllustrationImage.IsValid())
 		{
-			Page.IllustrationImage->SetBrush(Page.DefaultIllustrationBrush);
-			Page.IllustrationImage->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+			Page.IllustrationImage->SetBrushFromTexture(nullptr);
+			Page.IllustrationImage->SetVisibility(ESlateVisibility::Collapsed);
 		}
 		return;
 	}
 
-	if (Page.IllustrationImage.IsValid())
+	UImage* IllustrationImage = Page.IllustrationImage.Get();
+	UTexture2D* Illustration = IllustrationImage ? LoadNotebookIllustration(Definition) : nullptr;
+	if (IllustrationImage)
 	{
-		auto* Illustration = Definition.CarnivoreIllustration.LoadSynchronous();
-		if (Illustration)
-			Page.IllustrationImage->SetBrushFromTexture(Illustration, true);
-		Page.IllustrationImage->SetVisibility(Illustration ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+		IllustrationImage->SetBrushFromTexture(Illustration);
+		IllustrationImage->SetVisibility(Illustration ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+		FVector2D Scale(1.0, 1.0);
+		if (const UCanvasPanelSlot* IllustrationSlot = Cast<UCanvasPanelSlot>(IllustrationImage->Slot);
+			IllustrationSlot && Illustration)
+		{
+			// While the texture compiles, GetSizeX/Y can report the placeholder's size.
+			FIntPoint IllustrationSize = Illustration->GetImportedSize();
+			if (IllustrationSize.X <= 0 || IllustrationSize.Y <= 0)
+			{
+				IllustrationSize = FIntPoint(Illustration->GetSizeX(), Illustration->GetSizeY());
+			}
+
+			const FVector2D SlotSize = IllustrationSlot->GetSize();
+			if (IllustrationSize.X > 0 && IllustrationSize.Y > 0 && SlotSize.X > 0.0 && SlotSize.Y > 0.0)
+			{
+				const double WidthRatio = SlotSize.X / IllustrationSize.X;
+				const double HeightRatio = SlotSize.Y / IllustrationSize.Y;
+				const double Fit = FMath::Min(WidthRatio, HeightRatio);
+				Scale = FVector2D(Fit / WidthRatio, Fit / HeightRatio);
+			}
+		}
+		IllustrationImage->SetRenderScale(Scale);
 	}
 	if (Page.ElementIcon.IsValid())
 	{
 		Page.ElementIcon->SetBrushFromTexture(PlantElementIcon(Definition.Element), true);
 	}
 	SetDetailText(Page.Name, Definition.DisplayName);
-	SetDetailText(Page.Illustration, FText::FromString(TEXT("ILLUSTRATION\nÀ AJOUTER")));
+	SetDetailText(Page.Illustration, Illustration
+		? FText::GetEmpty()
+		: FText::FromString(TEXT("ILLUSTRATION\nÀ AJOUTER")));
 	SetDetailText(Page.Element, FText::FromString(FString::Printf(
 		TEXT("Type : %s"), *ElementDisplayName(Definition.Element))));
 	SetDetailText(Page.Temperature, FText::FromString(FString::Printf(
@@ -518,10 +586,6 @@ void UBotanicusBotanistNotebookWidget::ShowPlantOnPage(
 		TEXT("Luminosité : %.0f - %.0f %%"),
 		Definition.Environment.MinimumIdealLuminosityPercent,
 		Definition.Environment.MaximumIdealLuminosityPercent)));
-	SetDetailText(Page.Water, FText::FromString(FString::Printf(
-		TEXT("Terreau : %.0f - %.0f %%"),
-		Definition.MinimumHealthyWater * 100.0f,
-		Definition.MaximumHealthyWater * 100.0f)));
 	SetDetailText(Page.Growth, FText::FromString(FString::Printf(
 		TEXT("Croissance : %s"), *GrowthDurationDisplay(Definition.GrowthDurationSeconds))));
 	SetNoteText(Page.Note, BuildPlantNote(Definition));

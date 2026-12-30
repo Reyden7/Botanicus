@@ -34,6 +34,9 @@ struct BOTANICUS_API FBotanicusCarriedItemState
 	float CareScore = 0.0f;
 
 	UPROPERTY()
+	float PlantVisualSize = 1.0f;
+
+	UPROPERTY()
 	int32 WateringCount = 0;
 
 	/** Preserves the reservoir of a watering can stored in the hotbar. */
@@ -75,6 +78,9 @@ struct BOTANICUS_API FBotanicusCarriedItemState
 	TArray<float> MultiPlanterCareScores;
 
 	UPROPERTY()
+	TArray<float> MultiPlanterPlantVisualSizes;
+
+	UPROPERTY()
 	TArray<int32> MultiPlanterWateringCounts;
 
 	UPROPERTY()
@@ -93,6 +99,7 @@ struct BOTANICUS_API FBotanicusCarriedItemState
 				GrowthProgress,
 				Other.GrowthProgress) &&
 			FMath::IsNearlyEqual(CareScore, Other.CareScore) &&
+			PlantVisualSize == Other.PlantVisualSize &&
 			WateringCount == Other.WateringCount &&
 			bHasWateringCanState == Other.bHasWateringCanState &&
 			FMath::IsNearlyEqual(
@@ -113,6 +120,7 @@ struct BOTANICUS_API FBotanicusCarriedItemState
 				Other.MultiPlanterGrowthProgress &&
 			MultiPlanterCareScores ==
 				Other.MultiPlanterCareScores &&
+			MultiPlanterPlantVisualSizes == Other.MultiPlanterPlantVisualSizes &&
 			MultiPlanterWateringCounts ==
 				Other.MultiPlanterWateringCounts &&
 			PlantCarnivore == Other.PlantCarnivore &&

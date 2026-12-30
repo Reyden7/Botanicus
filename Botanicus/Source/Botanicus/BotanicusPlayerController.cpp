@@ -24,11 +24,14 @@
 #include "Audio/BotanicusRadio.h"
 #include "Visuals/BotanicusJuiceWorldSubsystem.h"
 #include "BotanicusCharacter.h"
+#include "Presentation/BotanicusTransplantPresentation.h"
+#include "Presentation/BotanicusHeldItemComponent.h"
 #include "QuickBar/BotanicusQuickBarComponent.h"
 #include "ItemDataAsset.h"
 #include "ItemDataSubsystem.h"
 #include "Sales/BotanicusSalesDisplayActor.h"
 #include "Sales/BotanicusSalesShelfActor.h"
+#include "Growing/BotanicusPotStack.h"
 #include "Sales/BotanicusSalePotActor.h"
 #include "Sales/BotanicusCashRegisterActor.h"
 #include "Sales/BotanicusSelfCheckoutActor.h"
@@ -511,6 +514,7 @@ void ABotanicusPlayerController::GetLifetimeReplicatedProps(
 		ABotanicusPlayerController,
 		CarriedTransplantGrowth,
 		COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(ABotanicusPlayerController, CarriedTransplantVisualSize, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(
 		ABotanicusPlayerController,
 		CarriedTransplantCare,
@@ -720,7 +724,10 @@ void ABotanicusPlayerController::SetPawn(APawn* InPawn)
 	{
 		InteractionHighlight->Clear();
 		if (HasAuthority())
+		{
 			ServerEndSlingshotCharge_Implementation(false, FVector::ZeroVector, FRotator::ZeroRotator);
+			if (auto* Previous = Cast<ABotanicusCharacter>(GetPawn())) Previous->SetObservedTransplant({});
+		}
 		ClearHuntingRifleView();
 		CloseRadialEmoteMenu();
 		bServerEmotePlacementActive = false;
@@ -730,7 +737,10 @@ void ABotanicusPlayerController::SetPawn(APawn* InPawn)
 	}
 	Super::SetPawn(InPawn);
 	if (bPawnChanged)
+	{
 		BindBotanistBookQuickBar();
+		OnRep_CarriedTransplantState();
+	}
 }
 
 void ABotanicusPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -1700,9 +1710,9 @@ bool ABotanicusPlayerController::InputKey(const FInputKeyEventArgs& Params)
 		return true;
 	}
 
-	// The EBS mallet interaction is not part of Botanicus.
 	if (Params.Key == EKeys::RightMouseButton)
 	{
+		if (Params.Event == IE_Pressed) TryContextTransplant();
 		return true;
 	}
 
@@ -2283,7 +2293,7 @@ bool ABotanicusPlayerController::HasGeneralInteractionAction(AActor* TargetActor
 			FMath::Square(FMath::Min(DirectWorldItemPickupDistance, MaximumWorldInteractionDistance));
 	}
 	return CanSelectPlaceableItemForMove(Item, FMath::Square(PlaceableItemSelectionDistance)) &&
-		!HasSoilBagAbove(Item);
+		!HasSoilBagAbove(Item) && !BotanicusPotStack::HasPotAbove(Item);
 }
 
 void ABotanicusPlayerController::ApplyCarnivoreBite(FVector From, float Distance, float InterruptDuration)
@@ -2652,7 +2662,19 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 		const FName SelectedItemKey = QuickBar
 			? QuickBar->GetSelectedSlot().ItemKey
 			: NAME_None;
-		if (const auto* Planter = Cast<ABotanicusMultiPlantPotActor>(PlantPot))
+		const bool bCarryingPlant = HasCarriedTransplant();
+		const auto* Planter = Cast<ABotanicusMultiPlantPotActor>(PlantPot);
+		const int32 TransplantSlot = CanUseContextTransplant() && !PlantPot->IsA<ABotanicusCommercialCarnivore>()
+			? PlantPot->ResolveTransplantSlot(GetPawn(), CarriedTransplantPlantKey) : INDEX_NONE;
+		if (bCarryingPlant && TransplantSlot != INDEX_NONE)
+		{
+			OutlineTarget = TargetActor;
+			InteractionTargetWidget->SetRightMousePrompt(
+				NSLOCTEXT("BotanicusInteraction", "RepotLivingPlant", "Rempoter la plante"),
+				NSLOCTEXT("BotanicusInteraction", "GrowingPot", "Pot de culture"));
+			return;
+		}
+		if (Planter)
 		{
 			const auto* Context = GetWorld()->GetSubsystem<UBotanicusPlantContextSubsystem>();
 			const int32 Slot = Context ? Context->GetAimedPlantSlot(Planter) : INDEX_NONE;
@@ -2661,6 +2683,23 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 				OutlineTarget = TargetActor;
 				OutlineScope = FName(TEXT("BotanicusInteractionHighlightPlant"), Slot + 1);
 			}
+		}
+		const int32 DeadSlot = PlantPot->ResolveDeadPlantSlot(GetPawn());
+		if (DeadSlot != INDEX_NONE)
+		{
+			if (UBotanicusMultiToolComponent::HasTool(BotanicusCharacter, TEXT("GardenTrowel"), PlantPot, DeadSlot))
+			{
+				OutlineTarget = TargetActor;
+				InteractionTargetWidget->SetLeftMousePrompt(
+					NSLOCTEXT("BotanicusInteraction", "DiscardDeadPlant", "Dépoter et jeter"),
+					NSLOCTEXT("BotanicusInteraction", "DeadPlant", "Plante morte"), false);
+			}
+			else
+			{
+				InteractionTargetWidget->SetContextStatus(
+					NSLOCTEXT("BotanicusInteraction", "DeadPlantNeedsTool", "Plante morte · Sélectionner le multi-outil"));
+			}
+			return;
 		}
 		const bool bHasPlant = !PlantPot->GetPlantKey().IsNone();
 		const UBotanicusPlantSubsystem* Plants = GetGameInstance()
@@ -2728,6 +2767,16 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 					: NSLOCTEXT("BotanicusInteraction", "WaterPlantHold", "MAINTENIR POUR ARROSER LA PLANTE"),
 				PlantName,
 				true);
+			return;
+		}
+		if (!bCarryingPlant && TransplantSlot != INDEX_NONE)
+		{
+			OutlineTarget = TargetActor;
+			const auto* Slot = Planter ? &Planter->GetPlantSlots()[TransplantSlot] : nullptr;
+			const auto* Definition = Slot && Plants ? Plants->FindPlant(Slot->PlantKey) : PlantDefinition;
+			InteractionTargetWidget->SetRightMousePrompt(
+				NSLOCTEXT("BotanicusInteraction", "LiftLivingPlant", "Dépoter la plante"),
+				Definition ? Definition->DisplayName : NSLOCTEXT("Carnivore", "PlantTarget", "Plante"));
 			return;
 		}
 		if (SelectedItemKey.IsNone() && bHasPlant)
@@ -5403,6 +5452,8 @@ void ABotanicusPlayerController::ApplyCarriedItemState(
 				PlantSlot.PlantKey =
 					Slot.CarriedState.
 						MultiPlanterPlantKeys[Index];
+				PlantSlot.PlantVisualSize = Slot.CarriedState.MultiPlanterPlantVisualSizes.IsValidIndex(Index)
+					? Slot.CarriedState.MultiPlanterPlantVisualSizes[Index] : 1.0f;
 				PlantSlot.WaterLevel =
 					Slot.CarriedState.MultiPlanterWaterLevels.
 						IsValidIndex(Index)
@@ -5448,7 +5499,8 @@ void ABotanicusPlayerController::ApplyCarriedItemState(
 				Slot.CarriedState.PlantKey,
 				Slot.CarriedState.WaterLevel,
 				Slot.CarriedState.GrowthProgress,
-				Slot.CarriedState.CareScore, false, {}, Slot.CarriedState.PlantCarnivore);
+				Slot.CarriedState.CareScore, false, {}, Slot.CarriedState.PlantCarnivore,
+				Slot.CarriedState.PlantVisualSize);
             PlantPot->RestoreSoilLevels(Slot.CarriedState.SoilFillLevels);
 			PlantPot->RestoreWateringCount(
 				Slot.CarriedState.WateringCount);
@@ -5520,7 +5572,7 @@ void ABotanicusPlayerController::CopyWorldItemStateToPreview(
 				Source->GetWaterLevel(),
 				Source->GetGrowthProgress(),
 				Source->GetCareScore(),
-				Source->IsElementalDead(), {}, Source->GetCarnivoreState());
+				Source->IsElementalDead(), {}, Source->GetCarnivoreState(), Source->GetPlantVisualSize());
             Target->RestoreSoilLevels(Source->GetSoilLevels());
 			Target->RestoreWateringCount(
 				Source->GetWateringCount());
@@ -5646,14 +5698,14 @@ void ABotanicusPlayerController::UpdateEquippedQuickBarItem()
 		HuntingRifleView->SetFirstPersonEquipping(false);
 
 	// The replicated book presents its animation for the holder and observers.
-	if (SelectedSlot.ItemKey == ABotanicusBotanistBookActor::BookKey())
+	if (!HasCarriedTransplant() && SelectedSlot.ItemKey == ABotanicusBotanistBookActor::BookKey())
 	{
 		DestroyEquippedQuickBarItem();
 		return;
 	}
 
-	// Empty selection and presentation modes still remove the held actor immediately.
-	if (SelectedSlot.IsEmpty())
+	// A carried transplant is independent of the selected quickbar slot.
+	if (SelectedSlot.IsEmpty() && !HasCarriedTransplant())
 	{
 		DestroyEquippedQuickBarItem();
 		LocalEquippedQuickBarSlotIndex = SelectedSlotIndex;
@@ -5729,6 +5781,7 @@ void ABotanicusPlayerController::UpdateEquippedQuickBarItem()
 					bRepresentedStateDrifted = Pot->HasSoil() != State.bPlantPotHasSoil || (!State.SoilFillLevels.IsEmpty() && Pot->GetSoilLevels()!=State.SoilFillLevels) ||
 						Pot->GetPlantKey() != State.PlantKey || Pot->GetWaterLevel() != State.WaterLevel ||
 						Pot->GetGrowthProgress() != State.GrowthProgress || Pot->GetCareScore() != State.CareScore ||
+						Pot->GetPlantVisualSize() != State.PlantVisualSize ||
 							!(Pot->GetCarnivoreState() == State.PlantCarnivore) ||
 						Pot->GetWateringCount() != State.WateringCount;
 			}
@@ -5745,6 +5798,7 @@ void ABotanicusPlayerController::UpdateEquippedQuickBarItem()
 							Slot.WaterLevel != (State.MultiPlanterWaterLevels.IsValidIndex(Index) ? State.MultiPlanterWaterLevels[Index] : 0.f) ||
 							Slot.GrowthProgress != (State.MultiPlanterGrowthProgress.IsValidIndex(Index) ? State.MultiPlanterGrowthProgress[Index] : 0.f) ||
 							Slot.CareScore != (State.MultiPlanterCareScores.IsValidIndex(Index) ? State.MultiPlanterCareScores[Index] : 0.f) ||
+							(!Slot.PlantKey.IsNone() && Slot.PlantVisualSize != (State.MultiPlanterPlantVisualSizes.IsValidIndex(Index) ? State.MultiPlanterPlantVisualSizes[Index] : 1.f)) ||
 							Slot.WateringCount != (State.MultiPlanterWateringCounts.IsValidIndex(Index) ? State.MultiPlanterWateringCounts[Index] : 0) ||
 							!(Slot.Carnivore == (State.MultiPlanterCarnivores.IsValidIndex(Index) ? State.MultiPlanterCarnivores[Index] : FBotanicusCarnivoreState()));
 					}
@@ -5834,77 +5888,7 @@ void ABotanicusPlayerController::UpdateEquippedQuickBarItem()
 		LocalEquippedQuickBarItem->InitializePlacedItem(
 			DisplayItemKey,
 			1);
-		const UBotanicusPlantSubsystem* Plants =
-			GetGameInstance()
-				? GetGameInstance()->GetSubsystem<
-					UBotanicusPlantSubsystem>()
-				: nullptr;
 
-		// A transplanted plant keeps its exact species and growth progress outside
-		// the quick bar.  The harvested-item catalogue mesh is only a generic
-		// fallback, so replace it with the same growth-stage mesh that was visible
-		// in the pot before the plant was removed.
-		if (HasCarriedTransplant() && Plants)
-		{
-			const FBotanicusPlantDefinition* PlantDefinition =
-				Plants->FindPlant(CarriedTransplantPlantKey);
-			if (PlantDefinition)
-			{
-				TSoftObjectPtr<UStaticMesh> GrowthStageMeshReference;
-				if (CarriedTransplantGrowth >=
-					1.0f - KINDA_SMALL_NUMBER)
-				{
-					GrowthStageMeshReference =
-						PlantDefinition->MatureGrowthMesh;
-				}
-				else if (CarriedTransplantGrowth >= 0.70f)
-				{
-					GrowthStageMeshReference =
-						PlantDefinition->LargeGrowthMesh;
-				}
-				else if (CarriedTransplantGrowth >= 0.30f)
-				{
-					GrowthStageMeshReference =
-						PlantDefinition->MediumGrowthMesh;
-				}
-				else
-				{
-					GrowthStageMeshReference =
-						PlantDefinition->SmallGrowthMesh;
-				}
-
-				if (UStaticMesh* GrowthStageMesh =
-						GrowthStageMeshReference.IsNull()
-							? nullptr
-							: GrowthStageMeshReference.LoadSynchronous())
-				{
-					LocalEquippedQuickBarItem->Mesh->SetStaticMesh(
-						GrowthStageMesh);
-					LocalEquippedQuickBarItem->Mesh->
-						EmptyOverrideMaterials();
-
-					const float MeshHeight = FMath::Max(
-						0.01f,
-						GrowthStageMesh->GetBoundingBox().GetSize().Z);
-					const float VisualGrowth = FMath::Clamp(
-						CarriedTransplantGrowth,
-						0.02f,
-						1.0f);
-					const float MinimumHeight = FMath::Max(
-						0.1f,
-						PlantDefinition->MinimumGrowthVisualHeight);
-					const float MatureHeight = FMath::Max(
-						MinimumHeight,
-						PlantDefinition->MatureGrowthVisualHeight);
-					const float UniformScale = FMath::Lerp(
-						MinimumHeight,
-						MatureHeight,
-						VisualGrowth) / MeshHeight;
-					LocalEquippedQuickBarItem->Mesh->
-						SetRelativeScale3D(FVector(UniformScale));
-				}
-			}
-		}
 		if (!HasCarriedTransplant())
 		{
 			ApplyCarriedItemState(
@@ -5912,6 +5896,11 @@ void ABotanicusPlayerController::UpdateEquippedQuickBarItem()
 				LocalEquippedQuickBarItem);
 		}
 		LocalEquippedQuickBarItem->ConfigureAsEquippedQuickBarPreview();
+		if (HasCarriedTransplant())
+		{
+			BotanicusTransplantPresentation::Configure(*LocalEquippedQuickBarItem, *BotanicusCharacter,
+				CarriedTransplantPlantKey, CarriedTransplantGrowth, CarriedTransplantVisualSize);
+		}
 #if WITH_EDITOR
 		UBotanicusEquipmentValidation::Record(GetWorld(),TEXT("LocalCreated"),LocalEquippedQuickBarItem);
 #endif
@@ -5938,7 +5927,7 @@ void ABotanicusPlayerController::UpdateEquippedQuickBarItemTransform(const FMini
 	const auto* PlayerCharacter = Cast<ABotanicusCharacter>(GetPawn());
 	const bool bHoldingHose = PlayerCharacter && PlayerCharacter->GetPresentedLakeHose();
 	LocalEquippedQuickBarItem->SetActorHiddenInGame(bHoldingHose);
-	if (bHoldingHose)
+	if (bHoldingHose || (HasCarriedTransplant() && LocalEquippedQuickBarItem->GetHeldItemGrip()->HasMount()))
 		return;
 
 	if (auto* Bucket = Cast<ABotanicusWateringCanActor>(LocalEquippedQuickBarItem); Bucket && Bucket->IsBucket() && PlayerCharacter)
@@ -6597,11 +6586,17 @@ void ABotanicusPlayerController::UpdateQuickBarItemPlacement(
 		}
 	}
 
+	LocalPotStackSupport.Reset();
 	if (TryUpdateDeliveryPlatformPlacement())
 		return;
 	FTransform PlacementTransform;
-	bLocalQuickBarItemPlacementValid =
-		ResolveQuickBarItemPlacement(
+	ABotanicusPlaceableItemActor* PotStackSupport = nullptr;
+	const auto PotStack = ResolvePotStackPlacement(LocalQuickBarItemKey, LocalMovedPlaceableItem,
+		PlacementTransform, PotStackSupport);
+	LocalPotStackSupport = PotStackSupport;
+	bLocalQuickBarItemPlacementValid = PotStack.IsSet()
+		? PotStack.GetValue() && BotanicusPotStack::IsEmpty(LocalQuickBarItemPreview)
+		: ResolveQuickBarItemPlacement(
 			LocalQuickBarItemKey,
 			RequestedLocation,
 			QuickBarItemPlacementYaw,
@@ -6777,10 +6772,9 @@ void ABotanicusPlayerController::ConfirmQuickBarItemPlacement()
 	}
 	if (TryConfirmDeliveryPlatformPlacement())
 		return;
-	if (!bLocalQuickBarItemPlacementValid)
+	if (!bLocalQuickBarItemPlacementValid || LocalPotStackSupport.IsStale())
 	{
-		ClientMessage(
-			TEXT("Position invalide : avec A, l'objet doit etre pose au sol."));
+		ClientMessage(TEXT("Position de placement invalide."));
 		return;
 	}
 	DismissInteractionPromptAfterConfirmation();
@@ -6793,7 +6787,8 @@ void ABotanicusPlayerController::ConfirmQuickBarItemPlacement()
 		ServerConfirmPlaceableItemMove(
 			LocalMovedPlaceableItem,
 			RequestedLocation,
-			RequestedPlacementYaw);
+			RequestedPlacementYaw,
+			LocalPotStackSupport.Get());
 	}
 	else
 	{
@@ -6804,8 +6799,10 @@ void ABotanicusPlayerController::ConfirmQuickBarItemPlacement()
 			RequestedLocation,
 			RequestedPlacementYaw,
 			LocalQuickBarPlacementQuantity,
-			true);
+			true,
+			LocalPotStackSupport.Get());
 	}
+	LocalPotStackSupport.Reset();
 	LocalQuickBarItemPreview->Destroy();
 	if (IsValid(LocalInspectedQuickBarItem))
 	{
@@ -6829,6 +6826,7 @@ void ABotanicusPlayerController::ConfirmQuickBarItemPlacement()
 void ABotanicusPlayerController::CancelQuickBarItemPlacement()
 {
 	bQuickBarThrowChargeActive = false;
+	LocalPotStackSupport.Reset();
 	HideThrowPowerWidget();
 	if (IsValid(LocalMovedPlaceableItem))
 	{
@@ -7113,6 +7111,83 @@ bool ABotanicusPlayerController::ResolveRefundShelfPlacement(FName ItemKey,
 	const FVector Scale = Item ? Item->GetActorScale3D() : FVector::OneVector;
 	return ABotanicusRefundZoneActor::FindDepositZone(
 		*GetPawn(), Location, Yaw, Extent, Scale, OutTransform) != nullptr;
+}
+
+TOptional<bool> ABotanicusPlayerController::ResolvePotStackPlacement(FName ItemKey,
+	const ABotanicusPlaceableItemActor* MovingPot, FTransform& OutTransform,
+	ABotanicusPlaceableItemActor*& OutSupport) const
+{
+	OutSupport = nullptr;
+	UWorld* World = GetWorld();
+	const APawn* ControlledPawn = GetPawn();
+	if (!World || !ControlledPawn || !BotanicusPotStack::SupportsItem(ItemKey))
+		return {};
+
+	FVector Eye;
+	FRotator View;
+	GetPlayerViewPoint(Eye, View);
+	FCollisionQueryParams Query(SCENE_QUERY_STAT(BotanicusPotStack), false, ControlledPawn);
+	if (IsValid(MovingPot))
+		Query.AddIgnoredActor(MovingPot);
+
+	FHitResult Hit;
+	World->LineTraceSingleByChannel(Hit, Eye,
+		Eye + View.Vector() * MaximumQuickBarItemPlacementDistance, ECC_Visibility, Query);
+
+	auto* Support = Cast<ABotanicusPlaceableItemActor>(Hit.GetActor());
+	if (!ABotanicusStorageShelfActor::IsStoredWorldItem(Support) ||
+		Support->GetItemKey() != ItemKey || !Support->Mesh ||
+		!Support->Mesh->GetStaticMesh())
+		return {};
+
+	if (const auto* SalePot = Cast<ABotanicusSalePotActor>(Support);
+		SalePot && SalePot->IsOnPreparationWorkbench())
+		return {};
+
+	const FBox Bounds = Support->Mesh->CalcBounds(Support->Mesh->GetComponentTransform()).GetBox();
+	// Leave room for the rim and saucer while nesting the body of the pot.
+	const double Step = Bounds.GetSize().Z * 0.45;
+	const FVector Offset(0.0, 0.0, Step);
+	OutTransform = Support->GetActorTransform();
+	OutTransform.AddToTranslation(Offset);
+
+	if (Step <= 2.0 || Support->IsDeliveryCargo() || Support->Mesh->IsSimulatingPhysics() ||
+		Support->GetActorUpVector().Z < 0.995 || !BotanicusPotStack::IsEmpty(Support) ||
+		BotanicusPotStack::HasPotAbove(Support, MovingPot) ||
+		FVector::DistSquared(ControlledPawn->GetActorLocation(), OutTransform.GetLocation()) >
+			FMath::Square(MaximumQuickBarItemPlacementDistance) ||
+		(MovingPot && (!BotanicusPotStack::IsEmpty(MovingPot) ||
+			!MovingPot->GetActorScale3D().Equals(Support->GetActorScale3D()))))
+		return false;
+
+	if (HasAuthority())
+	{
+		for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+		{
+			const auto* Controller = Cast<ABotanicusPlayerController>(It->Get());
+			if (Controller && Controller->ServerMovedPlaceableItem == Support)
+				return false;
+		}
+	}
+
+	// The existing pot already occupies the footprint. Validate the part added above it.
+	const FVector Extent = Bounds.GetExtent();
+	FCollisionObjectQueryParams Objects;
+	Objects.AddObjectTypesToQuery(ECC_WorldStatic);
+	Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
+	Objects.AddObjectTypesToQuery(ECC_PhysicsBody);
+	Objects.AddObjectTypesToQuery(ECC_Pawn);
+	Query.AddIgnoredActor(Support);
+	TArray<FOverlapResult> Overlaps;
+	const FVector Space(Bounds.GetCenter().X, Bounds.GetCenter().Y, Bounds.Max.Z + Step * 0.5);
+	const FVector Clearance(FMath::Max(1., Extent.X - 1.), FMath::Max(1., Extent.Y - 1.),
+		Step * 0.5 - 1.);
+	if (World->OverlapMultiByObjectType(Overlaps, Space, FQuat::Identity, Objects,
+		FCollisionShape::MakeBox(Clearance), Query))
+		return false;
+
+	OutSupport = Support;
+	return true;
 }
 
 bool ABotanicusPlayerController::ResolveQuickBarItemPlacement(
@@ -7937,6 +8012,11 @@ bool ABotanicusPlayerController::TryMoveNearbyPlaceableItem()
 		return false;
 	}
 
+	if (BotanicusPotStack::HasPotAbove(NearestItem))
+	{
+		ClientMessage(TEXT("Reprenez d'abord le pot du dessus."));
+		return true;
+	}
 	if (HasSoilBagAbove(NearestItem))
 	{
 		ClientMessage(TEXT("Reprenez d'abord le sac du dessus."));
@@ -8475,10 +8555,12 @@ void ABotanicusPlayerController::ClearCarriedTransplant()
 	CarriedTransplantPlantKey = NAME_None;
 	CarriedTransplantItemKey = NAME_None;
 	CarriedTransplantGrowth = 0.0f;
+	CarriedTransplantVisualSize = 1.0f;
 	CarriedTransplantCare = 0.0f;
 	CarriedTransplantWateringCount = 0;
 	bCarriedTransplantElementalDead = false;
 	CarriedTransplantCarnivore = {};
+	CarriedTransplantDisease = {};
 	OnRep_CarriedTransplantState();
 	ForceNetUpdate();
 	if (HasAuthority())
@@ -8500,13 +8582,16 @@ void ABotanicusPlayerController::RestoreCarriedTransplantState(
 	float Care,
 	int32 WateringCount,
 	bool bElementalDead,
-	const FBotanicusCarnivoreState& Carnivore)
+	const FBotanicusCarnivoreState& Carnivore,
+	float VisualSize,
+	const FBotanicusPlantDiseaseState& Disease)
 {
 	if (!HasAuthority())
 	{
 		return;
 	}
 	CarriedTransplantPlantKey = PlantKey;
+	CarriedTransplantVisualSize = PlantKey.IsNone() ? 1.0f : FBotanicusPlantDefinition::ResolveVisualSize(VisualSize);
 	CarriedTransplantItemKey = PlantKey.IsNone() ? NAME_None : ItemKey;
 	CarriedTransplantGrowth =
 		PlantKey.IsNone() ? 0.0f : FMath::Clamp(Growth, 0.0f, 1.0f);
@@ -8517,6 +8602,7 @@ void ABotanicusPlayerController::RestoreCarriedTransplantState(
 	bCarriedTransplantElementalDead =
 		!PlantKey.IsNone() && bElementalDead;
 	CarriedTransplantCarnivore = PlantKey.IsNone() ? FBotanicusCarnivoreState() : Carnivore;
+	CarriedTransplantDisease = PlantKey.IsNone() ? FBotanicusPlantDiseaseState() : Disease;
 	OnRep_CarriedTransplantState();
 	ForceNetUpdate();
 }
@@ -8525,6 +8611,41 @@ void ABotanicusPlayerController::OnRep_CarriedTransplantState()
 {
 	bLocalEquippedTransplantDirty = true;
 	bLocalEquippedQuickBarDirty = true;
+	if (HasAuthority())
+	{
+		if (auto* PlayerCharacter = Cast<ABotanicusCharacter>(GetPawn()))
+		{
+			PlayerCharacter->SetObservedTransplant({CarriedTransplantPlantKey, CarriedTransplantItemKey,
+				CarriedTransplantGrowth, CarriedTransplantVisualSize});
+		}
+	}
+}
+
+bool ABotanicusPlayerController::CanUseContextTransplant() const
+{
+	const auto* PlayerCharacter = Cast<ABotanicusCharacter>(GetPawn());
+	return PlayerCharacter && !IsQuickBarInputBlocked() && !bFurnitureMoveModeActive && !bCheckoutContextBlocked &&
+		!GetCheckoutScanner() && !PlayerCharacter->IsUsingOrderComputer() && !PlayerCharacter->IsCarryingEquipment() &&
+		!IsValid(LocalLargeEquipmentPlacement);
+}
+
+void ABotanicusPlayerController::TryContextTransplant()
+{
+	if (!CanUseContextTransplant()) return;
+
+	auto* Pot = Cast<ABotanicusPlantPotActor>(LocalInteractionHighlightActor.Get());
+	if (!Pot || Pot->IsA<ABotanicusCommercialCarnivore>() || !IsLookingAtWorldItem(Pot, 450.0f)) return;
+	const int32 Slot = Pot->ResolveTransplantSlot(GetPawn(), CarriedTransplantPlantKey);
+	if (Slot != INDEX_NONE)
+	{
+		CancelGardenTrowelTransplantHold();
+		ServerUseGardenTrowelForTransplant(Pot, Slot, HasCarriedTransplant());
+	}
+	else if (HasCarriedTransplant())
+	{
+		ClientMessage(NSLOCTEXT("BotanicusInteraction", "RepotNeedsSoil",
+			"Visez un emplacement vide avec assez de terreau dans un pot compatible.").ToString());
+	}
 }
 
 bool ABotanicusPlayerController::TryUseGardenTrowelForTransplant()
@@ -8565,10 +8686,9 @@ bool ABotanicusPlayerController::TryUseGardenTrowelForTransplant()
 			if (const ABotanicusPlantPotActor* PlantPot =
 					Cast<ABotanicusPlantPotActor>(Candidate))
 			{
-				bCompatible = bAlreadyCarryingPlant
-					? PlantPot->HasSoil() &&
-						PlantPot->GetPlantKey().IsNone()
-					: !PlantPot->GetPlantKey().IsNone();
+				bCompatible = !PlantPot->IsA<ABotanicusMultiPlantPotActor>() && (bAlreadyCarryingPlant
+					? PlantPot->HasSoil() && PlantPot->GetPlantKey().IsNone()
+					: !PlantPot->GetPlantKey().IsNone() && !PlantPot->IsElementalDead());
 			}
 			else if (const ABotanicusSalePotActor* SalePot =
 						 Cast<ABotanicusSalePotActor>(Candidate))
@@ -10541,7 +10661,8 @@ void ABotanicusPlayerController::
 		FVector_NetQuantize10 RequestedLocation,
 		float RequestedYaw,
 		int32 Quantity,
-		bool bFloorOnlyPlacement)
+		bool bFloorOnlyPlacement,
+		ABotanicusPlaceableItemActor* PotStackSupport)
 {
 	if (AreRobotEmoteControlsLocked())
 		return;
@@ -10604,7 +10725,18 @@ void ABotanicusPlayerController::
 	}
 
 	FTransform PlacementTransform;
-	if (Quantity == 1 && ABotanicusRefundZoneActor::IsHarvestProduct(*Definition))
+	if (PotStackSupport)
+	{
+		ABotanicusPlaceableItemActor* ResolvedSupport = nullptr;
+		if (Quantity != 1 || !ResolvePotStackPlacement(ItemKey, nullptr, PlacementTransform,
+				ResolvedSupport).Get(false) || ResolvedSupport != PotStackSupport ||
+			!PlacementTransform.GetLocation().Equals(FVector(RequestedLocation), 2.f))
+		{
+			ClientMessage(TEXT("Empilement refusé : la pile a changé."));
+			return;
+		}
+	}
+	if (!PotStackSupport && Quantity == 1 && ABotanicusRefundZoneActor::IsHarvestProduct(*Definition))
 	{
 		if (auto* Zone = ABotanicusRefundZoneActor::FindDepositZone(
 			*BotanicusCharacter, RequestedLocation, RequestedYaw, FVector(15.), FVector::OneVector, PlacementTransform))
@@ -10627,8 +10759,9 @@ void ABotanicusPlayerController::
 	}
 
 	const FTransform RequestedShelfPose(FRotator(0,RequestedYaw,0),FVector(RequestedLocation));
-	const bool bRefundShelf = ResolveRefundShelfPlacement(ItemKey, RequestedLocation, RequestedYaw, PlacementTransform);
-	if (!bRefundShelf && !(ABotanicusSalesShelfActor::CapacityForKey(ItemKey)
+	const bool bRefundShelf = !PotStackSupport &&
+		ResolveRefundShelfPlacement(ItemKey, RequestedLocation, RequestedYaw, PlacementTransform);
+	if (!PotStackSupport && !bRefundShelf && !(ABotanicusSalesShelfActor::CapacityForKey(ItemKey)
 		? ABotanicusSalesShelfActor::ResolveWallPlacement(this, ItemKey, PlacementTransform, nullptr, &RequestedShelfPose)
 		: ResolveQuickBarItemPlacement(
 			ItemKey,
@@ -10655,7 +10788,7 @@ void ABotanicusPlayerController::
 	int32 DestinationSlotIndex = INDEX_NONE;
 	ABotanicusPlaceableItemActor* ExistingStack = nullptr;
 	const bool bStorageDestination =
-		!bFloorOnlyPlacement &&
+		!PotStackSupport && !bFloorOnlyPlacement &&
 		FindStorageDestinationAtLocation(
 			ItemKey,
 			Quantity,
@@ -10737,7 +10870,14 @@ void ABotanicusPlayerController::
 
 	PlacedItem->InitializePlacedItem(ItemKey, Quantity);
 	ApplyCarriedItemState(Slot, PlacedItem);
-    if (!bFloorOnlyPlacement && Quantity == 1 && Cast<ABotanicusSalePotActor>(PlacedItem))
+	if (PotStackSupport && (!BotanicusPotStack::IsEmpty(PlacedItem) ||
+		!PlacedItem->AttachToActor(PotStackSupport, FAttachmentTransformRules::KeepWorldTransform)))
+	{
+		PlacedItem->Destroy();
+		ClientMessage(TEXT("Seuls les pots vides du même modèle peuvent s'emboîter."));
+		return;
+	}
+    if (!PotStackSupport && !bFloorOnlyPlacement && Quantity == 1 && Cast<ABotanicusSalePotActor>(PlacedItem))
     {
         for (TActorIterator<ABotanicusSalesDisplayActor> It(World); It; ++It)
         {
@@ -11000,6 +11140,12 @@ void ABotanicusPlayerController::
 		}
 	}
 
+	if (BotanicusPotStack::HasPotAbove(WorldItem))
+	{
+		ClientMessage(TEXT("Reprenez d'abord le pot du dessus."));
+		ClientEndPlaceableItemHold();
+		return;
+	}
 	if (HasSoilBagAbove(WorldItem))
 	{
 		ClientMessage(TEXT("Reprenez d'abord le sac du dessus."));
@@ -11122,6 +11268,12 @@ void ABotanicusPlayerController::
 		ReleaseServerMovedPlaceableItem();
 		return;
 	}
+	if (BotanicusPotStack::HasPotAbove(WorldItem))
+	{
+		ClientMessage(TEXT("Reprenez d'abord le pot du dessus."));
+		ReleaseServerMovedPlaceableItem();
+		return;
+	}
 	if (HasSoilBagAbove(WorldItem))
 	{
 		ClientMessage(TEXT("Reprenez d'abord le sac du dessus."));
@@ -11178,6 +11330,7 @@ void ABotanicusPlayerController::
 		{
 			CarriedState.MultiPlanterPlantKeys.Add(
 				Slot.PlantKey);
+			CarriedState.MultiPlanterPlantVisualSizes.Add(Slot.PlantVisualSize);
 			CarriedState.MultiPlanterWaterLevels.Add(
 				Slot.WaterLevel);
 			CarriedState.MultiPlanterGrowthProgress.Add(
@@ -11200,6 +11353,7 @@ void ABotanicusPlayerController::
         CarriedState.SoilFillLevels = PlantPot->GetSoilLevels();
 		CarriedState.bPlantPotHasSoil = PlantPot->HasSoil();
 		CarriedState.PlantKey = PlantPot->GetPlantKey();
+		CarriedState.PlantVisualSize = PlantPot->GetPlantVisualSize();
 		CarriedState.PlantCarnivore = PlantPot->GetCarnivoreState();
 		CarriedState.WaterLevel = PlantPot->GetWaterLevel();
 		CarriedState.GrowthProgress =
@@ -11290,7 +11444,8 @@ void ABotanicusPlayerController::
 	ServerConfirmPlaceableItemMove_Implementation(
 		ABotanicusPlaceableItemActor* WorldItem,
 		FVector_NetQuantize10 RequestedLocation,
-		float RequestedYaw)
+		float RequestedYaw,
+		ABotanicusPlaceableItemActor* PotStackSupport)
 {
 	const auto* Commercial = ABotanicusCommercialCarnivore::ForContainer(WorldItem);
 	const auto* GrowingPot = Cast<ABotanicusPlantPotActor>(WorldItem);
@@ -11318,7 +11473,26 @@ void ABotanicusPlayerController::
 		return;
 	}
 
+	if (BotanicusPotStack::HasPotAbove(WorldItem))
+	{
+		ClientMessage(TEXT("Reprenez d'abord le pot du dessus."));
+		ClientEndPlaceableItemHold();
+		ReleaseServerMovedPlaceableItem();
+		return;
+	}
 	FTransform PlacementTransform;
+	if (PotStackSupport)
+	{
+		ABotanicusPlaceableItemActor* ResolvedSupport = nullptr;
+		if (!ResolvePotStackPlacement(WorldItem->GetItemKey(), WorldItem, PlacementTransform,
+				ResolvedSupport).Get(false) || ResolvedSupport != PotStackSupport ||
+			!PlacementTransform.GetLocation().Equals(FVector(RequestedLocation), 2.f))
+		{
+			ClientMessage(TEXT("Empilement refusé : la pile a changé."));
+			ReleaseServerMovedPlaceableItem();
+			return;
+		}
+	}
 	if (HasSoilBagAbove(WorldItem))
 	{
 		ClientMessage(TEXT("Reprenez d'abord le sac du dessus."));
@@ -11326,7 +11500,7 @@ void ABotanicusPlayerController::
 		return;
 	}
 	const FTransform RequestedShelfPose(FRotator(0,RequestedYaw,0),FVector(RequestedLocation));
-	const bool bRefundShelf = ResolveRefundShelfPlacement(
+	const bool bRefundShelf = !PotStackSupport && ResolveRefundShelfPlacement(
 		WorldItem->GetItemKey(), RequestedLocation, RequestedYaw, PlacementTransform, WorldItem);
 	if (const auto* Shelf = Cast<ABotanicusSalesShelfActor>(WorldItem);
 		bRefundShelf && Shelf && Shelf->HasContents())
@@ -11335,7 +11509,7 @@ void ABotanicusPlayerController::
 		ReleaseServerMovedPlaceableItem();
 		return;
 	}
-	if (!bRefundShelf && !(ABotanicusSalesShelfActor::CapacityForKey(WorldItem->GetItemKey())
+	if (!PotStackSupport && !bRefundShelf && !(ABotanicusSalesShelfActor::CapacityForKey(WorldItem->GetItemKey())
 		? ABotanicusSalesShelfActor::ResolveWallPlacement(this, WorldItem->GetItemKey(), PlacementTransform, WorldItem, &RequestedShelfPose)
 		: ResolveQuickBarItemPlacement(
 			WorldItem->GetItemKey(),
@@ -11351,8 +11525,7 @@ void ABotanicusPlayerController::
 		return;
 	}
 
-	if (ABotanicusSalePotActor* SalePot =
-		Cast<ABotanicusSalePotActor>(WorldItem))
+	if (auto* SalePot = Cast<ABotanicusSalePotActor>(WorldItem); !PotStackSupport && SalePot)
 	{
 		for (TActorIterator<ABotanicusSalesDisplayActor> DisplayIt(
 				 GetWorld());
@@ -11383,7 +11556,7 @@ void ABotanicusPlayerController::
 	ABotanicusStorageShelfActor* DestinationShelf = nullptr;
 	int32 DestinationSlotIndex = INDEX_NONE;
 	ABotanicusPlaceableItemActor* ExistingStack = nullptr;
-	if (FindStorageDestinationAtLocation(
+	if (!PotStackSupport && FindStorageDestinationAtLocation(
 			WorldItem->GetItemKey(),
 			WorldItem->GetQuantity(),
 			WorldItem->GetPlacementBoxExtent().GetAbs(),
@@ -11423,6 +11596,18 @@ void ABotanicusPlayerController::
 		return;
 	}
 
+	if (PotStackSupport)
+	{
+		if (!WorldItem->AttachToActor(PotStackSupport, FAttachmentTransformRules::KeepWorldTransform))
+		{
+			ReleaseServerMovedPlaceableItem();
+			return;
+		}
+	}
+	else if (BotanicusPotStack::GetSupport(WorldItem))
+	{
+		WorldItem->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+	}
 	WorldItem->SetActorTransform(
 		PlacementTransform,
 		false,
@@ -11820,8 +12005,50 @@ void ABotanicusPlayerController::
 }
 
 void ABotanicusPlayerController::
-	ServerUseGardenTrowelForTransplant_Implementation(AActor* TargetPot)
+	ServerUseGardenTrowelForTransplant_Implementation(AActor* TargetPot, int32 ContextSlot, bool bRepot)
 {
+	if (ContextSlot != INDEX_NONE)
+	{
+		auto* Pot = Cast<ABotanicusPlantPotActor>(TargetPot);
+		if (!IsValid(Pot) || Pot->IsA<ABotanicusCommercialCarnivore>() || !CanUseContextTransplant() ||
+			bRepot != HasCarriedTransplant() || !IsLookingAtWorldItem(Pot, 450.0f)) return;
+
+		FBotanicusMultiPlantSlotState Plant;
+		FName HarvestItem = CarriedTransplantItemKey;
+		if (bRepot)
+		{
+			Plant.PlantKey = CarriedTransplantPlantKey;
+			Plant.GrowthProgress = CarriedTransplantGrowth;
+			Plant.PlantVisualSize = CarriedTransplantVisualSize;
+			Plant.CareScore = CarriedTransplantCare;
+			Plant.WateringCount = CarriedTransplantWateringCount;
+			Plant.bElementalDead = bCarriedTransplantElementalDead;
+			Plant.DiseaseState = CarriedTransplantDisease;
+			Plant.Carnivore = CarriedTransplantCarnivore;
+		}
+		if (!Pot->ExchangeTransplantPlant(GetPawn(), ContextSlot, Plant, HarvestItem)) return;
+		const FVector Position = Pot->GetSoilSurfaceForSlot(ContextSlot);
+		if (bRepot)
+		{
+			ClearCarriedTransplant();
+			UBotanicusAudioWorldSubsystem::Emit(this, TEXT("Transfer"), Position);
+			ClientMessage(NSLOCTEXT("BotanicusInteraction", "ContextReplanted", "Plante rempotée.").ToString());
+		}
+		else
+		{
+			const auto Carnivore = Plant.Carnivore.ForTransport(FBotanicusCarnivoreState::ReadTransportMinute(GetWorld()));
+			RestoreCarriedTransplantState(Plant.PlantKey, HarvestItem, Plant.GrowthProgress, Plant.CareScore,
+				Plant.WateringCount, false, Carnivore, Plant.PlantVisualSize, Plant.DiseaseState);
+			if (auto* GameMode = GetWorld()->GetAuthGameMode<ABotanicusGameMode>()) GameMode->ScheduleInventoryAutosave();
+			UBotanicusAudioWorldSubsystem::Emit(this, TEXT("Remove"), Position);
+			UBotanicusJuiceWorldSubsystem::PlantUprooted(Pot, Position);
+			ClientMessage(NSLOCTEXT("BotanicusInteraction", "ContextLifted",
+				"Plante dépotée. Faites un clic droit sur un pot compatible pour la rempoter.").ToString());
+		}
+		return;
+	}
+
+	if (TargetPot && TargetPot->IsA<ABotanicusMultiPlantPotActor>()) return;
 	if (const auto* Pot = Cast<ABotanicusPlantPotActor>(TargetPot); Pot && !Pot->GetCarnivoreReservationPrompt(GetPawn()).IsEmpty())
 		return;
 	ABotanicusCharacter* BotanicusCharacter =
@@ -11867,7 +12094,7 @@ void ABotanicusPlayerController::
 				TargetWaterLevel,
 				CarriedTransplantGrowth,
 				CarriedTransplantCare,
-				bCarriedTransplantElementalDead, {}, CarriedTransplantCarnivore);
+				bCarriedTransplantElementalDead, CarriedTransplantDisease, CarriedTransplantCarnivore, CarriedTransplantVisualSize);
 			PlantPot->RestoreWateringCount(
 				CarriedTransplantWateringCount);
 			ClearCarriedTransplant();
@@ -11909,6 +12136,7 @@ void ABotanicusPlayerController::
 	if (ABotanicusPlantPotActor* PlantPot =
 			Cast<ABotanicusPlantPotActor>(TargetPot))
 	{
+		if (PlantPot->IsElementalDead()) return;
 		if (PlantPot->IsMature())
 		{
 			PlantPot->BeginPrimaryUse(BotanicusCharacter);
@@ -11956,9 +12184,11 @@ void ABotanicusPlayerController::
 			CarriedTransplantItemKey = Definition->HarvestItemKey;
 		}
 		CarriedTransplantGrowth = PlantPot->GetGrowthProgress();
+		CarriedTransplantVisualSize = PlantPot->GetPlantVisualSize();
 		CarriedTransplantCare = PlantPot->GetCareScore();
 		CarriedTransplantWateringCount = PlantPot->GetWateringCount();
-		bCarriedTransplantElementalDead = PlantPot->IsElementalDead();
+		bCarriedTransplantElementalDead = false;
+		CarriedTransplantDisease = PlantPot->GetDiseaseState();
 		CarriedTransplantCarnivore = PlantPot->GetCarnivoreState().ForTransport(FBotanicusCarnivoreState::ReadTransportMinute(GetWorld()));
 		PlantPot->RestoreGrowingState(
 			PlantPot->HasSoil(),
@@ -11970,6 +12200,7 @@ void ABotanicusPlayerController::
 		OnRep_CarriedTransplantState();
 		ForceNetUpdate();
 		UBotanicusAudioWorldSubsystem::Emit(this, TEXT("Remove"), TargetPot->GetActorLocation());
+		UBotanicusJuiceWorldSubsystem::PlantUprooted(PlantPot, PlantPot->GetSoilSurfaceForSlot(0));
 		ClientMessage(
 			TEXT("Plante depotee : rempotez-la obligatoirement dans un autre pot."));
 	}
@@ -11987,9 +12218,11 @@ void ABotanicusPlayerController::
 		CarriedTransplantPlantKey = Definition->PlantKey;
 		CarriedTransplantItemKey = PlantItemKey;
 		CarriedTransplantGrowth = 1.0f;
+		CarriedTransplantVisualSize = 1.0f;
 		CarriedTransplantCare = 1.0f;
 		CarriedTransplantWateringCount = 0;
 		bCarriedTransplantElementalDead = false;
+		CarriedTransplantDisease = {};
 		const auto Carnivore = SalePot->GetSaleCarnivoreState();
 		if (Carnivore.IsSet() && !Carnivore.IsCalmAndRooted(GetWorld()->GetTimeSeconds()))
 		{
@@ -12004,6 +12237,8 @@ void ABotanicusPlayerController::
 		OnRep_CarriedTransplantState();
 		ForceNetUpdate();
 		UBotanicusAudioWorldSubsystem::Emit(this, TEXT("Remove"), TargetPot->GetActorLocation());
+		UBotanicusJuiceWorldSubsystem::PlantUprooted(SalePot,
+			UBotanicusJuiceWorldSubsystem::SoilSurface(SalePot, SalePot->GetActorLocation()));
 		ClientMessage(
 			TEXT("Plante retiree du pot de vente : rempotez-la dans un autre pot."));
 	}

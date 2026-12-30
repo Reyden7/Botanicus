@@ -1,6 +1,7 @@
 #include "Editor/BotanicusPlantContextValidation.h"
 #if WITH_EDITOR
 #include "BotanicusPlayerController.h"
+#include "UI/BotanicusInteractionTargetWidget.h"
 #include "BotanicusCharacter.h"
 #include "Sales/BotanicusSalePotActor.h"
 #include "UI/BotanicusPlantContextSubsystem.h"
@@ -24,6 +25,7 @@
 #include "Growing/BotanicusPlantSubsystem.h"
 #include "IllegalTrade/BotanicusIllegalPlanterActor.h"
 #include "QuickBar/BotanicusQuickBarComponent.h"
+#include "Tools/BotanicusMultiToolComponent.h"
 #include "Components/WidgetComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Blueprint/UserWidget.h"
@@ -44,6 +46,7 @@ FVector ContextTestOrigin;
 TMap<FString,FVector> ContextTestPositions;
 FString ContextTestLabel(AActor* A)
 {
+    if (!A) return {};
     for(const auto& Pair:ContextTestPositions) if(FVector::DistSquared(A->GetActorLocation(),Pair.Value)<25.f) return TEXT("PlantContextFixture_")+Pair.Key;
     return A->GetName().StartsWith(TEXT("PlantContextFixture_")) ? A->GetName() : FString();
 }
@@ -73,6 +76,19 @@ bool UBotanicusPlantContextValidation::Step(UObject* Context,FName Action)
     auto* PC=Cast<ABotanicusPlayerController>(W->GetFirstPlayerController());auto* Pawn=PC ? Cast<ABotanicusCharacter>(PC->GetPawn()) : nullptr;if(!Pawn) return false;
     const FString Text=Action.ToString();const FString Suffix=Text.Contains(TEXT("_")) ? Text.RightChop(Text.Find(TEXT("_"))+1) : TEXT("A");
     AActor* Target=ContextTestActor(W,Suffix.Left(1));const int32 Slot=Suffix.Len()>1 ? FCString::Atoi(*Suffix.RightChop(1)) : 0;
+    if (Text.StartsWith(TEXT("RemotePosition_")) && Target && W->GetNetMode() != NM_Client)
+    {
+        for (auto It = W->GetPlayerControllerIterator(); It; ++It)
+        {
+            if (It->Get() == PC || !It->Get()->GetPawn()) continue;
+            APawn* Remote = It->Get()->GetPawn();
+            FVector P = ContextTestOrigin;
+            P.Y = Target->GetActorLocation().Y;
+            Remote->SetActorLocation(P, false, nullptr, ETeleportType::TeleportPhysics);
+            Remote->ForceNetUpdate();
+        }
+        return true;
+    }
     if(Text.StartsWith(TEXT("Position_")) && Target)
     {
         FVector P=ContextTestOrigin;P.Y=Target->GetActorLocation().Y;Pawn->SetActorLocation(P,false,nullptr,ETeleportType::TeleportPhysics);Pawn->ForceNetUpdate();return true;
@@ -109,10 +125,82 @@ bool UBotanicusPlantContextValidation::Step(UObject* Context,FName Action)
     }
     if(Action==TEXT("Away")) {PC->SetControlRotation(FRotator(0,180,0));return true;}
     if(Action==TEXT("MouseDown") || Action==TEXT("MouseUp")) {FInputKeyEventArgs Args;Args.Key=EKeys::LeftMouseButton;Args.Event=Action==TEXT("MouseDown") ? IE_Pressed : IE_Released;return PC->InputKey(Args);}
+    if (Action == TEXT("TransplantRightClick"))
+    {
+        FInputKeyEventArgs Args;
+        Args.Key = EKeys::RightMouseButton;
+        Args.Event = IE_Pressed;
+        return PC->InputKey(Args);
+    }
     if(W->GetNetMode()==NM_Client) return false;
     auto* Bar=Pawn->GetQuickBarComponent();const auto Definitions=W->GetGameInstance()->GetSubsystem<UBotanicusPlantSubsystem>()->GetAllPlants();
     const auto* Def=Definitions.FindByPredicate([](const auto& D){return D.Element==EBotanicusPlantElement::Normal;});if(!Def || !Bar) return false;
     auto Clear=[Bar](){for(int32 I=0;I<Bar->SlotCount;++I) {const auto S=Bar->GetSlot(I);if(!S.IsEmpty()) Bar->RemoveQuantity(I,S.Quantity);}};
+    if (Action == TEXT("PrepareTransplant"))
+    {
+        if (!Step(W, TEXT("PrepareLayout"))) return false;
+        auto* Source = Cast<ABotanicusPlantPotActor>(ContextTestActor(W, TEXT("A")));
+        auto* Destination = Cast<ABotanicusPlantPotActor>(ContextTestActor(W, TEXT("B")));
+        auto* Dead = Cast<ABotanicusPlantPotActor>(ContextTestActor(W, TEXT("C")));
+        auto* Multi = Cast<ABotanicusMultiPlantPotActor>(ContextTestActor(W, TEXT("M")));
+        if (!Source || !Destination || !Dead || !Multi) return false;
+        FBotanicusPlantDiseaseState Disease;
+        Disease.ActiveDiseaseKeys.Add(GetBotanicusElementDiseaseKey(EBotanicusPlantElement::Fire));
+        Source->RestoreGrowingState(true, Def->PlantKey, .52f, .34f, .76f, false, Disease, {}, 1.08f);
+        Source->RestoreWateringCount(3);
+        Destination->RestoreGrowingState(true, NAME_None, .23f, 0, 0);
+        Dead->RestoreGrowingState(true, TEXT("MagmoraSpiral"), .5f, 1, .3f, true);
+        auto Slots = Multi->GetPlantSlots();
+        if (Slots.Num() < 2) return false;
+        Slots[0] = {};
+        Slots[0].WaterLevel = .33f;
+        Slots[1].GrowthProgress = 1.0f;
+        Multi->RestoreMultiPlantState(2, Slots);
+        for (auto It = W->GetPlayerControllerIterator(); It; ++It)
+        {
+            auto* Player = Cast<ABotanicusCharacter>(It->Get()->GetPawn());
+            if (!Player) continue;
+            auto* QuickBar = Player->GetQuickBarComponent();
+            for (int32 Index = 0; Index < QuickBar->SlotCount; ++Index)
+            {
+                const auto Item = QuickBar->GetSlot(Index);
+                if (!Item.IsEmpty()) QuickBar->RemoveQuantity(Index, Item.Quantity);
+            }
+        }
+        return true;
+    }
+    if (Action == TEXT("PrepareDeadPlant"))
+    {
+        if (!Step(W, TEXT("PrepareLayout"))) return false;
+        auto* Pot = Cast<ABotanicusPlantPotActor>(ContextTestActor(W, TEXT("A")));
+        auto* Multi = Cast<ABotanicusMultiPlantPotActor>(ContextTestActor(W, TEXT("M")));
+        if (!Pot || !Multi) return false;
+        Pot->InitializePlacedItem(TEXT("PlantPotFire"));
+        Pot->RestoreGrowingState(true, TEXT("MagmoraSpiral"), .5f, 1.f, .3f, true);
+        auto Slots = Multi->GetPlantSlots();
+        if (Slots.Num() < 2) return false;
+        Slots[0].bElementalDead = true;
+        Multi->RestoreMultiPlantState(2, Slots);
+        return true;
+    }
+    if (Action == TEXT("EquipDiscardTool"))
+    {
+        for (auto It = W->GetPlayerControllerIterator(); It; ++It)
+        {
+            auto* Player = Cast<ABotanicusCharacter>(It->Get()->GetPawn());
+            if (!Player) continue;
+            auto* QuickBar = Player->GetQuickBarComponent();
+            for (int32 Index = 0; Index < QuickBar->SlotCount; ++Index)
+            {
+                const auto Item = QuickBar->GetSlot(Index);
+                if (!Item.IsEmpty()) QuickBar->RemoveQuantity(Index, Item.Quantity);
+            }
+            int32 SlotIndex = INDEX_NONE;
+            if (!QuickBar->AddItem(UBotanicusMultiToolComponent::ItemKey(), 1, SlotIndex)) return false;
+            QuickBar->SelectSlotAuthoritative(SlotIndex);
+        }
+        return true;
+    }
     if(Action==TEXT("Prepare") || Action==TEXT("PrepareLayout"))
     {
         for(TActorIterator<AActor> It(W);It;++It)
@@ -215,6 +303,39 @@ FString UBotanicusPlantContextValidation::Snapshot(UObject* Context)
         P->SetArrayField(TEXT("widgets"),Widgets);
         if(auto* Multi=Cast<ABotanicusMultiPlantPotActor>(*It)) {TArray<TSharedPtr<FJsonValue>> Slots;for(const auto& S:Multi->GetPlantSlots()) Slots.Add(MakeShared<FJsonValueString>(S.PlantKey.ToString()));P->SetArrayField(TEXT("slots"),Slots);}
         else if(auto* Pot=Cast<ABotanicusPlantPotActor>(*It)) {P->SetStringField(TEXT("plant"),Pot->GetPlantKey().ToString());P->SetNumberField(TEXT("water"),Pot->GetWaterLevel());P->SetNumberField(TEXT("growth"),Pot->GetGrowthProgress());P->SetNumberField(TEXT("wateringCount"),Pot->GetWateringCount());}
+        if (auto* Pot = Cast<ABotanicusPlantPotActor>(*It))
+        {
+            P->SetBoolField(TEXT("elementalDead"), Pot->IsElementalDead());
+            P->SetNumberField(TEXT("care"), Pot->GetCareScore());
+            P->SetNumberField(TEXT("visualSize"), Pot->GetPlantVisualSize());
+            P->SetNumberField(TEXT("diseases"), Pot->GetDiseaseState().ActiveDiseaseKeys.Num());
+            TArray<TSharedPtr<FJsonValue>> Soil;
+            for (float Level : Pot->GetSoilLevels()) Soil.Add(MakeShared<FJsonValueNumber>(Level));
+            P->SetArrayField(TEXT("soil"), Soil);
+            TArray<UMeshComponent*> Meshes;
+            Pot->GetPlantInteractionMeshes(Meshes);
+            bool bCharred = false;
+            for (const UMeshComponent* Mesh : Meshes)
+            {
+                if (Mesh && Mesh->IsVisible() && GetNameSafe(Mesh->GetMaterial(0)) == TEXT("M_CharredPlant")) bCharred = true;
+            }
+            if (const auto* Multi = Cast<ABotanicusMultiPlantPotActor>(Pot))
+            {
+                TArray<TSharedPtr<FJsonValue>> Dead, Growth, Water, Diseases;
+                for (const auto& Slot : Multi->GetPlantSlots())
+                {
+                    Dead.Add(MakeShared<FJsonValueBoolean>(Slot.bElementalDead));
+                    Growth.Add(MakeShared<FJsonValueNumber>(Slot.GrowthProgress));
+                    Water.Add(MakeShared<FJsonValueNumber>(Slot.WaterLevel));
+                    Diseases.Add(MakeShared<FJsonValueNumber>(Slot.DiseaseState.ActiveDiseaseKeys.Num()));
+                }
+                P->SetArrayField(TEXT("deadSlots"), Dead);
+                P->SetArrayField(TEXT("slotGrowth"), Growth);
+                P->SetArrayField(TEXT("slotWater"), Water);
+                P->SetArrayField(TEXT("slotDiseases"), Diseases);
+            }
+            P->SetBoolField(TEXT("charred"), bCharred);
+        }
         Pots.Add(MakeShared<FJsonValueObject>(P));
     }
     Root->SetArrayField(TEXT("pots"),Pots);
@@ -227,6 +348,20 @@ FString UBotanicusPlantContextValidation::Snapshot(UObject* Context)
         if(Entry->TopAnchor.IsValid()){Root->SetNumberField(TEXT("topGap"),Entry->TopAnchor->GetComponentLocation().Z-Entry->PlantBounds.Max.Z);Root->SetNumberField(TEXT("plantTop"),Entry->PlantBounds.Max.Z);}
     }
     int32 VX=0,VY=0;W->GetFirstPlayerController()->GetViewportSize(VX,VY);const float DPI=UWidgetLayoutLibrary::GetViewportScale(W);Root->SetNumberField(TEXT("width"),VX/DPI);Root->SetNumberField(TEXT("height"),VY/DPI);if(auto* PC=Cast<ABotanicusPlayerController>(W->GetFirstPlayerController())) {Root->SetStringField(TEXT("highlight"),PC->LocalInteractionHighlightActor.IsValid() ? ContextTestLabel(PC->LocalInteractionHighlightActor.Get()) : TEXT(""));FVector Eye;FRotator Rotation;PC->GetPlayerViewPoint(Eye,Rotation);Root->SetStringField(TEXT("view"),Eye.ToString()+Rotation.ToString());FHitResult Hit;FCollisionQueryParams Query(SCENE_QUERY_STAT(ContextTestRay),false,PC->GetPawn());if(W->LineTraceSingleByChannel(Hit,Eye,Eye+Rotation.Vector()*500,ECC_Visibility,Query)) {Root->SetStringField(TEXT("ray"),Hit.GetActor()->GetName());Root->SetStringField(TEXT("hit"),Hit.ImpactPoint.ToString());Root->SetNumberField(TEXT("hitDistance"),FVector::Dist(Eye,Hit.ImpactPoint));}Root->SetStringField(TEXT("pawn"),PC->GetPawn()->GetActorLocation().ToString());}if(auto* Pawn=Cast<ABotanicusCharacter>(W->GetFirstPlayerController()->GetPawn())) Root->SetNumberField(TEXT("toolWater"),Pawn->GetQuickBarComponent()->GetSelectedWateringCanWaterLevel());
+    if (const auto* PC = Cast<ABotanicusPlayerController>(W->GetFirstPlayerController()))
+    {
+        Root->SetStringField(TEXT("carriedPlant"), PC->GetCarriedTransplantPlantKey().ToString());
+        Root->SetNumberField(TEXT("carriedGrowth"), PC->GetCarriedTransplantGrowth());
+        if (PC->InteractionTargetWidget && PC->InteractionTargetWidget->IsVisible())
+        {
+            if (const auto* Key = Cast<UImage>(PC->InteractionTargetWidget->GetWidgetFromName(TEXT("KeyIcon"))))
+                Root->SetStringField(TEXT("keyIcon"), GetNameSafe(Key->GetBrush().GetResourceObject()));
+        }
+    }
+    if (const auto* Tool = W->GetFirstPlayerController()->GetPawn()->FindComponentByClass<UBotanicusMultiToolComponent>())
+    {
+        Root->SetStringField(TEXT("shovelTarget"), ContextTestLabel(Tool->GetPreparedTarget(EBotanicusMultiToolMode::Shovel)));
+    }
     FString Out;auto Writer=TJsonWriterFactory<>::Create(&Out);FJsonSerializer::Serialize(Root,Writer);return Out;
 #else
     return TEXT("{}");

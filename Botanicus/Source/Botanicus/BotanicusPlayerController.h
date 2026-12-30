@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
+#include "Growing/BotanicusPlantCatalog.h"
 #include "Path/BotanicusPathActor.h"
 #include "Progression/BotanicusVendorProgression.h"
 #include "QuickBar/BotanicusQuickBarComponent.h"
@@ -422,7 +423,9 @@ public:
 	{
 		return bCarriedTransplantElementalDead;
 	}
+	float GetCarriedTransplantVisualSize() const { return CarriedTransplantVisualSize; }
 	const FBotanicusCarnivoreState& GetCarriedTransplantCarnivore() const { return CarriedTransplantCarnivore; }
+	const FBotanicusPlantDiseaseState& GetCarriedTransplantDisease() const { return CarriedTransplantDisease; }
 	void RestoreCarriedTransplantState(
 		FName PlantKey,
 		FName ItemKey,
@@ -430,7 +433,9 @@ public:
 		float Care,
 		int32 WateringCount,
 		bool bElementalDead,
-		const FBotanicusCarnivoreState& Carnivore);
+		const FBotanicusCarnivoreState& Carnivore,
+		float VisualSize,
+		const FBotanicusPlantDiseaseState& Disease);
 
 
 	/** Prevents hotbar shortcuts from colliding with active item UI. */
@@ -637,6 +642,8 @@ protected:
 	bool TryBeginNearbyPlantPotAction();
 	bool TryBeginNearbySalePotAction();
 	bool TryUseGardenTrowelForTransplant();
+	bool CanUseContextTransplant() const;
+	void TryContextTransplant();
 	void UpdateGardenTrowelTransplantHold(float DeltaTime);
 	void CancelGardenTrowelTransplantHold();
 	bool HasCarriedTransplant() const;
@@ -753,6 +760,9 @@ protected:
 
 	bool ResolveRefundShelfPlacement(FName ItemKey, const FVector& Location, float Yaw,
 		FTransform& OutTransform, const ABotanicusPlaceableItemActor* Item = nullptr) const;
+	TOptional<bool> ResolvePotStackPlacement(FName ItemKey,
+		const ABotanicusPlaceableItemActor* MovingPot, FTransform& OutTransform,
+		ABotanicusPlaceableItemActor*& OutSupport) const;
 	bool ResolveQuickBarItemPlacement(
 		FName ItemKey,
 		const FVector& RequestedLocation,
@@ -868,7 +878,7 @@ protected:
 		ABotanicusSalePotActor* SalePot);
 
 	UFUNCTION(Server, Reliable)
-	void ServerUseGardenTrowelForTransplant(AActor* TargetPot);
+	void ServerUseGardenTrowelForTransplant(AActor* TargetPot, int32 ContextSlot = INDEX_NONE, bool bRepot = false);
 
 	UFUNCTION(Server, Reliable)
 	void ServerBreakBrokenFlowerPot(
@@ -1055,7 +1065,8 @@ protected:
 		FVector_NetQuantize10 RequestedLocation,
 		float RequestedYaw,
 		int32 Quantity,
-		bool bFloorOnlyPlacement);
+		bool bFloorOnlyPlacement,
+		ABotanicusPlaceableItemActor* PotStackSupport = nullptr);
 
 	UFUNCTION(Server, Reliable)
 	void ServerStoreQuickBarItemOnShelf(
@@ -1105,7 +1116,8 @@ protected:
 	void ServerConfirmPlaceableItemMove(
 		ABotanicusPlaceableItemActor* WorldItem,
 		FVector_NetQuantize10 RequestedLocation,
-		float RequestedYaw);
+		float RequestedYaw,
+		ABotanicusPlaceableItemActor* PotStackSupport = nullptr);
 
 	UFUNCTION(Server, Reliable)
 	void ServerCancelPlaceableItemMove(
@@ -1298,6 +1310,8 @@ protected:
 	TObjectPtr<ABotanicusPlaceableItemActor>
 		LocalQuickBarItemPreview;
 
+	TWeakObjectPtr<ABotanicusPlaceableItemActor> LocalPotStackSupport;
+
 	UPROPERTY(Transient)
 	TObjectPtr<ABotanicusPlaceableItemActor>
 		LocalInspectedQuickBarItem;
@@ -1336,6 +1350,9 @@ protected:
 	float CarriedTransplantGrowth = 0.0f;
 
 	UPROPERTY(ReplicatedUsing=OnRep_CarriedTransplantState)
+	float CarriedTransplantVisualSize = 1.0f;
+
+	UPROPERTY(ReplicatedUsing=OnRep_CarriedTransplantState)
 	float CarriedTransplantCare = 0.0f;
 
 	UPROPERTY(ReplicatedUsing=OnRep_CarriedTransplantState)
@@ -1345,6 +1362,8 @@ protected:
 	bool bCarriedTransplantElementalDead = false;
 
 	FBotanicusCarnivoreState CarriedTransplantCarnivore;
+
+	FBotanicusPlantDiseaseState CarriedTransplantDisease;
 
 	UPROPERTY(Transient)
 	TObjectPtr<ABotanicusPlaceableItemActor>

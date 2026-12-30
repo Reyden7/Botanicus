@@ -1042,11 +1042,8 @@ void ABotanicusSalesDisplayActor::RefreshVisuals()
 				DisplayedPlantHeightMultiplier;
 			MaturePlantUniformScale = MaturePlantHeight /
 				FMath::Max(0.01f, MeshBounds.GetSize().Z);
-			const FVector MeshCentre = MeshBounds.GetCenter();
-			MaturePlantHorizontalOffset = FVector(
-				-MeshCentre.X * MaturePlantUniformScale,
-				-MeshCentre.Y * MaturePlantUniformScale,
-				-MeshBounds.Min.Z * MaturePlantUniformScale);
+			MaturePlantHorizontalOffset = UBotanicusPlantSubsystem::GetGrowthMeshOriginOffset(
+				*this, *MaturePlantMesh, FVector(MaturePlantUniformScale));
 			PlantVisual->SetRelativeScale3D(
 				FVector(MaturePlantUniformScale));
 		}
@@ -1082,6 +1079,7 @@ void ABotanicusSalesDisplayActor::RefreshVisuals()
 		}
 	}
 	float DisplayedPlantBaseHeight = 86.0f;
+	FVector2D DisplayedPotCentre = FVector2D::ZeroVector;
 	if (PotVisual)
 	{
 		const UGameInstance* GameInstance = GetGameInstance();
@@ -1151,6 +1149,7 @@ void ABotanicusSalesDisplayActor::RefreshVisuals()
 				0.0f,
 				0.0f,
 				-AuthoredBounds.Min.Z));
+			DisplayedPotCentre = FVector2D(AuthoredBounds.GetCenter());
 			DisplayedPlantBaseHeight =
 				AuthoredBounds.GetSize().Z * 0.82f;
 		}
@@ -1180,8 +1179,8 @@ void ABotanicusSalesDisplayActor::RefreshVisuals()
 			bHasPlant && !bPlantTakenByVisitor && !bCarnivore &&
 			MaturePlantMesh == nullptr);
 		StemVisual->SetRelativeLocation(FVector(
-			0.0f,
-			0.0f,
+			DisplayedPotCentre.X,
+			DisplayedPotCentre.Y,
 			DisplayedPlantBaseHeight + StemHeight * 0.5f));
 		StemVisual->SetRelativeScale3D(FVector(
 			0.035f, 0.035f, StemHeight / 100.0f));
@@ -1189,19 +1188,29 @@ void ABotanicusSalesDisplayActor::RefreshVisuals()
 	if (PlantVisual)
 	{
 		PlantVisual->SetRelativeLocation(
-			MaturePlantMesh
-				? FVector(
-					MaturePlantHorizontalOffset.X,
-					MaturePlantHorizontalOffset.Y,
-					DisplayedPlantBaseHeight +
-						MaturePlantHorizontalOffset.Z)
-				: FVector(
-					0.0f,
-					0.0f,
-					DisplayedPlantBaseHeight + StemHeight));
+			FVector(DisplayedPotCentre.X, DisplayedPotCentre.Y, DisplayedPlantBaseHeight) +
+			(MaturePlantMesh ? MaturePlantHorizontalOffset : FVector(0.0f, 0.0f, StemHeight)));
 	}
 	ABotanicusCommercialCarnivore::Sync(*this, CommercialCarnivore, PlantDefinition, StoredCarnivore,
-		GetSalePotPlacementTransform().TransformPosition(FVector(0., 0., DisplayedPlantBaseHeight)), bPlantTakenByVisitor);
+		GetSalePotPlacementTransform().TransformPosition(FVector(DisplayedPotCentre.X, DisplayedPotCentre.Y, DisplayedPlantBaseHeight)), bPlantTakenByVisitor);
+	UBotanicusJuiceWorldSubsystem::SetShadowPlant(PlantVisual,
+		bHasPlant && !bPlantTakenByVisitor && PlantDefinition && PlantDefinition->Element == EBotanicusPlantElement::Shadow);
+	UBotanicusJuiceWorldSubsystem::SetFirePlant(PlantVisual,
+		bHasPlant && !bPlantTakenByVisitor && PlantDefinition && PlantDefinition->Element == EBotanicusPlantElement::Fire);
+	UBotanicusJuiceWorldSubsystem::SetWaterPlant(PlantVisual,
+		bHasPlant && !bPlantTakenByVisitor && PlantDefinition && PlantDefinition->Element == EBotanicusPlantElement::Water
+			? PlantDefinition->PlantKey : NAME_None);
+	UBotanicusJuiceWorldSubsystem::SetNormalPlant(PlantVisual,
+		bHasPlant && !bPlantTakenByVisitor && PlantDefinition && !bCarnivore &&
+			PlantDefinition->Element == EBotanicusPlantElement::Normal ? PlantDefinition->PlantKey : NAME_None,
+		1.0f);
+	const bool bIcePlant = PotVisual && bHasPlant && !bPlantTakenByVisitor && PlantDefinition &&
+		PlantDefinition->Element == EBotanicusPlantElement::Ice;
+	UBotanicusJuiceWorldSubsystem::SetIcePlant(PlantVisual, PotVisual, bIcePlant,
+		bIcePlant ? DisplayedContentRoot->GetComponentTransform().TransformPosition(
+			FVector(DisplayedPotCentre.X, DisplayedPotCentre.Y, DisplayedPlantBaseHeight)) : FVector::ZeroVector,
+		bIcePlant ? FVector2D(PotVisual->Bounds.BoxExtent / GetActorScale3D().GetAbs().ComponentMax(FVector(0.01))) * 0.68
+			: FVector2D::ZeroVector);
 	if (!bHasPlant)
 		StoredCarnivore = {};
 	if (OccupiedDisplayWidget && bHasPlant)

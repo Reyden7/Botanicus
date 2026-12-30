@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Sales/BotanicusSalePotActor.h"
+#include "Growing/BotanicusPotStack.h"
 #include "Sales/BotanicusCommercialCarnivore.h"
 #include "UI/BotanicusPlantContextSubsystem.h"
 #include "Audio/BotanicusAudioWorldSubsystem.h"
@@ -23,6 +24,7 @@
 #include "UObject/ConstructorHelpers.h"
 #include "UObject/UnrealType.h"
 #include "Visuals/BotanicusPotSoilVisualActor.h"
+#include "Visuals/BotanicusJuiceWorldSubsystem.h"
 
 namespace
 {
@@ -274,7 +276,7 @@ void ABotanicusSalePotActor::ConfigureAsLocalPreview(bool bIsValid)
 
 void ABotanicusSalePotActor::BeginPrimaryUse(AActor* Interactor)
 {
-	if (!HasAuthority() || ActiveUser.IsValid() || IsReadyForSale())
+	if (!HasAuthority() || ActiveUser.IsValid() || IsReadyForSale() || BotanicusPotStack::IsStacked(this))
 	{
 		return;
 	}
@@ -507,6 +509,12 @@ float ABotanicusSalePotActor::GetSoilLevel() const
 		: 1.0f;
 }
 
+bool ABotanicusSalePotActor::IsEmptyForNesting() const
+{
+	return !ActiveUser.IsValid() && GetSoilLevel() <= 0.f && SoilItemKey.IsNone() &&
+		PlantItemKey.IsNone() && !GetSaleCarnivoreState().IsSet();
+}
+
 bool ABotanicusSalePotActor::IsSoilFull() const
 {
 	return !SoilItemKey.IsNone() &&
@@ -629,6 +637,25 @@ void ABotanicusSalePotActor::RefreshVisuals()
 	ABotanicusCommercialCarnivore::Sync(*this, CommercialCarnivore, PlantDefinition, StoredCarnivore,
 		GetActorTransform().TransformPosition(FVector(Offset.X, Offset.Y, GetConfiguredSoilMaximumHeight())), false);
 	RefreshSoilVisual();
+	UBotanicusJuiceWorldSubsystem::SetShadowPlant(PlantVisual,
+		IsReadyForSale() && PlantDefinition && PlantDefinition->Element == EBotanicusPlantElement::Shadow);
+	UBotanicusJuiceWorldSubsystem::SetFirePlant(PlantVisual,
+		IsReadyForSale() && PlantDefinition && PlantDefinition->Element == EBotanicusPlantElement::Fire);
+	UBotanicusJuiceWorldSubsystem::SetWaterPlant(PlantVisual,
+		IsReadyForSale() && PlantDefinition && PlantDefinition->Element == EBotanicusPlantElement::Water
+			? PlantDefinition->PlantKey : NAME_None);
+	UBotanicusJuiceWorldSubsystem::SetNormalPlant(PlantVisual,
+		IsReadyForSale() && PlantDefinition && !bCarnivore &&
+			PlantDefinition->Element == EBotanicusPlantElement::Normal ? PlantDefinition->PlantKey : NAME_None,
+		1.0f);
+	const bool bIcePlant = IsReadyForSale() && PlantDefinition &&
+		PlantDefinition->Element == EBotanicusPlantElement::Ice;
+	UBotanicusJuiceWorldSubsystem::SetIcePlant(PlantVisual, Mesh, bIcePlant,
+		bIcePlant ? GetActorTransform().TransformPosition(FVector(Offset.X, Offset.Y, GetConfiguredSoilMaximumHeight() -
+			GetConfiguredSoilVolumeHeight() * (1.0f - GetSoilLevel()))) : FVector::ZeroVector,
+		bIcePlant ? FMath::Lerp(GetConfiguredSoilBottomRadii(), GetConfiguredSoilTopRadii(), GetSoilLevel()) * 0.87
+			: FVector2D::ZeroVector,
+		bIcePlant && SoilShapeVisual ? Cast<ABotanicusPotSoilVisualActor>(SoilShapeVisual->GetChildActor()) : nullptr);
 	if (PlantVisual)
 	{
 		PlantVisual->SetVisibility(IsReadyForSale() && !bCarnivore);
@@ -647,12 +674,9 @@ void ABotanicusSalePotActor::RefreshVisuals()
 				0.1f, PlantDefinition->MatureGrowthVisualHeight);
 			const float UniformScale = DesiredHeight /
 				FMath::Max(0.01f, MeshBounds.GetSize().Z);
-			const FVector MeshCentre = MeshBounds.GetCenter();
 			PlantVisual->SetRelativeScale3D(FVector(UniformScale));
-			PlantVisual->SetRelativeLocation(FVector(
-				-MeshCentre.X * UniformScale,
-				-MeshCentre.Y * UniformScale,
-				PlantBaseHeight - MeshBounds.Min.Z * UniformScale));
+			PlantVisual->SetRelativeLocation(FVector(Offset.X, Offset.Y, PlantBaseHeight) +
+				UBotanicusPlantSubsystem::GetGrowthMeshOriginOffset(*this, *MaturePlantMesh, FVector(UniformScale)));
 		}
 		else
 		{
@@ -671,7 +695,7 @@ void ABotanicusSalePotActor::RefreshVisuals()
 			GetMatureSalePlantShape(
 				PlantItemKey, StemHeight, FoliageShape);
 			PlantVisual->SetRelativeLocation(FVector(
-				0.0f, 0.0f, PlantBaseHeight + StemHeight));
+				Offset.X, Offset.Y, PlantBaseHeight + StemHeight));
 			PlantVisual->SetRelativeScale3D(FoliageShape * 0.32f);
 			if (Definition)
 			{

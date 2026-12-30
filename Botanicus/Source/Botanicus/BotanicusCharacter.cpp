@@ -191,6 +191,7 @@ void ABotanicusCharacter::GetLifetimeReplicatedProps(
 	TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME_CONDITION(ABotanicusCharacter, ObservedTransplant, COND_SkipOwner);
 	DOREPLIFETIME_CONDITION(ABotanicusCharacter, SlingshotChargeAt, COND_SkipOwner);
 	DOREPLIFETIME_CONDITION(ABotanicusCharacter, SlingshotRelease, COND_SkipOwner);
 	DOREPLIFETIME(ABotanicusCharacter, OrderComputer);
@@ -393,7 +394,9 @@ void ABotanicusCharacter::Tick(float DeltaSeconds)
 		FaceRotation(FRotator(0.0f, ControlYaw, 0.0f), DeltaSeconds);
 	}
 
-	if (!SavedEmoteCameraVisibility.IsSet() && (GetMesh()->bOwnerNoSee ||
+	const bool bShowTransplantRobot = GetRobotHeldGrip() != nullptr;
+	if (!SavedEmoteCameraVisibility.IsSet() && (bShowingLocalTransplantRobot != bShowTransplantRobot ||
+		GetMesh()->bOwnerNoSee != bShowingLocalTransplantRobot ||
 		FirstPersonMesh->IsVisible() ||
 		!FirstPersonCameraComponent->bUsePawnControlRotation))
 	{
@@ -455,7 +458,24 @@ void ABotanicusCharacter::ConfigureTrueFirstPersonLocalView()
 	bUseControllerRotationRoll = false;
 	GetCharacterMovement()->bOrientRotationToMovement = false;
 	GetCharacterMovement()->bUseControllerDesiredRotation = false;
-	GetMesh()->SetOwnerNoSee(false);
+	if (!IsEmoteCameraInUse())
+	{
+		// A transplant is the local held item driven by the robot's skeletal grip.
+		const bool bShowTransplantRobot = GetRobotHeldGrip() != nullptr;
+		if (bShowingLocalTransplantRobot != bShowTransplantRobot)
+		{
+			const auto* DefaultRobot = GetClass()->GetDefaultObject<ABotanicusCharacter>()->GetRobotMesh();
+			RobotMesh->SetOwnerNoSee(!bShowTransplantRobot && DefaultRobot->bOwnerNoSee);
+			RobotMesh->SetVisibility(bShowTransplantRobot || DefaultRobot->IsVisible(), false);
+			RobotMesh->SetHiddenInGame(!bShowTransplantRobot && DefaultRobot->bHiddenInGame, false);
+			if (bShowTransplantRobot)
+				RobotMesh->HideBoneByName(TEXT("head"), PBO_None);
+			else
+				RobotMesh->UnHideBoneByName(TEXT("head"));
+			bShowingLocalTransplantRobot = bShowTransplantRobot;
+		}
+		GetMesh()->SetOwnerNoSee(bShowingLocalTransplantRobot);
+	}
 	GetMesh()->HideBoneByName(TEXT("head"), PBO_None);
 	FirstPersonMesh->SetVisibility(false, false);
 	FirstPersonCameraComponent->AttachToComponent(

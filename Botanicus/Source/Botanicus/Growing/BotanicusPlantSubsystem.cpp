@@ -4,6 +4,8 @@
 #include "Growing/BotanicusCarnivorePrototype.h"
 #include "BotanicusGameState.h"
 #include "Engine/World.h"
+#include "Engine/StaticMesh.h"
+#include "GameFramework/Actor.h"
 
 namespace
 {
@@ -286,6 +288,24 @@ UBotanicusPlantSubsystem::FindPlantByHarvestItem(
 	return NativeDefinition
 		? FindPlant(NativeDefinition->PlantKey)
 		: nullptr;
+}
+
+float UBotanicusPlantSubsystem::GetPlantVisualYaw(float VisualSize)
+{
+	// Derive yaw from the replicated size sample, which travels with the plant.
+	const FRandomStream Stream(GetTypeHash(VisualSize));
+	return Stream.FRandRange(-180.0f, 180.0f);
+}
+
+FVector UBotanicusPlantSubsystem::GetGrowthMeshOriginOffset(
+	const AActor& Container, const UStaticMesh& Mesh, const FVector& Scale)
+{
+	const UGameInstance* GameInstance = Container.GetGameInstance();
+	const auto* Subsystem = GameInstance ? GameInstance->GetSubsystem<UBotanicusPlantSubsystem>() : nullptr;
+	const auto* Catalog = Subsystem ? Subsystem->LoadedCatalog.Get() : nullptr;
+	const FVector2D* Root = Catalog ? Catalog->GrowthMeshRootCentres.Find(FSoftObjectPath(&Mesh)) : nullptr;
+	const FVector2D Horizontal = Root ? *Root : FVector2D::ZeroVector;
+	return -FVector(Horizontal.X, Horizontal.Y, Mesh.GetBoundingBox().Min.Z) * Scale;
 }
 
 TArray<FBotanicusPlantDefinition>

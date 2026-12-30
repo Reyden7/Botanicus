@@ -29,6 +29,7 @@ namespace
 {
 FBox ContextMeshBounds(UStaticMeshComponent* Component);
 const TCHAR* WaterIcon=TEXT("/Game/Botanicus/UI/Plant/Textures/T_PlantUI_Water.T_PlantUI_Water");
+const TCHAR* DeathIcon=TEXT("/Game/Botanicus/VFX/DeadPlant/T_DeadPlantSkull.T_DeadPlantSkull");
 const TCHAR* GrowthIcon=TEXT("/Game/Botanicus/UI/Plant/Textures/T_PlantUI_Growth.T_PlantUI_Growth");
 AActor* PlantOwner(AActor* Actor)
 {
@@ -200,10 +201,61 @@ void UBotanicusPlantContextSubsystem::ShowWidget(UWidgetComponent* Component,flo
     if(auto* Widget=Component->GetWidget()) if(!FMath::IsNearlyEqual(Widget->GetRenderOpacity(),Alpha)) Widget->SetRenderOpacity(Alpha);
 }
 
+bool UBotanicusPlantContextSubsystem::IsDead(const FTarget& Target) const
+{
+    if (const auto* Multi = Cast<ABotanicusMultiPlantPotActor>(Target.Plant.Get()))
+    {
+        return Multi->PlantSlots.IsValidIndex(Target.Slot) && Multi->PlantSlots[Target.Slot].bElementalDead;
+    }
+    const auto* Pot = Cast<ABotanicusPlantPotActor>(Target.Plant.Get());
+    return Pot && Pot->IsElementalDead();
+}
+
+void UBotanicusPlantContextSubsystem::UpdateDeathMarker(FSlotWidgets& Slot, const FTarget& Target, const FVector& Eye, bool bVisible)
+{
+    auto* Marker = Slot.DeathMarker.Get();
+    if (!bVisible)
+    {
+        ShowWidget(Marker, 0);
+        return;
+    }
+    if (!Marker)
+    {
+        auto* Texture = Icon(DeathIcon);
+        if (!Texture) return;
+        auto* Plant = Target.Plant.Get();
+        Marker = NewObject<UWidgetComponent>(Plant, MakeUniqueObjectName(Plant, UWidgetComponent::StaticClass(), TEXT("PlantDeathMarker")));
+        Plant->AddInstanceComponent(Marker);
+        Marker->SetupAttachment(Plant->GetRootComponent());
+        Marker->SetWidgetSpace(EWidgetSpace::World);
+        Marker->SetDrawSize(FVector2D(240, 72));
+        Marker->SetPivot(FVector2D(0.5, 0.5));
+        Marker->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Marker->SetWidgetClass(UBotanicusPlantEnvironmentAlertWidget::StaticClass());
+        Marker->RegisterComponent();
+        Marker->InitWidget();
+        Marker->SetWorldScale3D(FVector(0.22f));
+        if (auto* Widget = Cast<UBotanicusPlantEnvironmentAlertWidget>(Marker->GetWidget()))
+        {
+            Widget->SetContextAlert(Texture, FLinearColor::White);
+        }
+        Slot.DeathMarker = Marker;
+    }
+    UStaticMeshComponent *Leaf, *Stem, *Container;
+    VisualComponents(Target, Leaf, Stem, Container);
+    const FBox Bounds = ContextMeshBounds(Leaf);
+    const float Height = Bounds.IsValid ? Bounds.GetSize().Z : 0.0f;
+    FVector Position = PlantPoint(Target) + FVector(0, 0, FMath::Clamp(Height * 0.38f, 16.0f, 55.0f));
+    const FVector TowardViewer = Eye - Position;
+    Position += TowardViewer.GetSafeNormal() * FMath::Min(26.0, TowardViewer.Length() * 0.30);
+    Marker->SetWorldLocationAndRotation(Position, (Eye - Position).Rotation());
+    ShowWidget(Marker, 1);
+}
+
 void UBotanicusPlantContextSubsystem::ShowTarget(const FTarget& Target,float Alpha)
 {
     auto* Entry=FindEntry(Target);if(!Entry || !Entry->Slots.IsValidIndex(Target.Slot)) return;
-    ShowWidget(Entry->Slots[Target.Slot].Growth.Get(),Alpha);
+    ShowWidget(Entry->Slots[Target.Slot].Growth.Get(),IsDead(Target) ? 0 : Alpha);
     // The detailed climate display reuses the alert glyphs, not the numerical debug panel.
     ShowWidget(Entry->Slots[Target.Slot].Environment.Get(),0);ShowWidget(Entry->Inspection.Get(),Alpha);
     if(auto* Alert=Entry->Alert.Get())
@@ -263,7 +315,7 @@ UTexture2D* UBotanicusPlantContextSubsystem::Icon(const TCHAR* Path)
 UBotanicusPlantContextSubsystem::FAlert UBotanicusPlantContextSubsystem::PlantAlert(const FBotanicusPlantDefinition* Definition,float Water,bool bDead,const FBotanicusPlantDiseaseState& Disease,const FBotanicusPlantEnvironmentState& Environment)
 {
     // Priority is presentation only. The conditions/thresholds all come from existing plant state.
-    if(bDead) return {400,Icon(GrowthIcon),FLinearColor(.5f,.5f,.5f)};
+    if(bDead) return {};
     if(!Disease.ActiveDiseaseKeys.IsEmpty())
     {
         UTexture2D* Texture=nullptr;
@@ -291,10 +343,20 @@ void UBotanicusPlantContextSubsystem::RefreshAlerts(APlayerController& Player)
 {
     const auto* Settings=GetDefault<UBotanicusPlantContextSettings>();auto* Plants=GetWorld()->GetGameInstance()->GetSubsystem<UBotanicusPlantSubsystem>();
     Nearby.Reset();
+    FVector Eye;
+    FRotator View;
+    Player.GetPlayerViewPoint(Eye, View);
     for(int32 EntryIndex=0;EntryIndex<Entries.Num();++EntryIndex)
     {
         auto& Entry=Entries[EntryIndex];
         if(Entry.Plant.IsValid() && Player.GetPawn() && FVector::DistSquared2D(Player.GetPawn()->GetActorLocation(),Entry.Plant->GetActorLocation())<=FMath::Square(Settings->PanelDistance+100))Nearby.Add(EntryIndex);
+        for (int32 I = 0; I < Entry.Slots.Num(); ++I)
+        {
+            const FTarget Target{Entry.Plant, I};
+            const bool bShow = Player.GetPawn() && IsDead(Target) && IsPlanted(Target) &&
+                CanSee(Player, PlantPoint(Target), Entry.Plant.Get(), Settings->AlertDistance);
+            UpdateDeathMarker(Entry.Slots[I], Target, Eye, bShow);
+        }
         auto* Alert=Entry.Alert.Get();if(!Alert) continue;
         if(Entry.Plant==Active.Plant && Opacity>0)continue;
         FAlert Best;int32 BestSlot=INDEX_NONE;
@@ -315,7 +377,7 @@ void UBotanicusPlantContextSubsystem::RefreshAlerts(APlayerController& Player)
             UStaticMeshComponent *Leaf,*Stem,*Container;VisualComponents({Entry.Plant,BestSlot},Leaf,Stem,Container);
             FBox Bounds=ContextMeshBounds(Leaf);const FBox StemBounds=ContextMeshBounds(Stem);if(StemBounds.IsValid)Bounds+=StemBounds;
             FVector Position=Bounds.IsValid ? Bounds.GetCenter():PlantPoint({Entry.Plant,BestSlot});Position.Z=Bounds.IsValid ? Bounds.Max.Z+15:Position.Z+30;
-            Alert->SetWorldScale3D(FVector(.14f));Alert->SetWorldLocation(Position);FVector Eye;FRotator Rotation;Player.GetPlayerViewPoint(Eye,Rotation);Alert->SetWorldRotation((Eye-Position).Rotation());
+            Alert->SetWorldScale3D(FVector(.14f));Alert->SetWorldLocation(Position);Alert->SetWorldRotation((Eye-Position).Rotation());
             if(auto* Widget=Cast<UBotanicusPlantEnvironmentAlertWidget>(Alert->GetWidget())) Widget->SetContextAlert(Best.Texture,Best.Tint);
             ShowWidget(Alert,1);
         }

@@ -15,6 +15,9 @@ struct FBotanicusCheckoutReceipt;
 class UTextRenderComponent;
 class UWidgetComponent;
 class UMaterialInstanceDynamic;
+class UAnimSequence;
+class USkeletalMesh;
+enum class EBotanicusVisitorAppearance : uint8;
 
 UENUM()
 enum class EBotanicusVisitorState : uint8
@@ -29,7 +32,28 @@ enum class EBotanicusVisitorState : uint8
 	Leaving
 };
 
-/** First casual nursery visitor: arrives, inspects, buys, then leaves. */
+UENUM()
+enum class EBotanicusVisitorExpression : uint8
+{
+	Neutral,
+	Joy,
+	Impatient,
+	Disappointed
+};
+
+USTRUCT()
+struct FBotanicusVisitorExpressionState
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	EBotanicusVisitorExpression Expression = EBotanicusVisitorExpression::Neutral;
+
+	UPROPERTY()
+	double StartedAt = 0.0;
+};
+
+/** Casual nursery visitor: arrives, inspects, buys, then leaves. */
 UCLASS()
 class BOTANICUS_API ABotanicusVisitorCharacter : public ACharacter
 {
@@ -121,10 +145,14 @@ public:
 	void BeginDeparture(bool bKeepPurchasedPlant = false);
 	void BeginShopClosureDeparture();
 
+	UFUNCTION(BlueprintCallable, Category = "Visitor|Face")
+	void SetMouthIndex(int32 MouthIndex);
+
 private:
     friend class UBotanicusCashRegisterValidation;
     friend class UBotanicusSalesShelfValidation;
     friend class UBotanicusVisitorMeshComponent;
+	friend class ABotanicusVisitorManager;
     UPROPERTY(Replicated) FVector_NetQuantize10 PresentationFocus=FVector::ZeroVector;
     void RefreshCheckoutScanTarget();
     UPROPERTY(VisibleAnywhere) TObjectPtr<UBoxComponent> CheckoutScanTarget;
@@ -152,6 +180,77 @@ private:
 	void FinishDepartureRoute();
 	void UpdateStuckDetection(float DeltaSeconds);
 	void RefreshStatusText();
+	void UpdateAlienLocomotion(float DeltaSeconds);
+	void InitializeShopAppearance(EBotanicusVisitorAppearance Appearance);
+	bool UsesSpriteFace() const { return bLavandeAppearance || bRoseAppearance; }
+
+	UFUNCTION()
+	void OnRep_SpriteVisitorAppearance();
+	void SetVisitorExpression(EBotanicusVisitorExpression Expression);
+
+	UPROPERTY(ReplicatedUsing=OnRep_SpriteVisitorAppearance)
+	bool bLavandeAppearance = false;
+
+	UPROPERTY(ReplicatedUsing=OnRep_SpriteVisitorAppearance)
+	bool bRoseAppearance = false;
+
+	UPROPERTY(Replicated)
+	FBotanicusVisitorExpressionState VisitorExpression;
+
+	UPROPERTY()
+	TObjectPtr<USkeletalMesh> LavandeMesh;
+
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> LavandeIdleAnimation;
+
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> LavandeWalkAnimation;
+
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> LavandeCarryIdleAnimation;
+
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> LavandeCarryWalkAnimation;
+	UPROPERTY()
+	TObjectPtr<USkeletalMesh> RoseMesh;
+
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> RoseIdleAnimation;
+
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> RoseWalkAnimation;
+
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> RoseCarryIdleAnimation;
+
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> RoseCarryWalkAnimation;
+
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> AlienIdleAnimation;
+
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> AlienWalkAnimation;
+
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> AlienStartWalkAnimation;
+
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> AlienCarryIdleAnimation;
+
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> AlienCarryWalkAnimation;
+
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> AlienCarryTurnLeftAnimation;
+
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> AlienCarryTurnRightAnimation;
+
+	double PreviousAlienYaw = 0.0;
+	bool bHasPreviousAlienYaw = false;
+	bool bAlienLocomotionMoving = false;
+	bool bAlienCarryTurnArmed = true;
 
 	UFUNCTION()
 	void OnRep_VisitorState();

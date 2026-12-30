@@ -7,6 +7,11 @@
 #include "BotanicusJuiceWorldSubsystem.generated.h"
 class UBotanicusPlantMotionCatalog;
 class UStaticMeshComponent;
+class UStaticMesh;
+class UPointLightComponent;
+class UDecalComponent;
+class UMeshComponent;
+class ABotanicusPotSoilVisualActor;
 class APawn;
 class UCurveFloat;
 class UMaterialInterface;
@@ -52,6 +57,98 @@ struct FBotanicusNoctifloreSpore
     double ExpireAt=0;
     int32 ReservedParticles=0;
 };
+USTRUCT()
+struct FBotanicusShadowPlantVisual
+{
+	GENERATED_BODY()
+
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Penumbra;
+	UPROPERTY() TObjectPtr<UNiagaraComponent> Motes[2];
+	FVector Radii = FVector::ZeroVector;
+	double NextRelease = 0.0;
+	int32 NextColour = 0;
+	bool bUpperLayer = false;
+};
+
+USTRUCT()
+struct FBotanicusFirePlantVisual
+{
+	GENERATED_BODY()
+
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Plume;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> PlumeMaterial;
+	UPROPERTY() TObjectPtr<UPointLightComponent> Glow;
+	FVector Radii = FVector::ZeroVector;
+	float Strength = 1.f;
+	float Speed = 1.f;
+	float Phase = 0.f;
+};
+
+USTRUCT()
+struct FBotanicusWaterPlantVisual
+{
+	GENERATED_BODY()
+
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Mist;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MistMaterial;
+	FVector Radii = FVector::ZeroVector;
+	FName PlantKey;
+};
+
+struct FBotanicusIcePlantSurface
+{
+	TWeakObjectPtr<UStaticMeshComponent> Pot;
+	TWeakObjectPtr<UProceduralMeshComponent> SoilMesh;
+	FVector LocalSoilCentre = FVector::ZeroVector;
+	FVector2D SoilRadii = FVector2D::ZeroVector;
+};
+
+USTRUCT()
+struct FBotanicusIcePlantVisual
+{
+	GENERATED_BODY()
+
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Snow;
+	FBox SoilBounds = FBox(ForceInit);
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Mist;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MistMaterial;
+	UPROPERTY() TObjectPtr<UNiagaraComponent> Flakes[3];
+	FVector MistRadii = FVector::ZeroVector;
+	double NextRelease = 0.0;
+	int32 NextLayer = 0;
+};
+
+USTRUCT()
+struct FBotanicusIceGroundVisual
+{
+	GENERATED_BODY()
+
+	UPROPERTY() TObjectPtr<UDecalComponent> Decal;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Material;
+	FVector LastBase = FVector::ZeroVector;
+	FVector2D Footprint = FVector2D::ZeroVector;
+	double NextTrace = 0.0;
+	float Yaw = 0.f;
+};
+
+struct FBotanicusNormalPlantSource
+{
+	FName PlantKey;
+	float Growth = 0.f;
+};
+
+USTRUCT()
+struct FBotanicusNormalPlantVisual
+{
+	GENERATED_BODY()
+
+	UPROPERTY() TObjectPtr<UNiagaraComponent> Pollen[2];
+	FName PlantKey;
+	FRandomStream Random;
+	double NextRelease = 0.0;
+	int32 NextLayer = 0;
+};
+
 struct FBotanicusWetnessJuice
 {
 	TWeakObjectPtr<UObject> Owner;
@@ -108,7 +205,18 @@ public:
     /** Called only by the authoritative simulation / successful inventory branch. */
 	static void Growth(AActor* Pot,float Before,float After,UStaticMeshComponent* Foliage);
 	static void HarvestSucceeded(AActor* Pot,UStaticMeshComponent* Foliage);
+	static void DeadPlantDiscarded(AActor* Pot, const FVector& Position);
+	static void PlantUprooted(AActor* Pot, const FVector& Position);
+	static bool SetPlantCharred(UStaticMeshComponent* Foliage, bool bCharred, bool bWilt = false);
+	static void ApplyFallbackWilt(UStaticMeshComponent* Stem, UStaticMeshComponent* Foliage,
+		const FVector& Base, float VisualSize, bool bDead);
 	static void BindFoliage(UStaticMeshComponent* Foliage,bool bAlive=true,bool bNoctiflore=false,float Growth=0.f);
+	static void SetShadowPlant(UStaticMeshComponent* Foliage, bool bActive);
+	static void SetFirePlant(UStaticMeshComponent* Foliage, bool bActive);
+	static void SetWaterPlant(UStaticMeshComponent* Foliage, FName PlantKey);
+	static void SetNormalPlant(UStaticMeshComponent* Foliage, FName PlantKey, float Growth);
+	static void SetIcePlant(UStaticMeshComponent* Foliage, UStaticMeshComponent* Pot, bool bActive,
+		const FVector& SoilCentre, const FVector2D& SoilRadii, const ABotanicusPotSoilVisualActor* SoilShape = nullptr);
 	void ReceiveLifecycle(uint32 Sequence,AActor* Pot,uint8 Event,const FVector& Position);
 	UFUNCTION(BlueprintPure,Category="Botanicus|Juice|Diagnostics") int32 GetLifecycleBurstCount() const {return LifecycleBursts;}
 	UFUNCTION(BlueprintPure,Category="Botanicus|Juice|Diagnostics") int32 GetLastLifecycleEvent() const {return LastLifecycleEvent;}
@@ -164,6 +272,45 @@ private:
     UPROPERTY(Transient) TArray<FBotanicusNoctifloreSpore> NoctifloreSpores;
     TMap<TWeakObjectPtr<UStaticMeshComponent>,double> NoctifloreCandidates;
     double NextSporeAt=0;
+	void UpdateShadowPlants();
+	void ClearShadowPlants();
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> ShadowPlantMaterial;
+	UPROPERTY(Transient) TObjectPtr<UStaticMesh> PlantEffectSphere;
+	UPROPERTY(Transient) TMap<TWeakObjectPtr<UStaticMeshComponent>, FBotanicusShadowPlantVisual> ShadowPlantVisuals;
+	TSet<TWeakObjectPtr<UStaticMeshComponent>> ShadowPlantCandidates;
+	void UpdateNormalPlants();
+	void ClearNormalPlants();
+	UPROPERTY(Transient) TObjectPtr<UBotanicusPlantMotionCatalog> NormalPlantCatalog;
+	UPROPERTY(Transient) TObjectPtr<UNiagaraSystem> NormalPollenSystem;
+	UPROPERTY(Transient) TMap<TWeakObjectPtr<UStaticMeshComponent>, FBotanicusNormalPlantVisual> NormalPlantVisuals;
+	TMap<TWeakObjectPtr<UStaticMeshComponent>, FBotanicusNormalPlantSource> NormalPlantCandidates;
+	void UpdateWaterPlants();
+	void ClearWaterPlants();
+	UPROPERTY(Transient) TObjectPtr<UBotanicusPlantMotionCatalog> WaterPlantCatalog;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> WaterPlantMist;
+	UPROPERTY(Transient) TMap<TWeakObjectPtr<UStaticMeshComponent>, FBotanicusWaterPlantVisual> WaterPlantVisuals;
+	TMap<TWeakObjectPtr<UStaticMeshComponent>, FName> WaterPlantCandidates;
+	void UpdateIcePlants();
+	void ClearIcePlants();
+	void UpdateIceGround(UStaticMeshComponent& Pot, double Now);
+	void UpdateIceSnow(FBotanicusIcePlantVisual& Visual, const FBotanicusIcePlantSurface& Surface,
+		UStaticMeshComponent& Pot, const FTransform& OwnerTransform);
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> IceGroundMaterial;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> IceSnowMaterial;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> IceMistMaterial;
+	UPROPERTY(Transient) TObjectPtr<UBotanicusPlantMotionCatalog> IceFoliageCatalog;
+	UPROPERTY(Transient) TObjectPtr<UNiagaraSystem> IceFlakeSystem;
+	UPROPERTY(Transient) TMap<TWeakObjectPtr<UStaticMeshComponent>, FBotanicusIcePlantVisual> IcePlantVisuals;
+	UPROPERTY(Transient) TMap<TWeakObjectPtr<UStaticMeshComponent>, FBotanicusIceGroundVisual> IceGroundVisuals;
+	TMap<TWeakObjectPtr<UStaticMeshComponent>, FBotanicusIcePlantSurface> IcePlantCandidates;
+	void UpdateFirePlants();
+	void ClearFirePlants();
+	void ApplyMagmoraLava(UStaticMeshComponent& Foliage);
+	UPROPERTY(Transient) TObjectPtr<UBotanicusPlantMotionCatalog> MagmoraLavaCatalog;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> CharredPlantMaterial;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> FirePlantMaterial;
+	UPROPERTY(Transient) TMap<TWeakObjectPtr<UStaticMeshComponent>, FBotanicusFirePlantVisual> FirePlantVisuals;
+	TSet<TWeakObjectPtr<UStaticMeshComponent>> FirePlantCandidates;
     void UpdateMotionParameters();
 	void ReconcileWater();
 	UProceduralMeshComponent* CreateWaterMesh(bool bBucket);
@@ -181,6 +328,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> WaterStreamMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> WateringCanFlowMaterial;
 	UPROPERTY(Transient) TObjectPtr<UNiagaraSystem> BurstSystem;
+	UPROPERTY(Transient) TObjectPtr<UNiagaraSystem> DeadPlantAshSystem;
 	UPROPERTY(Transient) TMap<TWeakObjectPtr<AActor>,FBotanicusWaterJuice> Water;
 	UPROPERTY(Transient) TArray<FBotanicusJuiceBurst> Bursts;
 	TMap<TWeakObjectPtr<UMaterialInstanceDynamic>,FBotanicusWetnessJuice> WetnessTransitions;

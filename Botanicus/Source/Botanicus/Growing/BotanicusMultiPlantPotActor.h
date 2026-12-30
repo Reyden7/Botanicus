@@ -29,6 +29,9 @@ struct BOTANICUS_API FBotanicusMultiPlantSlotState
 	UPROPERTY(BlueprintReadOnly, Category="Plant")
 	float GrowthProgress = 0.0f;
 
+	UPROPERTY()
+	float PlantVisualSize = 0.0f;
+
 	UPROPERTY(BlueprintReadOnly, Category="Plant")
 	float CareScore = 0.0f;
 
@@ -85,6 +88,10 @@ public:
 	virtual void ConfigureAsLocalPreview(bool bIsValid) override;
 
 	virtual bool ResolveHarvestTool(const AActor* Interactor,FName& OutTool,int32& OutSlot) const override;
+	virtual int32 ResolveDeadPlantSlot(AActor* Interactor) const override;
+	virtual int32 ResolveTransplantSlot(AActor* Interactor, FName IncomingPlant) const override;
+	virtual bool ExchangeTransplantPlant(AActor* Interactor, int32 Slot,
+		FBotanicusMultiPlantSlotState& Plant, FName& HarvestItemKey) override;
 	int32 GetPlantCapacity() const;
 	int32 GetSoilUnits() const { return SoilUnits; }
     TArray<float> GetSoilLevels() const override { return SlotSoilLevels; }

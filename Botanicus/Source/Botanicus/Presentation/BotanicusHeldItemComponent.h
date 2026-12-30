@@ -35,7 +35,9 @@ public:
 	FBotanicusHeldItemSettings ResolveSettings(const FBotanicusHeldItemSettings& Catalogue) const;
 	void Bind(ABotanicusCharacter* Character, USceneComponent& InMount, UPrimitiveComponent& InGeometry,
 		USceneComponent* InLeftGrip, USceneComponent* InRightGrip, EBotanicusHeldItemSource InSource,
-		const FBotanicusHeldItemSettings& Settings);
+		const FBotanicusHeldItemSettings& Settings, bool bAllowLocal = false);
+	void LockRightGrip();
+	bool HasLockedRightGrip() const { return FinalizedGripHandle.IsValid(); }
 	void Unbind();
 	void SetSettings(const FBotanicusHeldItemSettings& Settings);
 	FBotanicusHeldItemPose UpdateMount(float DeltaSeconds);
@@ -46,6 +48,8 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
+	void AlignToRightHand();
+	FDelegateHandle FinalizedGripHandle;
 	TWeakObjectPtr<ABotanicusCharacter> Carrier;
 	TWeakObjectPtr<USceneComponent> Mount;
 	TWeakObjectPtr<UPrimitiveComponent> Geometry;

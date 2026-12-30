@@ -12,6 +12,14 @@ class ABotanicusVisitorCar;
 class ABotanicusVisitorStreet;
 class UStaticMesh;
 
+UENUM(BlueprintType)
+enum class EBotanicusVisitorAppearance : uint8
+{
+	Lavande,
+	Alien1,
+	Rose
+};
+
 /** Server-only tycoon-style crowd generator for the nursery. */
 UCLASS()
 class BOTANICUS_API ABotanicusVisitorManager : public AActor
@@ -131,6 +139,15 @@ private:
 	TArray<TWeakObjectPtr<class ABotanicusVisitorCharacter>>
 		WaitingVisitors;
 
+	/** Visit appearances in spawn order. The first entry opens each shop day. */
+	UPROPERTY(EditAnywhere, Category="Botanicus|Visitors")
+	TArray<EBotanicusVisitorAppearance> VisitorAppearances = {
+		EBotanicusVisitorAppearance::Lavande,
+		EBotanicusVisitorAppearance::Alien1,
+		EBotanicusVisitorAppearance::Rose
+	};
+
+	int32 NextVisitorAppearance = 0;
 	float SpawnRemaining = 7.f;
 	float AdmissionRemaining = 0.0f;
 };

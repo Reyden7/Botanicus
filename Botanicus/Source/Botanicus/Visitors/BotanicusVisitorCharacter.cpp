@@ -1,11 +1,16 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Visitors/BotanicusVisitorCharacter.h"
+
+#include "Botanicus.h"
 #include "StaticMeshResources.h"
 #include "Visitors/BotanicusVisitorMeshComponent.h"
+#include "Visitors/BotanicusVisitorManager.h"
 #include "Components/BoxComponent.h"
 #include "Sales/Checkout/BotanicusCheckoutTypes.h"
 
+#include "Animation/AnimSequence.h"
+#include "Animation/AnimSingleNodeInstance.h"
 #include "BotanicusGameState.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -16,8 +21,10 @@
 #include "Catalog/BotanicusItemCatalogSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/GameStateBase.h"
 #include "Growing/BotanicusPlantSubsystem.h"
 #include "Interaction/BotanicusInteractableActor.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -31,6 +38,8 @@
 
 namespace
 {
+constexpr float LavandeSizeMultiplier = 2.0f;
+
 FString VisitorColorLabel(FName ColorTag)
 {
 	if (ColorTag == TEXT("Red"))
@@ -101,23 +110,122 @@ ABotanicusVisitorCharacter::ABotanicusVisitorCharacter(const FObjectInitializer&
 	GetCharacterMovement()->MaxStepHeight = 55.0f;
 	GetCharacterMovement()->SetWalkableFloorAngle(50.0f);
 
-	static ConstructorHelpers::FObjectFinder<USkeletalMesh> MeshFinder(
-		TEXT(
-			"/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"));
-	if (MeshFinder.Succeeded())
+	static ConstructorHelpers::FObjectFinder<USkeletalMesh> AlienMesh(
+		TEXT("/Game/Botanicus/Characters/NPC/Alien1/pnj1.pnj1"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> AlienIdle(
+		TEXT("/Game/Botanicus/Characters/NPC/Alien1/Animations/A_Alien1_RelaxedIdle"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> AlienWalk(
+		TEXT("/Game/Botanicus/Characters/NPC/Alien1/Animations/A_Alien1_Walking"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> AlienStartWalk(
+		TEXT("/Game/Botanicus/Characters/NPC/Alien1/Animations/A_Alien1_StartWalk"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> AlienCarryIdle(
+		TEXT("/Game/Botanicus/Characters/NPC/Alien1/Animations/A_Alien1_CarryIdle"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> AlienCarryWalk(
+		TEXT("/Game/Botanicus/Characters/NPC/Alien1/Animations/A_Alien1_CarryWalk"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> AlienCarryTurnLeft(
+		TEXT("/Game/Botanicus/Characters/NPC/Alien1/Animations/A_Alien1_CarryTurnLeft"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> AlienCarryTurnRight(
+		TEXT("/Game/Botanicus/Characters/NPC/Alien1/Animations/A_Alien1_CarryTurnRight"));
+
+	if (AlienMesh.Succeeded() && AlienIdle.Succeeded() && AlienWalk.Succeeded() &&
+		AlienMesh.Object->GetSkeleton() == AlienIdle.Object->GetSkeleton() &&
+		AlienMesh.Object->GetSkeleton() == AlienWalk.Object->GetSkeleton())
 	{
-		GetMesh()->SetSkeletalMesh(MeshFinder.Object);
-		GetMesh()->SetRelativeLocation(FVector(0.0f, 0.0f, -88.0f));
-		GetMesh()->SetRelativeRotation(FRotator(0.0f, -90.0f, 0.0f));
+		constexpr float AlienScale = 0.4f;
+		const double MeshFloor = AlienMesh.Object->GetBounds().GetBox().Min.Z;
+		GetMesh()->SetSkeletalMesh(AlienMesh.Object);
+		GetMesh()->SetRelativeScale3D(FVector(AlienScale));
+		GetMesh()->SetRelativeLocation(FVector(0.0, 0.0, -88.0 - MeshFloor * AlienScale));
+		GetMesh()->SetRelativeRotation(FRotator(0.0, -90.0, 0.0));
+		const auto CompatibleAnimation = [](const auto& Finder) -> UAnimSequence*
+		{
+			return Finder.Succeeded() && Finder.Object->GetSkeleton() == AlienMesh.Object->GetSkeleton()
+				? Finder.Object : nullptr;
+		};
+		AlienIdleAnimation = AlienIdle.Object;
+		AlienWalkAnimation = AlienWalk.Object;
+		AlienStartWalkAnimation = CompatibleAnimation(AlienStartWalk);
+		AlienCarryIdleAnimation = CompatibleAnimation(AlienCarryIdle);
+		AlienCarryWalkAnimation = CompatibleAnimation(AlienCarryWalk);
+		AlienCarryTurnLeftAnimation = CompatibleAnimation(AlienCarryTurnLeft);
+		AlienCarryTurnRightAnimation = CompatibleAnimation(AlienCarryTurnRight);
+		GetMesh()->OverrideAnimationData(AlienIdleAnimation);
+	}
+	else
+	{
+		static ConstructorHelpers::FObjectFinder<USkeletalMesh> MannyMesh(
+			TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"));
+		if (MannyMesh.Succeeded())
+		{
+			GetMesh()->SetSkeletalMesh(MannyMesh.Object);
+			GetMesh()->SetRelativeLocation(FVector(0.0f, 0.0f, -88.0f));
+			GetMesh()->SetRelativeRotation(FRotator(0.0f, -90.0f, 0.0f));
+		}
+
+		static ConstructorHelpers::FClassFinder<UAnimInstance> MannyAnim(
+			TEXT("/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed"));
+		if (MannyAnim.Succeeded())
+		{
+			GetMesh()->SetAnimInstanceClass(MannyAnim.Class);
+		}
+	}
+	static ConstructorHelpers::FObjectFinderOptional<USkeletalMesh> LavandeMeshAsset(
+		TEXT("/Game/Botanicus/Characters/NPC/Lavande/SK_Lavande"));
+	static ConstructorHelpers::FObjectFinderOptional<UAnimSequence> LavandeIdleAsset(
+		TEXT("/Game/Botanicus/Characters/NPC/Lavande/Animations/A_Lavande_Idle"));
+	static ConstructorHelpers::FObjectFinderOptional<UAnimSequence> LavandeWalkAsset(
+		TEXT("/Game/Botanicus/Characters/NPC/Lavande/Animations/A_Lavande_Walk"));
+	static ConstructorHelpers::FObjectFinderOptional<UAnimSequence> LavandeCarryIdleAsset(
+		TEXT("/Game/Botanicus/Characters/NPC/Lavande/Animations/A_Lavande_CarryIdle"));
+	static ConstructorHelpers::FObjectFinderOptional<UAnimSequence> LavandeCarryWalkAsset(
+		TEXT("/Game/Botanicus/Characters/NPC/Lavande/Animations/A_Lavande_CarryWalk"));
+	LavandeMesh = LavandeMeshAsset.Get();
+	LavandeIdleAnimation = LavandeIdleAsset.Get();
+	LavandeWalkAnimation = LavandeWalkAsset.Get();
+	LavandeCarryIdleAnimation = LavandeCarryIdleAsset.Get();
+	LavandeCarryWalkAnimation = LavandeCarryWalkAsset.Get();
+	if (!LavandeMesh || !LavandeMesh->GetSkeleton() || !LavandeIdleAnimation || !LavandeWalkAnimation ||
+		!LavandeCarryIdleAnimation || !LavandeCarryWalkAnimation ||
+		LavandeIdleAnimation->GetSkeleton() != LavandeMesh->GetSkeleton() ||
+		LavandeWalkAnimation->GetSkeleton() != LavandeMesh->GetSkeleton() ||
+		LavandeCarryIdleAnimation->GetSkeleton() != LavandeMesh->GetSkeleton() ||
+		LavandeCarryWalkAnimation->GetSkeleton() != LavandeMesh->GetSkeleton())
+	{
+		if (HasAnyFlags(RF_ClassDefaultObject))
+		{
+			UE_LOG(LogBotanicus, Warning, TEXT("Lavande cannot be used for shop visitors: mesh or animations are missing or use different skeletons."));
+		}
+		LavandeMesh = nullptr;
+	}
+	static ConstructorHelpers::FObjectFinderOptional<USkeletalMesh> RoseMeshAsset(
+		TEXT("/Game/Botanicus/Characters/NPC/Rose/SK_Rose"));
+	static ConstructorHelpers::FObjectFinderOptional<UAnimSequence> RoseIdleAsset(
+		TEXT("/Game/Botanicus/Characters/NPC/Rose/Animations/A_Rose_Idle"));
+	static ConstructorHelpers::FObjectFinderOptional<UAnimSequence> RoseWalkAsset(
+		TEXT("/Game/Botanicus/Characters/NPC/Rose/Animations/A_Rose_Walk"));
+	static ConstructorHelpers::FObjectFinderOptional<UAnimSequence> RoseCarryIdleAsset(
+		TEXT("/Game/Botanicus/Characters/NPC/Rose/Animations/A_Rose_CarryIdle"));
+	static ConstructorHelpers::FObjectFinderOptional<UAnimSequence> RoseCarryWalkAsset(
+		TEXT("/Game/Botanicus/Characters/NPC/Rose/Animations/A_Rose_CarryWalk"));
+	RoseMesh = RoseMeshAsset.Get();
+	RoseIdleAnimation = RoseIdleAsset.Get();
+	RoseWalkAnimation = RoseWalkAsset.Get();
+	RoseCarryIdleAnimation = RoseCarryIdleAsset.Get();
+	RoseCarryWalkAnimation = RoseCarryWalkAsset.Get();
+	if (!RoseMesh || !RoseMesh->GetSkeleton() || !RoseIdleAnimation || !RoseWalkAnimation ||
+		!RoseCarryIdleAnimation || !RoseCarryWalkAnimation ||
+		RoseIdleAnimation->GetSkeleton() != RoseMesh->GetSkeleton() ||
+		RoseWalkAnimation->GetSkeleton() != RoseMesh->GetSkeleton() ||
+		RoseCarryIdleAnimation->GetSkeleton() != RoseMesh->GetSkeleton() ||
+		RoseCarryWalkAnimation->GetSkeleton() != RoseMesh->GetSkeleton())
+	{
+		if (HasAnyFlags(RF_ClassDefaultObject))
+		{
+			UE_LOG(LogBotanicus, Warning, TEXT("Rose cannot be used for shop visitors: mesh or animations are missing or use different skeletons."));
+		}
+		RoseMesh = nullptr;
 	}
 	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-
-	static ConstructorHelpers::FClassFinder<UAnimInstance> AnimFinder(
-		TEXT("/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed"));
-	if (AnimFinder.Succeeded())
-	{
-		GetMesh()->SetAnimInstanceClass(AnimFinder.Class);
-	}
 
 	StatusText = CreateDefaultSubobject<UTextRenderComponent>(
 		TEXT("VisitorStatus"));
@@ -174,9 +282,73 @@ ABotanicusVisitorCharacter::ABotanicusVisitorCharacter(const FObjectInitializer&
 void ABotanicusVisitorCharacter::BeginPlay()
 {
 	Super::BeginPlay();
-    if(HasAuthority() && !CheckoutCustomerId.IsValid()) CheckoutCustomerId=FGuid::NewGuid();
+	if (HasAuthority())
+	{
+		if (!CheckoutCustomerId.IsValid())
+		{
+			CheckoutCustomerId = FGuid::NewGuid();
+		}
+		OnRep_SpriteVisitorAppearance();
+	}
 	OnRep_SpeechLine();
 	RefreshCarriedPlantVisuals();
+}
+
+void ABotanicusVisitorCharacter::InitializeShopAppearance(EBotanicusVisitorAppearance Appearance)
+{
+	bLavandeAppearance = Appearance == EBotanicusVisitorAppearance::Lavande && LavandeMesh != nullptr;
+	bRoseAppearance = Appearance == EBotanicusVisitorAppearance::Rose && RoseMesh != nullptr;
+}
+
+void ABotanicusVisitorCharacter::OnRep_SpriteVisitorAppearance()
+{
+	USkeletalMesh* SelectedMesh = bRoseAppearance ? RoseMesh.Get()
+		: bLavandeAppearance ? LavandeMesh.Get() : nullptr;
+	if (!SelectedMesh || GetMesh()->GetSkeletalMeshAsset() == SelectedMesh)
+	{
+		return;
+	}
+
+	constexpr float LavandeBaseScale = 0.76f;
+	constexpr float LavandeScale = LavandeBaseScale * LavandeSizeMultiplier;
+	USkeletalMeshComponent* VisitorMesh = GetMesh();
+	VisitorMesh->EmptyOverrideMaterials();
+	VisitorMesh->SetSkeletalMesh(SelectedMesh);
+	const float MeshScale = bLavandeAppearance ? LavandeScale : 1.0f;
+	VisitorMesh->SetRelativeScale3D(FVector(MeshScale));
+	const FBox MeshBounds = SelectedMesh->GetBounds().GetBox();
+	VisitorMesh->SetRelativeLocation(FVector(0, 0,
+		-GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() - MeshBounds.Min.Z * MeshScale));
+	VisitorMesh->SetRelativeRotation(FRotator::ZeroRotator);
+	const FVector LabelLift(0, 0, bLavandeAppearance ? MeshBounds.GetSize().Z * (LavandeScale - LavandeBaseScale) : 0.0);
+	StatusText->AddRelativeLocation(LabelLift);
+	SpeechBubbleComponent->AddRelativeLocation(LabelLift);
+	AlienIdleAnimation = bRoseAppearance ? RoseIdleAnimation : LavandeIdleAnimation;
+	AlienWalkAnimation = bRoseAppearance ? RoseWalkAnimation : LavandeWalkAnimation;
+	AlienCarryIdleAnimation = bRoseAppearance ? RoseCarryIdleAnimation : LavandeCarryIdleAnimation;
+	AlienCarryWalkAnimation = bRoseAppearance ? RoseCarryWalkAnimation : LavandeCarryWalkAnimation;
+	AlienStartWalkAnimation = nullptr;
+	AlienCarryTurnLeftAnimation = nullptr;
+	AlienCarryTurnRightAnimation = nullptr;
+	VisitorMesh->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+	VisitorMesh->PlayAnimation(AlienIdleAnimation, true);
+	if (bCarryingPlant)
+	{
+		RefreshCarriedPlantVisuals();
+	}
+}
+
+void ABotanicusVisitorCharacter::SetVisitorExpression(EBotanicusVisitorExpression Expression)
+{
+	if (!UsesSpriteFace() || !HasAuthority() || VisitorExpression.Expression == Expression)
+	{
+		return;
+	}
+
+	const AGameStateBase* GameState = GetWorld()->GetGameState();
+	VisitorExpression.Expression = Expression;
+	VisitorExpression.StartedAt = GameState ? GameState->GetServerWorldTimeSeconds() : GetWorld()->GetTimeSeconds();
+	ForceNetUpdate();
 }
 
 void ABotanicusVisitorCharacter::InitializeCircuit(
@@ -435,6 +607,9 @@ void ABotanicusVisitorCharacter::GetLifetimeReplicatedProps(
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(ABotanicusVisitorCharacter,CheckoutCustomerId);
     DOREPLIFETIME(ABotanicusVisitorCharacter,PresentationFocus);
+	DOREPLIFETIME_CONDITION(ABotanicusVisitorCharacter, bLavandeAppearance, COND_InitialOnly);
+	DOREPLIFETIME_CONDITION(ABotanicusVisitorCharacter, bRoseAppearance, COND_InitialOnly);
+	DOREPLIFETIME(ABotanicusVisitorCharacter, VisitorExpression);
 	DOREPLIFETIME(
 		ABotanicusVisitorCharacter,
 		VisitorState);
@@ -458,9 +633,109 @@ void ABotanicusVisitorCharacter::GetLifetimeReplicatedProps(
 		AssignedSelfCheckout);
 }
 
+void ABotanicusVisitorCharacter::SetMouthIndex(int32 MouthIndex)
+{
+	const int32 Slot = GetMesh()->GetMaterialIndex(TEXT("M_Face_Mouth"));
+	if (Slot == INDEX_NONE || GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+
+	UMaterialInstanceDynamic* Mouth = Cast<UMaterialInstanceDynamic>(GetMesh()->GetMaterial(Slot));
+	if (!Mouth)
+	{
+		Mouth = GetMesh()->CreateDynamicMaterialInstance(Slot);
+	}
+	if (Mouth)
+	{
+		Mouth->SetScalarParameterValue(TEXT("MouthIndex"), FMath::Clamp(MouthIndex, 0, 7));
+	}
+}
+
+void ABotanicusVisitorCharacter::UpdateAlienLocomotion(float DeltaSeconds)
+{
+	auto* VisitorMesh = Cast<UBotanicusVisitorMeshComponent>(GetMesh());
+	UAnimSingleNodeInstance* Anim = VisitorMesh ? VisitorMesh->GetSingleNodeInstance() : nullptr;
+	if (!AlienIdleAnimation || GetNetMode() == NM_DedicatedServer || !Anim)
+	{
+		return;
+	}
+
+	const double Speed = GetVelocity().Size2D();
+	const bool bMoving = Speed > (bAlienLocomotionMoving ? 6.0 : 12.0);
+	const bool bStarting = bMoving && !bAlienLocomotionMoving;
+	bAlienLocomotionMoving = bMoving;
+
+	const double Yaw = GetActorRotation().Yaw;
+	const double YawDelta = bHasPreviousAlienYaw ? FMath::FindDeltaAngleDegrees(PreviousAlienYaw, Yaw) : 0.0;
+	PreviousAlienYaw = Yaw;
+	bHasPreviousAlienYaw = true;
+	const double TurnRate = FMath::Abs(YawDelta) / FMath::Max(static_cast<double>(DeltaSeconds), .001);
+	if (!bCarryingPlant || !bMoving || TurnRate < 45.0)
+	{
+		bAlienCarryTurnArmed = true;
+	}
+
+	UAnimationAsset* Current = Anim->GetCurrentAsset();
+	UAnimSequence* Desired = AlienIdleAnimation;
+	bool bLoop = true;
+	float PlayRate = 1.f;
+	const float StrideScale = bLavandeAppearance ? LavandeSizeMultiplier : 1.0f;
+	if (bCarryingPlant && AlienCarryIdleAnimation && AlienCarryWalkAnimation)
+	{
+		const bool bIsTurn = Current == AlienCarryTurnLeftAnimation || Current == AlienCarryTurnRightAnimation;
+		if (bIsTurn && Anim->IsPlaying())
+		{
+			return;
+		}
+
+		Desired = bMoving ? AlienCarryWalkAnimation : AlienCarryIdleAnimation;
+		if (bMoving)
+		{
+			constexpr double CarryCycleSpeed = 68.0;
+			PlayRate = FMath::Clamp(Speed / (CarryCycleSpeed * StrideScale), .25, 2.45);
+			UAnimSequence* Turn = YawDelta > 0.0 ? AlienCarryTurnRightAnimation : AlienCarryTurnLeftAnimation;
+			if (bAlienCarryTurnArmed && Turn && TurnRate > 110.0 && FMath::Abs(YawDelta) > 2.5)
+			{
+				bAlienCarryTurnArmed = false;
+				Desired = Turn;
+				bLoop = false;
+				PlayRate = 3.2f;
+			}
+		}
+	}
+	else if (bMoving)
+	{
+		if (Current == AlienStartWalkAnimation && Anim->IsPlaying())
+		{
+			return;
+		}
+		if (bStarting && AlienStartWalkAnimation)
+		{
+			Desired = AlienStartWalkAnimation;
+			bLoop = false;
+			PlayRate = 1.55f;
+		}
+		else
+		{
+			Desired = AlienWalkAnimation;
+			constexpr double WalkCycleSpeed = 109.0;
+			PlayRate = FMath::Clamp(Speed / (WalkCycleSpeed * StrideScale), .15, 2.0);
+		}
+	}
+
+	if (Current != Desired || (!bLoop && !Anim->IsPlaying()))
+	{
+		VisitorMesh->BeginLocomotionBlend();
+		VisitorMesh->PlayAnimation(Desired, bLoop);
+	}
+	VisitorMesh->SetPlayRate(PlayRate);
+}
+
 void ABotanicusVisitorCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	UpdateAlienLocomotion(DeltaSeconds);
     RefreshCheckoutScanTarget();
 	if (!HasAuthority())
 	{
@@ -613,6 +888,19 @@ void ABotanicusVisitorCharacter::Tick(float DeltaSeconds)
 		break;
 	}
 	}
+	constexpr float ImpatienceSeconds = 15.0f;
+	if (UsesSpriteFace())
+	{
+		const bool bWaitingToPay = bCarryingPlant && IsWaitingForCheckoutAssignment();
+		if (bWaitingToPay && CheckoutWaitDuration >= ImpatienceSeconds)
+		{
+			SetVisitorExpression(EBotanicusVisitorExpression::Impatient);
+		}
+		else if (VisitorExpression.Expression == EBotanicusVisitorExpression::Impatient)
+		{
+			SetVisitorExpression(EBotanicusVisitorExpression::Neutral);
+		}
+	}
 	UpdateStuckDetection(DeltaSeconds);
 }
 
@@ -647,10 +935,8 @@ void ABotanicusVisitorCharacter::BeginInspection()
 	GetCharacterMovement()->StopMovementImmediately();
 	if (TargetDisplay)
 	{
-		SetActorRotation(
-			(TargetDisplay->GetActorLocation() -
-			 GetActorLocation()).Rotation());
-        if(TargetDisplay->IsShelfSlot())SetActorRotation(FRotator(0,GetActorRotation().Yaw,0));
+		const FVector ToDisplay = TargetDisplay->GetActorLocation() - GetActorLocation();
+		SetActorRotation(FRotator(0.0, ToDisplay.Rotation().Yaw, 0.0));
 	}
 	SetSpeechLine(ChooseInspectionSpeech(TargetDisplay));
 	RefreshStatusText();
@@ -705,6 +991,7 @@ void ABotanicusVisitorCharacter::FinishInspection()
 		CarriedPotItemKey =
 			TargetDisplay->GetDisplayedPotItemKey();
 		bCarryingPlant = true;
+		SetVisitorExpression(EBotanicusVisitorExpression::Joy);
 		RefreshCarriedPlantVisuals();
 		RoutePoints = PurchaseRoute;
 		RouteWaypointIndex = 0;
@@ -1148,9 +1435,11 @@ void ABotanicusVisitorCharacter::RefreshCarriedPlantVisuals()
 	const FBotanicusPlantDefinition* PlantDefinition =
 		Plants ? Plants->FindPlantByHarvestItem(CarriedPlantItemKey) : nullptr;
 
-	constexpr float CarryCentreX = 42.0f;
-	constexpr float CarryCentreZ = 2.0f;
-	float PlantBaseHeight = 18.0f;
+	const float CarryScale = bLavandeAppearance ? LavandeSizeMultiplier : 1.0f;
+	const float CarryCentreX = (AlienCarryWalkAnimation ? 34.0f : 42.0f) * CarryScale;
+	const float FloorHeight = -GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
+	const float CarryCentreZ = FloorHeight + (2.0f - FloorHeight) * CarryScale;
+	float PlantBaseHeight = CarryCentreZ + 16.0f;
 	if (CarriedPotVisual)
 	{
 		CarriedPotVisual->SetVisibility(bCarryingPlant);
@@ -1366,6 +1655,10 @@ void ABotanicusVisitorCharacter::FollowRoute(float DeltaSeconds)
 
 void ABotanicusVisitorCharacter::SwitchToDirectReturnRoute()
 {
+	if (!bPlantSelected)
+	{
+		SetVisitorExpression(EBotanicusVisitorExpression::Disappointed);
+	}
 	RecordVisitOutcome(false);
 	if (TargetDisplay)
 	{
@@ -1630,6 +1923,10 @@ void ABotanicusVisitorCharacter::OnRep_VisitorState()
 
 void ABotanicusVisitorCharacter::OnRep_SpeechLine()
 {
+	if (auto* VisitorMesh = Cast<UBotanicusVisitorMeshComponent>(GetMesh()))
+	{
+		VisitorMesh->PlayFacialSpeech(SpeechLine);
+	}
 	if (!SpeechBubbleComponent)
 	{
 		return;

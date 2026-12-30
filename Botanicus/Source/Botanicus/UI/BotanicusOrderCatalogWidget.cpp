@@ -223,7 +223,8 @@ FCommandElementStyle ElementStyleForSeed(TOptional<EBotanicusPlantElement> Eleme
 		return {TEXT("T_Command_BadgeWater"), TEXT("T_Command_Water"),
 			NSLOCTEXT("BotanicusOrders", "WaterBadge", "EAU")};
 	case EBotanicusPlantElement::Shadow:
-		return {TEXT("T_Command_BadgeShadow"), TEXT("T_Command_Level"),
+		return {TEXT("T_Command_BadgeShadow"),
+			Element.IsSet() ? TEXT("T_Command_Shadow") : TEXT("T_Command_Level"),
 			NSLOCTEXT("BotanicusOrders", "ShadowBadge", "RARE")};
 	default:
 		return {TEXT("T_Command_BadgeNature"), TEXT("T_Command_Nature"),

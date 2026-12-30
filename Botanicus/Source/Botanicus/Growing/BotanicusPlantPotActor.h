@@ -68,7 +68,8 @@ public:
 		bool bInElementalDead = false,
 		const FBotanicusPlantDiseaseState& InDiseaseState =
 			FBotanicusPlantDiseaseState(),
-		const FBotanicusCarnivoreState& InCarnivoreState = FBotanicusCarnivoreState());
+		const FBotanicusCarnivoreState& InCarnivoreState = FBotanicusCarnivoreState(),
+		float InPlantVisualSize = 0.0f);
 
 	/** True only when there is enough soil to plant or repot. */
 	bool HasSoil() const { return IsSoilFull(); }
@@ -104,6 +105,7 @@ public:
 	FBotanicusCarnivoreVisualEvent OnCarnivoreVisualEvent;
 	float GetWaterLevel() const { return WaterLevel; }
 	float GetGrowthProgress() const { return GrowthProgress; }
+	float GetPlantVisualSize() const { return PlantVisualSize; }
 	float GetCareScore() const { return CareScore; }
 	UFUNCTION(BlueprintPure, Category="Botanicus|Growing|Diseases")
 	FBotanicusPlantDiseaseState GetDiseaseState() const
@@ -141,6 +143,10 @@ public:
     float GetSoilFillDuration() const { return FMath::Max(.1f, SoilFillDuration); }
 	int32 GetWateringCount() const { return WateringCount; }
 	bool IsElementalDead() const { return bElementalDead; }
+	virtual int32 ResolveDeadPlantSlot(AActor* Interactor) const;
+	virtual int32 ResolveTransplantSlot(AActor* Interactor, FName IncomingPlant) const;
+	virtual bool ExchangeTransplantPlant(AActor* Interactor, int32 Slot,
+		struct FBotanicusMultiPlantSlotState& Plant, FName& HarvestItemKey);
 	UFUNCTION(BlueprintPure, Category="Botanicus|Growing|Element")
 	EBotanicusPlantElement GetPotElement() const;
 	UFUNCTION(BlueprintPure, Category="Botanicus|Growing|Element")
@@ -159,6 +165,8 @@ public:
 		const FVector& SourceLocation);
 
 protected:
+	bool CanLiftTransplant(const FBotanicusCarnivoreState& State) const;
+	bool CanReplantSpecies(FName IncomingPlant) const;
 	void RestoreCarnivore(FBotanicusCarnivoreState& State, const FBotanicusPlantDefinition* Definition, float Growth);
 	bool AdvanceCarnivore(FBotanicusCarnivoreState& State, const FBotanicusPlantDefinition& Definition, float Growth, int32 Slot);
 	bool FeedCarnivore(FBotanicusCarnivoreState& State, const FBotanicusPlantDefinition* Definition,
@@ -208,6 +216,7 @@ private:
 	bool IsSoilFull() const;
 	bool IsInteractorStillTargeting(AActor* Interactor) const;
 	bool UpdatePrimaryUse(float DeltaSeconds);
+	void ResetPlantAfterRemoval();
 	bool UpdateEnvironmentState(
 		const FBotanicusPlantDefinition& Definition);
 	bool ProcessElementalInteractions(
@@ -398,6 +407,9 @@ private:
 
 	UPROPERTY(ReplicatedUsing=OnRep_GrowingState)
 	float CareScore = 0.0f;
+
+	UPROPERTY(ReplicatedUsing=OnRep_GrowingState)
+	float PlantVisualSize = 1.0f;
 
 	UPROPERTY(ReplicatedUsing=OnRep_GrowingState)
 	FBotanicusPlantDiseaseState DiseaseState;

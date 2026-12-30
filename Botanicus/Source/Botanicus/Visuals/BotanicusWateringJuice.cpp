@@ -95,6 +95,11 @@ void UBotanicusJuiceWorldSubsystem::ReconcileWater()
 {
     UpdateMotionParameters();
     UpdateNoctiflores();
+    UpdateShadowPlants();
+    UpdateFirePlants();
+    UpdateWaterPlants();
+    UpdateNormalPlants();
+    UpdateIcePlants();
     const auto* Settings = GetDefault<UBotanicusJuiceSettings>();
     for (auto& Pair : Water)
         Pair.Value.bDesired = false;

@@ -14,6 +14,12 @@ public:
 	static FString InspectNiagara(const FString& AssetPath);
 	UFUNCTION(BlueprintCallable, Category="Botanicus|Editor|Juice")
 	static bool BuildSpriteSystems();
+	UFUNCTION(BlueprintCallable, Category="Botanicus|Editor|Juice")
+	static bool BuildIcePlantSnowflakes();
+	UFUNCTION(BlueprintCallable, Category="Botanicus|Editor|Juice")
+	static bool BuildNormalPlantPollen();
+	UFUNCTION(BlueprintCallable, Category="Botanicus|Editor|Juice")
+	static bool BuildDeadPlantAsh();
 	UFUNCTION(BlueprintCallable, Category="Botanicus|Editor|Hunting")
 	static bool BuildHuntingSystems();
     UFUNCTION(BlueprintCallable,Category="Botanicus|Editor|Juice") static bool BuildDeliverySmoke();

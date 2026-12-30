@@ -11,6 +11,7 @@
 #include "GameFramework/GameStateBase.h"
 #include "Hunting/BotanicusSlingshot.h"
 #include "Presentation/BotanicusHeldItemComponent.h"
+#include "Presentation/BotanicusTransplantPresentation.h"
 #include "QuickBar/BotanicusQuickBarComponent.h"
 
 void ABotanicusCharacter::EndPlay(const EEndPlayReason::Type Reason)
@@ -34,7 +35,7 @@ void ABotanicusCharacter::RegisterHeldItem(UBotanicusHeldItemComponent* Item, bo
 UBotanicusHeldItemComponent* ABotanicusCharacter::GetRobotHeldGrip() const
 {
 	UBotanicusHeldItemComponent* Active = nullptr;
-	if (!IsLocallyControlled() && !GetCarriedParcelForAnimation() && !IsCarryingEquipment())
+	if (!GetCarriedParcelForAnimation() && !IsCarryingEquipment())
 	{
 		for (const TWeakObjectPtr<UBotanicusHeldItemComponent>& Source : HeldItemSources)
 		{
@@ -141,11 +142,27 @@ ABotanicusPlaceableItemActor* ABotanicusCharacter::GetObservedQuickBarItem() con
 	return Item && !Item->IsHidden() ? Item : nullptr;
 }
 
-void ABotanicusCharacter::SetObservedQuickBarItem(FName ItemKey)
+void ABotanicusCharacter::SetObservedTransplant(const FBotanicusObservedTransplant& State)
 {
+	if (!HasAuthority() || ObservedTransplant == State) return;
+	ObservedTransplant = State;
+	OnRep_ObservedTransplant();
+	ForceNetUpdate();
+}
+
+void ABotanicusCharacter::OnRep_ObservedTransplant()
+{
+	if (const auto* QuickBar = GetQuickBarComponent())
+		SetObservedQuickBarItem(QuickBar->GetObservedEquippedItem(), true);
+}
+
+void ABotanicusCharacter::SetObservedQuickBarItem(FName ItemKey, bool bRebuild)
+{
+	const bool bTransplant = !ObservedTransplant.PlantKey.IsNone() && !ObservedTransplant.ItemKey.IsNone();
+	if (bTransplant) ItemKey = ObservedTransplant.ItemKey;
 	if (ABotanicusPlaceableItemActor* Previous = ObservedQuickBarItem.Get())
 	{
-		if (Previous->GetItemKey() == ItemKey && !IsLocallyControlled())
+		if (!bRebuild && Previous->GetItemKey() == ItemKey && !IsLocallyControlled())
 		{
 			if (auto* Bucket = Cast<ABotanicusWateringCanActor>(Previous); Bucket && Bucket->IsBucket())
 				Bucket->RestoreWaterLevel(GetQuickBarComponent()->GetObservedBucketWaterLevel());
@@ -167,8 +184,9 @@ void ABotanicusCharacter::SetObservedQuickBarItem(FName ItemKey)
 		Class = ABotanicusPlaceableItemActor::StaticClass();
 
 	const auto* Defaults = Class->GetDefaultObject<ABotanicusPlaceableItemActor>();
-	if (Defaults->UsesDedicatedHeldPresentation()
-		|| Defaults->GetHeldItemGrip()->ResolveSettings(Definition->HeldItemSettings).Profile == EBotanicusHeldItemProfile::None)
+	const auto& Settings = Definition->HeldItemSettings;
+	if (!bTransplant && (Defaults->UsesDedicatedHeldPresentation() ||
+		Defaults->GetHeldItemGrip()->ResolveSettings(Settings).Profile == EBotanicusHeldItemProfile::None))
 		return;
 
 	FActorSpawnParameters Params;
@@ -190,8 +208,12 @@ void ABotanicusCharacter::SetObservedQuickBarItem(FName ItemKey)
 		Bucket->RestoreWaterLevel(GetQuickBarComponent()->GetObservedBucketWaterLevel());
 	Item->ConfigureAsEquippedQuickBarPreview();
 	Item->SetActorTickEnabled(false);
-	Item->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepWorldTransform);
-	Item->EquipForRobot(this, EBotanicusHeldItemSource::QuickBar, Definition->HeldItemSettings);
+	if (!bTransplant || !BotanicusTransplantPresentation::Configure(*Item, *this, ObservedTransplant.PlantKey,
+		ObservedTransplant.Growth, ObservedTransplant.VisualSize))
+	{
+		Item->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepWorldTransform);
+		Item->EquipForRobot(this, EBotanicusHeldItemSource::QuickBar, Settings);
+	}
 	UpdateHeldItemPose(0.f);
 }
 

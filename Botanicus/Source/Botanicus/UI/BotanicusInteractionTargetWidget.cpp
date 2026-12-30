@@ -17,6 +17,7 @@
 #include "Styling/CoreStyle.h"
 #include "UI/BotanicusHudStyle.h"
 #include "UI/BotanicusHudLayoutWidget.h"
+#include "UObject/ConstructorHelpers.h"
 
 namespace
 {
@@ -30,6 +31,14 @@ namespace
 	constexpr double TextGap = 12.0;
 	constexpr double TextRightPadding = 32.0;
 	constexpr double LineGap = 4.0;
+}
+
+UBotanicusInteractionTargetWidget::UBotanicusInteractionTargetWidget(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer)
+{
+	static ConstructorHelpers::FObjectFinder<UTexture2D> RightClickTexture(
+		TEXT("/Game/PCKeyboardMouseIconPack/Textures/T_MouseRightClick.T_MouseRightClick"));
+	RightMouseIcon = RightClickTexture.Object;
 }
 
 void UBotanicusInteractionTargetWidget::NativeOnInitialized()
@@ -258,6 +267,17 @@ void UBotanicusInteractionTargetWidget::SetLeftMousePrompt(
 	const FText& InTargetName,
 	bool bRequiresHold)
 {
+	SetMousePrompt(InActionText, InTargetName, bRequiresHold, false);
+}
+
+void UBotanicusInteractionTargetWidget::SetRightMousePrompt(const FText& InActionText, const FText& InTargetName)
+{
+	SetMousePrompt(InActionText, InTargetName, false, true);
+}
+
+void UBotanicusInteractionTargetWidget::SetMousePrompt(
+	const FText& InActionText, const FText& InTargetName, bool bRequiresHold, bool bRightMouse)
+{
     RestoreContextDecorations();
 	if (!TargetNameText || InActionText.IsEmpty())
 	{
@@ -275,7 +295,7 @@ void UBotanicusInteractionTargetWidget::SetLeftMousePrompt(
 	{
 		ActionLabel->SetText(InActionText);
 	}
-	SetPromptIcon(true);
+	SetPromptIcon(!bRightMouse, bRightMouse);
 	bShowHoldProgress = bRequiresHold;
 	if (!bShowHoldProgress)
 	{
@@ -333,11 +353,16 @@ int32 UBotanicusInteractionTargetWidget::NativePaint(
 		InWidgetStyle, bParentEnabled);
 }
 
-void UBotanicusInteractionTargetWidget::SetPromptIcon(bool bLeftMouse)
+void UBotanicusInteractionTargetWidget::SetPromptIcon(bool bLeftMouse, bool bRightMouse)
 {
 	bLeftMousePrompt = bLeftMouse;
 	if (KeyIcon)
 	{
+		if (bRightMouse)
+		{
+			KeyIcon->SetBrushFromTexture(RightMouseIcon, true);
+			return;
+		}
 		const TCHAR* TexturePath = bLeftMouse
 			? TEXT("/Game/PCKeyboardMouseIconPack/Textures/T_MouseLeftClick.T_MouseLeftClick")
 			: TEXT("/Game/PCKeyboardMouseIconPack/Textures/T_KeyboardE.T_KeyboardE");

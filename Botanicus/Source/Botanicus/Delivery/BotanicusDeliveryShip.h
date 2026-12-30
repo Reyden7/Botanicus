@@ -13,6 +13,7 @@ class USoundAttenuation;
 class UNiagaraSystem;
 class UCurveFloat;
 class UAnimSequence;
+class USkeletalMesh;
 class USplineComponent;
 class USphereComponent;
 
@@ -137,7 +138,12 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Delivery|Smoke") FLinearColor SmokeLightColor = FLinearColor(.65f,.63f,.59f,1);
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Delivery|Smoke") FLinearColor SmokeDarkColor = FLinearColor(.38f,.37f,.35f,1);
 private:
+    UPROPERTY() TSoftObjectPtr<USkeletalMesh> DeliveryMeshV2;
+    UPROPERTY() TSoftObjectPtr<UAnimSequence> DoorAnimationV2;
+    UPROPERTY() TSoftObjectPtr<UAnimSequence> TurbineAnimationV2;
     UPROPERTY(Transient) TObjectPtr<UAnimSequence> LoadedDoorAnimation;
+    UPROPERTY(Transient) TObjectPtr<UAnimSequence> LoadedTurbineAnimation;
+    bool bUsingDeliveryMeshV2 = false;
     UPROPERTY(Transient) TObjectPtr<USkeletalMeshComponent> DoorAnimatedMesh;
     float LastDoorPosition=-1;
     float GetDoorOpenPosition() const;

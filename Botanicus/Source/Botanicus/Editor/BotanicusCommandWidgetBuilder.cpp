@@ -549,15 +549,15 @@ bool UBotanicusCommandWidgetBuilder::RebuildBotanistNotebookWidget()
 
 		const TCHAR* Suffixes[] = {
 			TEXT("Element"), TEXT("Temperature"), TEXT("AirHumidity"),
-			TEXT("Luminosity"), TEXT("Water"), TEXT("Growth")};
+			TEXT("Luminosity"), TEXT("Growth")};
 		const TCHAR* Defaults[] = {
 			TEXT("Type : ???"), TEXT("Température : ???"), TEXT("Humidité : ???"),
-			TEXT("Luminosité : ???"), TEXT("Terreau : ???"), TEXT("Croissance : ???")};
+			TEXT("Luminosité : ???"), TEXT("Croissance : ???")};
 		const TCHAR* IconTextures[] = {
 			TEXT("T_PlantElement_Normal"), TEXT("T_Notebook_Temperature"),
 			TEXT("T_Notebook_Humidity"), TEXT("T_Notebook_Luminosity"),
-			TEXT("T_Notebook_Soil"), TEXT("T_Notebook_GrowthTime")};
-		for (int32 Index = 0; Index < 6; ++Index)
+			TEXT("T_Notebook_GrowthTime")};
+		for (int32 Index = 0; Index < UE_ARRAY_COUNT(Suffixes); ++Index)
 		{
 			UImage* Icon = AddCanvasWidget<UImage>(Tree, Root,
 				Named(*FString::Printf(TEXT("%sIcon"), Suffixes[Index])),

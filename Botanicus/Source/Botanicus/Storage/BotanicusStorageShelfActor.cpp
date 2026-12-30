@@ -2,6 +2,8 @@
 
 #include "Storage/BotanicusStorageShelfActor.h"
 
+#include "Growing/BotanicusPotStack.h"
+
 #include "BotanicusCharacter.h"
 #include "Catalog/BotanicusItemCatalogSubsystem.h"
 #include "Components/StaticMeshComponent.h"
@@ -685,7 +687,7 @@ int32 ABotanicusStorageShelfActor::FindStorageSlotIndexForItem(
 	const ABotanicusPlaceableItemActor* Item) const
 {
 	if (!IsStoredWorldItem(Item) || !IsStorageDestination() ||
-		!IsCatalogItemCompatible(this, Item->GetItemKey()))
+		!IsCatalogItemCompatible(this, Item->GetItemKey()) || BotanicusPotStack::GetSupport(Item))
 	{
 		return INDEX_NONE;
 	}

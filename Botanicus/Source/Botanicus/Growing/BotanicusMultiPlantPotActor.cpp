@@ -625,9 +625,20 @@ void ABotanicusMultiPlantPotActor::BeginPrimaryUse(
 	FBotanicusMultiPlantSlotState& Slot = PlantSlots[SlotIndex];
 	if (Slot.bElementalDead)
 	{
-		SendMessage(
-			Interactor,
-			TEXT("Cette plante est morte a cause d'une reaction elementaire."));
+		if (!Slot.PlantKey.IsNone() &&
+			UBotanicusMultiToolComponent::HasTool(Character, TEXT("GardenTrowel"), this, SlotIndex))
+		{
+			const FVector SoilSurface = GetSoilSurfaceForSlot(SlotIndex);
+			Character->PlayRobotAction(EBotanicusRobotAction::Harvest, SoilSurface, SelectedKey);
+			UBotanicusJuiceWorldSubsystem::DeadPlantDiscarded(this, SoilSurface);
+			Slot = FBotanicusMultiPlantSlotState();
+			RefreshVisuals();
+			ForceNetUpdate();
+		}
+		else
+		{
+			SendMessage(Interactor, TEXT("Équipez le multi-outil pour dépoter la plante morte."));
+		}
 		return;
 	}
 	const FBotanicusPlantDiseaseDefinition* TreatableDisease =
@@ -678,6 +689,7 @@ void ABotanicusMultiPlantPotActor::BeginPrimaryUse(
 			return;
 		}
 		Slot.PlantKey = Definition->PlantKey;
+		Slot.PlantVisualSize = FBotanicusPlantDefinition::ResolveVisualSize();
         Slot.PlantPlacementVariation = bEnableRandomPlantPlacement ? BotanicusPlanterSoil::MakePlantVariation() : FVector::ZeroVector;
 		Character->PlayRobotAction(EBotanicusRobotAction::Plant, GetSoilSurfaceForSlot(SlotIndex), SelectedKey);
 		UBotanicusAudioWorldSubsystem::Emit(this, TEXT("Plant"), GetActorTransform().TransformPosition(GetSlotLocalLocation(SlotIndex)));
@@ -1138,19 +1150,18 @@ void ABotanicusMultiPlantPotActor::RefreshVisuals()
 				MinimumHeight, Definition->MatureGrowthVisualHeight);
 			const float DesiredHeight = FMath::Lerp(
 				MinimumHeight, MatureHeight, Growth);
-			const float UniformScale = DesiredHeight / MeshHeight;
-			const FVector Centre = Bounds.GetCenter();
+			const float UniformScale = DesiredHeight * Slot.PlantVisualSize / MeshHeight;
 			const FVector BehaviourScale(
 				UniformScale * BehaviourHorizontalScale,
 				UniformScale * BehaviourHorizontalScale,
 				UniformScale * BehaviourVerticalScale);
-			MultiFlowerMeshes[Index]->SetRelativeScale3D(
-				BehaviourScale);
-			MultiFlowerMeshes[Index]->SetRelativeLocation(
-				BaseLocation + FVector(
-					-Centre.X * BehaviourScale.X,
-					-Centre.Y * BehaviourScale.Y,
-					-Bounds.Min.Z * BehaviourScale.Z));
+			FRotator PlantRotation = MultiFlowerMeshes[Index]->GetRelativeRotation();
+			PlantRotation.Yaw = UBotanicusPlantSubsystem::GetPlantVisualYaw(Slot.PlantVisualSize);
+			const FVector OriginOffset = UBotanicusPlantSubsystem::GetGrowthMeshOriginOffset(
+				*this, *StageMesh, BehaviourScale);
+			MultiFlowerMeshes[Index]->SetRelativeScale3D(BehaviourScale);
+			MultiFlowerMeshes[Index]->SetRelativeLocationAndRotation(
+				BaseLocation + PlantRotation.RotateVector(OriginOffset), PlantRotation);
 		}
 		else
 		{
@@ -1178,14 +1189,37 @@ void ABotanicusMultiPlantPotActor::RefreshVisuals()
 					0.16f * Growth * BehaviourHorizontalScale,
 					0.16f * Growth * BehaviourHorizontalScale,
 					0.16f * Growth * BehaviourVerticalScale));
+			UBotanicusJuiceWorldSubsystem::ApplyFallbackWilt(MultiStemMeshes[Index], MultiFlowerMeshes[Index],
+				BaseLocation, Slot.PlantVisualSize, bPlanted && Slot.bElementalDead);
 		}
-		if (bUsesStageMesh) UBotanicusJuiceWorldSubsystem::BindFoliage(MultiFlowerMeshes[Index], !Slot.bElementalDead);
+		UBotanicusJuiceWorldSubsystem::SetPlantCharred(MultiFlowerMeshes[Index], bPlanted && Slot.bElementalDead, bUsesStageMesh);
+		UBotanicusJuiceWorldSubsystem::SetPlantCharred(MultiStemMeshes[Index], bPlanted && Slot.bElementalDead);
+		if (bUsesStageMesh && !Slot.bElementalDead)
+		{
+			UBotanicusJuiceWorldSubsystem::BindFoliage(MultiFlowerMeshes[Index]);
+		}
 		const bool bBlockout = UpdateCarnivoreVisual(Index, Definition, Growth, bPlanted && !Slot.bElementalDead);
 		if (bBlockout)
 		{
 			MultiStemMeshes[Index]->SetVisibility(false);
 			MultiFlowerMeshes[Index]->SetVisibility(false);
 		}
+		UBotanicusJuiceWorldSubsystem::SetShadowPlant(MultiFlowerMeshes[Index],
+			bPlanted && !Slot.bElementalDead && Definition && Definition->Element == EBotanicusPlantElement::Shadow);
+		UBotanicusJuiceWorldSubsystem::SetFirePlant(MultiFlowerMeshes[Index],
+			bPlanted && !Slot.bElementalDead && Definition && Definition->Element == EBotanicusPlantElement::Fire);
+		UBotanicusJuiceWorldSubsystem::SetWaterPlant(MultiFlowerMeshes[Index],
+			bPlanted && !Slot.bElementalDead && Definition && Definition->Element == EBotanicusPlantElement::Water
+				? Definition->PlantKey : NAME_None);
+		UBotanicusJuiceWorldSubsystem::SetNormalPlant(MultiFlowerMeshes[Index],
+			bPlanted && !Slot.bElementalDead && Definition && !Definition->bIsCarnivorous &&
+				Definition->Element == EBotanicusPlantElement::Normal ? Definition->PlantKey : NAME_None,
+			Growth);
+		const bool bIcePlant = bPlanted && !Slot.bElementalDead && Definition &&
+			Definition->Element == EBotanicusPlantElement::Ice;
+		UBotanicusJuiceWorldSubsystem::SetIcePlant(MultiFlowerMeshes[Index], Mesh, bIcePlant,
+			bIcePlant ? GetSoilSurfaceForSlot(Index) : FVector::ZeroVector,
+			FVector2D(FMath::Clamp(PlantEdgeMargin, 3.0f, 10.0f)));
 		if (SlotGrowthWidgets.IsValidIndex(Index) &&
 			SlotGrowthWidgets[Index])
 		{
@@ -1454,7 +1488,13 @@ void ABotanicusMultiPlantPotActor::RestoreMultiPlantState(
 	{
 		auto& Slot = PlantSlots[Index];
 		const auto PreviousCarnivore = Slot.PlantKey == InSlots[Index].PlantKey ? Slot.Carnivore : FBotanicusCarnivoreState();
+		const float PreviousSize = Slot.PlantKey == InSlots[Index].PlantKey ? Slot.PlantVisualSize : 0.0f;
 		Slot = InSlots[Index];
+		if (!Slot.PlantKey.IsNone())
+		{
+			Slot.PlantVisualSize = FBotanicusPlantDefinition::ResolveVisualSize(
+				Slot.PlantVisualSize > 0.0f ? Slot.PlantVisualSize : PreviousSize);
+		}
 		RestoreCarnivore(Slot.Carnivore, FindPlant(Slot.PlantKey), Slot.GrowthProgress);
 		NotifyCarnivoreChange(Index, PreviousCarnivore, Slot.Carnivore);
 	}
@@ -1595,9 +1635,63 @@ void ABotanicusMultiPlantPotActor::ApplyWaterImpact(int32 Slot, float WaterUnits
 	ForceNetUpdate();
 }
 
+int32 ABotanicusMultiPlantPotActor::ResolveTransplantSlot(AActor* Interactor, FName IncomingPlant) const
+{
+	const int32 Index = ResolveAimedSlot(Interactor);
+	if (!PlantSlots.IsValidIndex(Index) || ActiveUser.IsValid() || IsCarnivoreReserved(Index)) return INDEX_NONE;
+
+	const auto& Slot = PlantSlots[Index];
+	const bool bCanTransplant = IncomingPlant.IsNone()
+		? !Slot.PlantKey.IsNone() && !Slot.bElementalDead && FindPlant(Slot.PlantKey) && CanLiftTransplant(Slot.Carnivore)
+		: IsSlotSoilFull(Index) && Slot.PlantKey.IsNone() && CanReplantSpecies(IncomingPlant);
+	return bCanTransplant ? Index : INDEX_NONE;
+}
+
+bool ABotanicusMultiPlantPotActor::ExchangeTransplantPlant(AActor* Interactor, int32 Index,
+	FBotanicusMultiPlantSlotState& Plant, FName& HarvestItemKey)
+{
+	if (!HasAuthority() || Index == INDEX_NONE || ResolveTransplantSlot(Interactor, Plant.PlantKey) != Index) return false;
+
+	auto& Slot = PlantSlots[Index];
+	const float SoilMoisture = Slot.WaterLevel;
+	if (Plant.PlantKey.IsNone())
+	{
+		Plant = Slot;
+		const auto& Definition = *FindPlant(Slot.PlantKey);
+		HarvestItemKey = GetHarvestItemKey(Index, Definition);
+		if (HarvestItemKey.IsNone()) HarvestItemKey = Definition.HarvestItemKey;
+		Slot = FBotanicusMultiPlantSlotState();
+	}
+	else
+	{
+		Slot = Plant;
+		Slot.PlantPlacementVariation = bEnableRandomPlantPlacement ? BotanicusPlanterSoil::MakePlantVariation() : FVector::ZeroVector;
+		RestoreCarnivore(Slot.Carnivore, FindPlant(Slot.PlantKey), Slot.GrowthProgress);
+		NotifyCarnivoreChange(Index, {}, Slot.Carnivore);
+	}
+	Slot.WaterLevel = SoilMoisture;
+	RefreshVisuals();
+	ForceNetUpdate();
+	return true;
+}
+
+int32 ABotanicusMultiPlantPotActor::ResolveDeadPlantSlot(AActor* Interactor) const
+{
+	const int32 Slot = ResolveAimedSlot(Interactor);
+	return PlantSlots.IsValidIndex(Slot) && PlantSlots[Slot].bElementalDead &&
+		!PlantSlots[Slot].PlantKey.IsNone() && !PlantSlots[Slot].Carnivore.bOutside ? Slot : INDEX_NONE;
+}
+
 bool ABotanicusMultiPlantPotActor::ResolveHarvestTool(const AActor* Interactor,FName& OutTool,int32& OutSlot) const
 {
     OutTool=NAME_None;OutSlot=ResolveAimedSlot(const_cast<AActor*>(Interactor));
+	if (PlantSlots.IsValidIndex(OutSlot) && PlantSlots[OutSlot].bElementalDead &&
+		!PlantSlots[OutSlot].PlantKey.IsNone() && !PlantSlots[OutSlot].Carnivore.bOutside &&
+		(!ActiveUser.IsValid() || ActiveUser.Get() == Interactor))
+	{
+		OutTool = TEXT("GardenTrowel");
+		return true;
+	}
     if(GetSoilFillRatio()<1.f && GetSelectedItemKey(const_cast<AActor*>(Interactor))==TEXT("PottingSoil"))return false;
     if(!IsMature(OutSlot) || !IsSlotSoilFull(OutSlot) || PlantSlots[OutSlot].bElementalDead || (ActiveUser.IsValid() && ActiveUser.Get()!=Interactor))return false;const auto* D=FindPlant(PlantSlots[OutSlot].PlantKey);
     if(!D || D->HarvestToolItemKey.IsNone() || !CanHarvestCarnivore(OutSlot))return false;OutTool=D->HarvestToolItemKey;return true;

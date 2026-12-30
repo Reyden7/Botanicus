@@ -37,6 +37,7 @@ void ABotanicusVisitorManager::Tick(float DeltaSeconds)
 		UpdateStreetCar(DeltaSeconds, false, {}, INDEX_NONE, {}, {});
 		UpdateShuttles(DeltaSeconds, false, {}, INDEX_NONE, {}, {});
 		SpawnRemaining = 7.f;
+		NextVisitorAppearance = 0;
 		AdmissionRemaining = 0.0f;
 		return;
 	}
@@ -869,9 +870,20 @@ ABotanicusVisitorCharacter* ABotanicusVisitorManager::SpawnQueuedVisitor(
 			}
 		}
 	}
+	const int32 AppearanceIndex = VisitorAppearances.IsEmpty()
+		? INDEX_NONE
+		: NextVisitorAppearance % VisitorAppearances.Num();
+	const EBotanicusVisitorAppearance Appearance = AppearanceIndex != INDEX_NONE
+		? VisitorAppearances[AppearanceIndex]
+		: EBotanicusVisitorAppearance::Alien1;
+
 	FActorSpawnParameters SpawnParameters;
 	SpawnParameters.SpawnCollisionHandlingOverride =
 		ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	SpawnParameters.CustomPreSpawnInitialization = [Appearance](AActor* Actor)
+	{
+		CastChecked<ABotanicusVisitorCharacter>(Actor)->InitializeShopAppearance(Appearance);
+	};
 	ABotanicusVisitorCharacter* Visitor =
 		World->SpawnActor<ABotanicusVisitorCharacter>(
 			ABotanicusVisitorCharacter::StaticClass(),
@@ -890,6 +902,10 @@ ABotanicusVisitorCharacter* ABotanicusVisitorManager::SpawnQueuedVisitor(
 		if (OutsideAccess)
 			Visitor->SetOutsideAccess(OutsideAccess->Arrival, OutsideAccess->Boarding,
 				OutsideAccess->ParkingFront, OutsideAccess->FirstRoadPoint, OutsideAccess->bGroundAccess);
+		if (AppearanceIndex != INDEX_NONE)
+		{
+			NextVisitorAppearance = (AppearanceIndex + 1) % VisitorAppearances.Num();
+		}
 		WaitingVisitors.Add(Visitor);
 	}
 	return Visitor;
