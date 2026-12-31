@@ -9,6 +9,7 @@
 #include "BotanicusPlantCatalog.generated.h"
 
 class UStaticMesh;
+class UNiagaraSystem;
 
 UENUM(BlueprintType)
 enum class EBotanicusPlantElement : uint8
@@ -415,6 +416,10 @@ struct BOTANICUS_API FBotanicusPlantDefinition
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Growth|Visual Stages",
 		meta=(DisplayName="Mesh stade 4 - Croissance terminee (100%)"))
 	TSoftObjectPtr<UStaticMesh> MatureGrowthMesh;
+
+	/** Optional Niagara system attached to the MatureEffect socket of the adult mesh. */
+	UPROPERTY(EditAnywhere, Category="Growth|Visual Stages")
+	TSoftObjectPtr<UNiagaraSystem> MatureEffect;
 
 	/** Visual height of the plant when growth begins, in centimetres. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Growth|Visual Stages",

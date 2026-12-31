@@ -5,12 +5,18 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "Visuals/BotanicusJuiceSettings.h"
 
 namespace
 {
 constexpr int32 MaxVisibleFirePlants = 10;
 constexpr double FireDisplayDistance = 1250.0;
+constexpr double MaximumEruptionDuration = 8.0;
+constexpr double MinimumEruptionPause = 6.0;
+constexpr double MaximumEruptionPause = 14.0;
 
 void DestroyFireVisual(FBotanicusFirePlantVisual& Visual)
 {
@@ -40,6 +46,87 @@ void UBotanicusJuiceWorldSubsystem::SetFirePlant(UStaticMeshComponent* Foliage, 
 		else
 		{
 			Juice->FirePlantCandidates.Remove(Foliage);
+		}
+	}
+}
+
+void UBotanicusJuiceWorldSubsystem::SetMaturePlantEffect(
+	UStaticMeshComponent* Foliage, const TSoftObjectPtr<UNiagaraSystem>& Effect)
+{
+	if (!IsValid(Foliage) || !Foliage->GetWorld() || !Foliage->GetWorld()->IsGameWorld() ||
+		Foliage->GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+
+	auto* Juice = Foliage->GetWorld()->GetSubsystem<UBotanicusJuiceWorldSubsystem>();
+	if (!Juice)
+	{
+		return;
+	}
+
+	static const FName SocketName(TEXT("MatureEffect"));
+	static const FName EffectTag(TEXT("BotanicusMaturePlantEffect"));
+	const AActor* Owner = Foliage->GetOwner();
+	const bool bShowEffect = !Effect.IsNull() && Foliage->DoesSocketExist(SocketName) &&
+		Owner && !Owner->ActorHasTag(TEXT("BotanicusPlacementPreview"));
+
+	for (USceneComponent* Child : Foliage->GetAttachChildren())
+	{
+		auto* Niagara = Cast<UNiagaraComponent>(Child);
+		if (!IsValid(Niagara) || !Niagara->ComponentHasTag(EffectTag))
+		{
+			continue;
+		}
+		if (bShowEffect && Niagara->GetAsset() == Effect.Get())
+		{
+			return;
+		}
+		Juice->MaturePlantReplays.Remove(Niagara);
+		Niagara->DestroyComponent();
+		break;
+	}
+
+	if (UNiagaraSystem* System = bShowEffect ? Effect.LoadSynchronous() : nullptr)
+	{
+		if (UNiagaraComponent* Niagara = UNiagaraFunctionLibrary::SpawnSystemAttached(
+			System, Foliage, SocketName, FVector::ZeroVector, FRotator::ZeroRotator,
+			EAttachLocation::SnapToTarget, false, false, ENCPoolMethod::None, false))
+		{
+			Niagara->ComponentTags.Add(EffectTag);
+			Niagara->SetAbsolute(false, false, true);
+			Niagara->SetWorldScale3D(FVector::OneVector);
+			Niagara->Activate();
+			Juice->MaturePlantReplays.Add(Niagara, {Foliage->GetWorld()->GetTimeSeconds() + MaximumEruptionDuration, false});
+		}
+	}
+}
+
+void UBotanicusJuiceWorldSubsystem::UpdateMaturePlantReplays(double Now)
+{
+	for (auto It = MaturePlantReplays.CreateIterator(); It; ++It)
+	{
+		UNiagaraComponent* Effect = It.Key().Get();
+		if (!IsValid(Effect))
+		{
+			It.RemoveCurrent();
+			continue;
+		}
+
+		FMaturePlantReplay& Replay = It.Value();
+		if (Replay.bWaiting)
+		{
+			if (Now >= Replay.NextActionAt)
+			{
+				Effect->Activate(true);
+				Replay = {Now + MaximumEruptionDuration, false};
+			}
+		}
+		else if (Effect->IsComplete() || Now >= Replay.NextActionAt)
+		{
+			// A looping system must also leave time between eruptions.
+			Effect->Deactivate();
+			Replay = {Now + FMath::FRandRange(MinimumEruptionPause, MaximumEruptionPause), true};
 		}
 	}
 }

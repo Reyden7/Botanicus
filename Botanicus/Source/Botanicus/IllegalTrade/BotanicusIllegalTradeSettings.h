@@ -28,6 +28,9 @@ struct BOTANICUS_API FBotanicusIllegalPlantDefinition
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Items")
 	FName ProductItemKey = TEXT("IllegalPlantProduct_Noctiflore");
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Items")
+	FName PackagedItemKey = TEXT("IllegalPlantPouch_Noctiflore");
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Growth", meta=(ClampMin="1.0", Units="s"))
 	float GrowthDurationSeconds = 180.0f;
 
@@ -91,6 +94,8 @@ public:
 
 	const FBotanicusIllegalPlantDefinition* FindPlant(FName PlantId) const;
 	const FBotanicusIllegalPlantDefinition* FindPlantBySeed(FName SeedItemKey) const;
+	const FBotanicusIllegalPlantDefinition* FindPlantByProduct(FName ProductItemKey) const;
+	const FBotanicusIllegalPlantDefinition* FindPlantByPackagedProduct(FName PackagedItemKey) const;
 	const FBotanicusIllegalPlanterLevelDefinition& GetPlanterLevel(int32 Level) const;
 	bool IsIllegalTradeMinute(float DayMinute) const;
 

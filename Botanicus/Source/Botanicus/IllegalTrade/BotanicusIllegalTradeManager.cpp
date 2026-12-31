@@ -102,13 +102,13 @@ bool ABotanicusIllegalTradeManager::SpawnCustomer()
 	const int32 Quantity = FMath::Max(1, Settings->CustomerOrderQuantity);
 	const int32 Reward = Quantity * FMath::Max(1, Plant.UnitSaleValue);
 	Customer->InitializeIllegalOrder(
-		Plant.ProductItemKey, Plant.DisplayName, Quantity, Reward,
+		Plant.PackagedItemKey, Plant.DisplayName, Quantity, Reward,
 		Settings->CustomerWaitSeconds, TargetLocation, ExitLocation);
 	ActiveCustomers.Add(Customer);
 	UE_LOG(LogBotanicusIllegalTrade, Display,
 		TEXT("Spawned illegal customer %s ordering %d x %s."),
 		*GetNameSafe(Customer->GetClass()), Quantity,
-		*Plant.ProductItemKey.ToString());
+		*Plant.PackagedItemKey.ToString());
 	return true;
 }
 

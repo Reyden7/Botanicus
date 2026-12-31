@@ -213,6 +213,7 @@ public:
 	static void BindFoliage(UStaticMeshComponent* Foliage,bool bAlive=true,bool bNoctiflore=false,float Growth=0.f);
 	static void SetShadowPlant(UStaticMeshComponent* Foliage, bool bActive);
 	static void SetFirePlant(UStaticMeshComponent* Foliage, bool bActive);
+	static void SetMaturePlantEffect(UStaticMeshComponent* Foliage, const TSoftObjectPtr<UNiagaraSystem>& Effect);
 	static void SetWaterPlant(UStaticMeshComponent* Foliage, FName PlantKey);
 	static void SetNormalPlant(UStaticMeshComponent* Foliage, FName PlantKey, float Growth);
 	static void SetIcePlant(UStaticMeshComponent* Foliage, UStaticMeshComponent* Pot, bool bActive,
@@ -253,7 +254,7 @@ private:
 
     void UpdatePlacementJuice(float DeltaTime);
     bool BeginPlacementAnimation(const FBotanicusPendingPlacement& Pending);
-    void FinishPlacementAnimation(int32 Index,bool bContact);
+    void FinishPlacementAnimation(int32 Index);
     void ClearPlacementJuice();
     void RefreshPlacementHologram(AActor* Preview,FBotanicusPlacementHologram& Hologram,float DeltaTime);
     UPROPERTY(Transient) TObjectPtr<UMaterialInterface> PlacementHologramMaterial;
@@ -303,6 +304,13 @@ private:
 	UPROPERTY(Transient) TMap<TWeakObjectPtr<UStaticMeshComponent>, FBotanicusIcePlantVisual> IcePlantVisuals;
 	UPROPERTY(Transient) TMap<TWeakObjectPtr<UStaticMeshComponent>, FBotanicusIceGroundVisual> IceGroundVisuals;
 	TMap<TWeakObjectPtr<UStaticMeshComponent>, FBotanicusIcePlantSurface> IcePlantCandidates;
+	struct FMaturePlantReplay
+	{
+		double NextActionAt = 0.0;
+		bool bWaiting = false;
+	};
+	TMap<TWeakObjectPtr<UNiagaraComponent>, FMaturePlantReplay> MaturePlantReplays;
+	void UpdateMaturePlantReplays(double Now);
 	void UpdateFirePlants();
 	void ClearFirePlants();
 	void ApplyMagmoraLava(UStaticMeshComponent& Foliage);

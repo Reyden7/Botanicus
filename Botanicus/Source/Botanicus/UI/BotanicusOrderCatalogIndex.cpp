@@ -98,6 +98,11 @@ void Classify(FBotanicusCommandItem& Entry, const UBotanicusPlantSubsystem& Plan
 		Entry.Tab = ETab::Preparation;
 		Entry.Section = TEXT("PreparationPots");
 	}
+	else if (Item.ItemKey == TEXT("IllegalPreparationTable") || Item.ItemKey == TEXT("IllegalPlantPouchEmpty"))
+	{
+		Entry.Tab = ETab::Preparation;
+		Entry.Section = TEXT("Packaging");
+	}
 	else if (HasTab(Item, EBotanicusCatalogTab::Preparation))
 	{
 		Entry.Tab = ETab::Preparation;

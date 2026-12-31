@@ -398,6 +398,7 @@ void ABotanicusCharacter::Tick(float DeltaSeconds)
 	if (!SavedEmoteCameraVisibility.IsSet() && (bShowingLocalTransplantRobot != bShowTransplantRobot ||
 		GetMesh()->bOwnerNoSee != bShowingLocalTransplantRobot ||
 		FirstPersonMesh->IsVisible() ||
+		FirstPersonCameraComponent->GetAttachParent() != GetCapsuleComponent() ||
 		!FirstPersonCameraComponent->bUsePawnControlRotation))
 	{
 		ConfigureTrueFirstPersonLocalView();
@@ -424,23 +425,20 @@ void ABotanicusCharacter::OnEndCrouch(
 
 void ABotanicusCharacter::RefreshFirstPersonCrouchOffset(float DeltaSeconds)
 {
-	if (!FirstPersonCameraComponent || !GetMesh() ||
-		!IsLocallyControlled())
+	const auto* Capsule = GetCapsuleComponent();
+	if (!IsLocallyControlled() || FirstPersonCameraComponent->GetAttachParent() != Capsule)
 	{
 		return;
 	}
 
-	const FVector StandingRelativeLocation(-2.8f, 5.89f, 0.0f);
-	const FTransform HeadSocketTransform =
-		GetMesh()->GetSocketTransform(TEXT("head"), RTS_World);
-	const FVector StandingWorldLocation =
-		HeadSocketTransform.TransformPosition(StandingRelativeLocation);
+	// Match the standing eye position without inheriting the animated head or its idle motion.
+	const FVector StandingEyeOffset(12.0, 0.0, 58.0);
+	const auto* DefaultCapsule = GetClass()->GetDefaultObject<ABotanicusCharacter>()->GetCapsuleComponent();
+	const float CapsuleHeightChange = DefaultCapsule->GetUnscaledCapsuleHalfHeight() - Capsule->GetUnscaledCapsuleHalfHeight();
 	CurrentCrouchCameraOffset = FMath::FInterpTo(CurrentCrouchCameraOffset,
 		bIsCrouched ? CrouchedCameraOffset : 0.f, DeltaSeconds, CrouchCameraInterpolationSpeed);
-	const FVector DesiredWorldLocation = StandingWorldLocation - FVector(0., 0., CurrentCrouchCameraOffset);
-	FirstPersonCameraComponent->SetRelativeLocation(
-		HeadSocketTransform.InverseTransformPosition(
-			DesiredWorldLocation));
+	FirstPersonCameraComponent->SetRelativeLocation(StandingEyeOffset +
+		FVector(0, 0, CapsuleHeightChange - CurrentCrouchCameraOffset));
 }
 
 void ABotanicusCharacter::ConfigureTrueFirstPersonLocalView()
@@ -450,9 +448,7 @@ void ABotanicusCharacter::ConfigureTrueFirstPersonLocalView()
 		return;
 	}
 
-	// Use the full third-person body for the owner and retain the existing
-	// animated head socket as the camera anchor. Only the local rendering
-	// hides the head; other players still see the complete character.
+	// Keep the full body animation and use the capsule for the owner's stable view.
 	bUseControllerRotationYaw = true;
 	bUseControllerRotationPitch = false;
 	bUseControllerRotationRoll = false;
@@ -479,12 +475,8 @@ void ABotanicusCharacter::ConfigureTrueFirstPersonLocalView()
 	GetMesh()->HideBoneByName(TEXT("head"), PBO_None);
 	FirstPersonMesh->SetVisibility(false, false);
 	FirstPersonCameraComponent->AttachToComponent(
-		GetMesh(),
-		FAttachmentTransformRules::KeepRelativeTransform,
-		TEXT("head"));
-	FirstPersonCameraComponent->SetRelativeLocationAndRotation(
-		FVector(-2.8f, 5.89f, 0.0f),
-		FRotator(0.0f, 90.0f, -90.0f));
+		GetCapsuleComponent(), FAttachmentTransformRules::KeepRelativeTransform);
+	FirstPersonCameraComponent->SetRelativeRotation(FRotator::ZeroRotator);
 	RefreshFirstPersonCrouchOffset();
 	FirstPersonCameraComponent->bUsePawnControlRotation = true;
 	FirstPersonCameraComponent->Activate(true);

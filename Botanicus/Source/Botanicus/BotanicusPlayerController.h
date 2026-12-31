@@ -126,6 +126,8 @@ public:
 	virtual void SetPawn(APawn* InPawn) override;
 	void UpdateHuntingRifleView(const FMinimalViewInfo& View, float DeltaSeconds, bool bFirstPerson);
 	virtual void FlushPressedKeys() override;
+	bool CanContinueIllegalPreparationCut(const class ABotanicusIllegalPreparationTableActor* Table) const;
+	bool IsHoldingIllegalPreparationCut(const ABotanicusIllegalPreparationTableActor* Table) const;
     void PlayMultiToolWhipVisual();
     bool IsMultiToolCutInProgress() const;
     void SetCheckoutScannerReference(ABotanicusCheckoutScanner* Scanner);
@@ -631,6 +633,14 @@ protected:
 	UFUNCTION(Server, Reliable) void ServerPourBucket(FGuid InstanceId);
 	void EndWateringCanSpray();
 	bool TryOpenNearbyWorkbenchUpgrade();
+	bool TryUseIllegalPreparationTable(bool bPrimary = false);
+	class ABotanicusIllegalPreparationTableActor* GetAimedIllegalPreparationTable(bool bRequireSpot) const;
+	void CancelIllegalPreparationHold();
+	bool bHoldingIllegalPreparationPouch = false;
+	bool bHoldingIllegalPreparationCut = false;
+	TWeakObjectPtr<ABotanicusIllegalPreparationTableActor> LocalPreparationCutTable;
+	TWeakObjectPtr<class ABotanicusIllegalPreparationTableActor> ServerPreparationCutTable;
+	FTimerHandle IllegalPreparationPickupTimer;
 	bool TryUseNearbyComputer();
 	bool TryMoveNearbyPlaceableItem();
 	bool CanSelectPlaceableItemForMove(const ABotanicusPlaceableItemActor* Item, float DistanceSquared) const;
@@ -1015,6 +1025,9 @@ protected:
 	UFUNCTION(Server, Reliable)
 	void ServerInteractClimateDevice(
 		ABotanicusClimateDeviceActor* ClimateDevice);
+
+	UFUNCTION(Server, Reliable)
+	void ServerUseIllegalPreparationTable(class ABotanicusIllegalPreparationTableActor* Table, bool bPrimary);
 
 	UFUNCTION(Server, Unreliable)
 	void ServerSetClimateDevicePower(

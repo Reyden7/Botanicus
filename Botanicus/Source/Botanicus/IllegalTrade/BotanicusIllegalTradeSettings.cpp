@@ -33,6 +33,24 @@ UBotanicusIllegalTradeSettings::FindPlant(FName PlantId) const
 }
 
 const FBotanicusIllegalPlantDefinition*
+UBotanicusIllegalTradeSettings::FindPlantByProduct(FName ProductItemKey) const
+{
+	return ProductItemKey.IsNone() ? nullptr : Plants.FindByPredicate([ProductItemKey](const auto& Plant)
+	{
+		return Plant.ProductItemKey == ProductItemKey;
+	});
+}
+
+const FBotanicusIllegalPlantDefinition*
+UBotanicusIllegalTradeSettings::FindPlantByPackagedProduct(FName PackagedItemKey) const
+{
+	return PackagedItemKey.IsNone() ? nullptr : Plants.FindByPredicate([PackagedItemKey](const auto& Plant)
+	{
+		return Plant.PackagedItemKey == PackagedItemKey;
+	});
+}
+
+const FBotanicusIllegalPlantDefinition*
 UBotanicusIllegalTradeSettings::FindPlantBySeed(FName SeedItemKey) const
 {
 	return Plants.FindByPredicate(

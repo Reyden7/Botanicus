@@ -170,7 +170,7 @@ void UBotanicusJuiceWorldSubsystem::ReceivePlacement(uint32 Sequence,AActor* Ite
     {PlayContact(GetWorld(),AudioId,Final.GetLocation());return;}
     if(!IsValid(Item)) {PlayContact(GetWorld(),AudioId,Final.GetLocation());return;}
     // A second legitimate move supersedes only this object's transient rendering.
-    for(int32 I=PlacementAnimations.Num()-1;I>=0;--I) if(PlacementAnimations[I].Source==Item) FinishPlacementAnimation(I,false);
+    for(int32 I=PlacementAnimations.Num()-1;I>=0;--I) if(PlacementAnimations[I].Source==Item) FinishPlacementAnimation(I);
     PendingPlacements.RemoveAll([Item](const auto& P){return P.Source==Item;});
 
     FBotanicusPendingPlacement Pending;Pending.Source=Item;Pending.Pawn=Placer;Pending.ItemKey=ItemKey;Pending.FinalTransform=Final;
@@ -260,7 +260,7 @@ bool UBotanicusJuiceWorldSubsystem::BeginPlacementAnimation(const FBotanicusPend
     for(auto& Record:Animation.Meshes) HideOnlyLocalRender(Record.Source.Get());
     PlacementAnimations.Add(MoveTemp(Animation));++PlacementsStarted;return true;
 }
-void UBotanicusJuiceWorldSubsystem::FinishPlacementAnimation(int32 Index,bool bContact)
+void UBotanicusJuiceWorldSubsystem::FinishPlacementAnimation(int32 Index)
 {
     auto& Animation=PlacementAnimations[Index];
     for(auto& Record:Animation.Meshes)
@@ -272,7 +272,6 @@ void UBotanicusJuiceWorldSubsystem::FinishPlacementAnimation(int32 Index,bool bC
         }
         if(Record.Copy) {Record.Copy->DestroyComponent();++PlacementComponentsDestroyed;}
     }
-    if(bContact && Animation.Source.IsValid()) PlayContact(GetWorld(),Animation.AudioId,Animation.FinalTransform.GetLocation());
     PlacementAnimations.RemoveAtSwap(Index);++PlacementsFinished;
 }
 void UBotanicusJuiceWorldSubsystem::UpdatePlacementJuice(float DeltaTime)
@@ -315,7 +314,12 @@ void UBotanicusJuiceWorldSubsystem::UpdatePlacementJuice(float DeltaTime)
         const bool bCancel=!S->bPlacementJuiceEnabled || (S->bDisableAnimationOnLowEffectsQuality && Scalability::GetQualityLevels().EffectsQuality==0) ||
             !IsValid(Item) || Item->IsHidden() || !Item->GetActorTransform().Equals(A.FinalTransform,.5f) ||
             A.Meshes.ContainsByPredicate([](const auto& M){return !M.Source.IsValid();});
-        if(bCancel || Elapsed>=A.Fly+A.Grow+A.Bounce) {FinishPlacementAnimation(I,!bCancel);continue;}
+        if(!bCancel && Elapsed>=A.Fly && !A.AudioId.IsNone())
+        {
+            PlayContact(GetWorld(),A.AudioId,A.FinalTransform.GetLocation());
+            A.AudioId=NAME_None;
+        }
+        if(bCancel || Elapsed>=A.Fly+A.Grow+A.Bounce) {FinishPlacementAnimation(I);continue;}
         FVector Anchor=A.Anchor;float Scale=A.Initial,Height=0;
         if(A.Fly>0 && Elapsed<A.Fly)
         {
@@ -344,7 +348,7 @@ void UBotanicusJuiceWorldSubsystem::UpdatePlacementJuice(float DeltaTime)
 }
 void UBotanicusJuiceWorldSubsystem::ClearPlacementJuice()
 {
-    while(!PlacementAnimations.IsEmpty()) FinishPlacementAnimation(PlacementAnimations.Num()-1,false);
+    while(!PlacementAnimations.IsEmpty()) FinishPlacementAnimation(PlacementAnimations.Num()-1);
     TArray<TWeakObjectPtr<AActor>> Keys;PlacementHolograms.GetKeys(Keys);for(auto Key:Keys) ClearPlacementHologram(Key.Get());
     PlacementHolograms.Reset();PendingPlacements.Reset();
 }

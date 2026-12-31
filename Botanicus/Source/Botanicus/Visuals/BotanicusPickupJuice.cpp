@@ -84,7 +84,7 @@ void UBotanicusJuiceWorldSubsystem::CancelPickupHand(APawn* Pawn,FName Key) {
 }
 void UBotanicusJuiceWorldSubsystem::MaskPickupHand(APawn* Pawn,FName Key,AActor* Actor,bool bContentsOnly) {
  if(!IsValid(Actor))return;const double Now=GetWorld()->GetTimeSeconds();const auto* Gate=PickupHandGates.FindByPredicate([=](const auto& G){return G.Pawn==Pawn&&G.ItemKey==Key&&G.Until>Now;});if(!Gate)return;
- for(int I=PlacementAnimations.Num()-1;I>=0;--I)if(PlacementAnimations[I].Source==Actor)FinishPlacementAnimation(I,false);
+ for(int I=PlacementAnimations.Num()-1;I>=0;--I)if(PlacementAnimations[I].Source==Actor)FinishPlacementAnimation(I);
  auto* Mask=PickupHandMasks.FindByPredicate([=](const auto& M){return M.Actor==Actor;});
  if(!Mask){Mask=&PickupHandMasks.AddDefaulted_GetRef();Mask->Actor=Actor;Mask->Pawn=Pawn;Mask->ItemKey=Key;TArray<UMeshComponent*> Meshes;TSet<AActor*> Seen;if(bContentsOnly){if(auto* D=Cast<ABotanicusSalesDisplayActor>(Actor))D->GetSalePresentationMeshes(Meshes);}else PickupMeshes(Actor,Meshes,Seen);for(auto* M:Meshes){auto& Record=Mask->Meshes.AddDefaulted_GetRef();MaskRender(Record,M);}}
  Mask->Until=Gate->Until;

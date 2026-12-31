@@ -42,6 +42,8 @@ UBotanicusCommandPanelSettings::UBotanicusCommandPanelSettings()
 		NSLOCTEXT("BotanicusOrders", "SoilSection", "Terreau"), TEXT(""));
 	AddSection(TEXT("PreparationFurniture"), ETab::Preparation,
 		NSLOCTEXT("BotanicusOrders", "PreparationFurnitureSection", "Meubles"), TEXT("Preparation"));
+	AddSection(TEXT("Packaging"), ETab::Preparation,
+		NSLOCTEXT("BotanicusOrders", "PackagingSection", "Conditionnement"), TEXT(""));
 	AddSection(TEXT("SalesPots"), ETab::Sales,
 		NSLOCTEXT("BotanicusOrders", "SalesPotsSection", "Pots"), TEXT(""));
 	AddSection(TEXT("SalesFurniture"), ETab::Sales,

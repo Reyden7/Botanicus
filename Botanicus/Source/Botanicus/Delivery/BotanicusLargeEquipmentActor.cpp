@@ -26,6 +26,7 @@ namespace
 	{
 		const FString ItemKeyString = ItemKey.ToString();
 		return ItemKey == TEXT("PreparationWorkbench")
+			|| ItemKey == TEXT("IllegalPreparationTable")
 			|| ItemKeyString.StartsWith(TEXT("StorageShelf"))
 			|| ItemKeyString.StartsWith(TEXT("WorkSurface"))
 			|| ItemKeyString.StartsWith(TEXT("Climate"));

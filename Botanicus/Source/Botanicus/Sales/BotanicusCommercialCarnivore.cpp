@@ -1,6 +1,7 @@
 #include "Sales/BotanicusCommercialCarnivore.h"
 
 #include "Components/PrimitiveComponent.h"
+#include "Growing/BotanicusCarnivoreBlockout.h"
 #include "Components/StaticMeshComponent.h"
 #include "Net/UnrealNetwork.h"
 #include "Sales/BotanicusSalePotActor.h"
@@ -158,6 +159,8 @@ void ABotanicusCommercialCarnivore::BeginPrimaryUse(AActor* Interactor)
 
 void ABotanicusCommercialCarnivore::RefreshVisuals()
 {
-	UpdateCarnivoreVisual(0, GetCarnivoreDefinition(0), GetGrowthProgress(),
-		!bCheckedOut && !HasReservedCarnivore());
+	const FBotanicusPlantDefinition* Species = GetCarnivoreDefinition(0);
+	const bool bLiving = !bCheckedOut && !HasReservedCarnivore();
+	const bool bHasVisual = UpdateCarnivoreVisual(0, Species, GetGrowthProgress(), bLiving);
+	RefreshPlantAmbience(0, bHasVisual ? GetCarnivoreVisual(0)->GetCanopy() : nullptr, bLiving ? Species : nullptr);
 }

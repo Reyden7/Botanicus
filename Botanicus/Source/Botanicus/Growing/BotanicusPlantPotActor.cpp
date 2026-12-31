@@ -18,6 +18,7 @@
 #include "BotanicusGameState.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Building/BotanicusElementalGreenhouseActor.h"
+#include "Components/AudioComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/ChildActorComponent.h"
 #include "Components/TextRenderComponent.h"
@@ -2096,6 +2097,24 @@ bool ABotanicusPlantPotActor::IsSoilFull() const
 	return bHasSoil && GetSoilLevel() >= 1.0f - KINDA_SMALL_NUMBER;
 }
 
+void ABotanicusPlantPotActor::RefreshPlantAmbience(int32 Slot, UStaticMeshComponent* Flower,
+	const FBotanicusPlantDefinition* LivingPlant)
+{
+	UAudioComponent* Previous = PlantAmbienceVoices.FindRef(Slot);
+	UAudioComponent* Voice = UBotanicusAudioWorldSubsystem::RefreshPlantAmbience(*this, Flower, LivingPlant, Previous);
+	if (Voice != Previous)
+	{
+		if (Voice)
+		{
+			PlantAmbienceVoices.Add(Slot, Voice);
+		}
+		else
+		{
+			PlantAmbienceVoices.Remove(Slot);
+		}
+	}
+}
+
 void ABotanicusPlantPotActor::RefreshVisuals()
 {
 	RefreshSoilVisual();
@@ -2130,10 +2149,11 @@ void ABotanicusPlantPotActor::RefreshVisuals()
 			Definition->ShadowClosedVerticalScale, 0.1f, 1.0f)
 		: 1.0f;
 
+	const bool bMatureStage = GrowthProgress >= 1.0f - KINDA_SMALL_NUMBER;
 	TSoftObjectPtr<UStaticMesh> GrowthStageMeshReference;
 	if (Definition)
 	{
-		if (GrowthProgress >= 1.0f - KINDA_SMALL_NUMBER)
+		if (bMatureStage)
 		{
 			GrowthStageMeshReference = Definition->MatureGrowthMesh;
 		}
@@ -2278,10 +2298,15 @@ void ABotanicusPlantPotActor::RefreshVisuals()
 		const auto* Canopy = GetCarnivoreVisual(0)->GetCanopy();
 		FoliageTop = GetActorTransform().InverseTransformPosition(Canopy->Bounds.GetBox().GetCenter()).Z + Canopy->Bounds.BoxExtent.Z;
 	}
+	RefreshPlantAmbience(0, bBlockout ? GetCarnivoreVisual(0)->GetCanopy() : FoliageMesh.Get(),
+		bHasPlant && !bElementalDead ? Definition : nullptr);
 	UBotanicusJuiceWorldSubsystem::SetShadowPlant(FoliageMesh,
 		bHasPlant && !bElementalDead && Definition && Definition->Element == EBotanicusPlantElement::Shadow);
 	UBotanicusJuiceWorldSubsystem::SetFirePlant(FoliageMesh,
 		bHasPlant && !bElementalDead && Definition && Definition->Element == EBotanicusPlantElement::Fire);
+	UBotanicusJuiceWorldSubsystem::SetMaturePlantEffect(FoliageMesh,
+		bHasPlant && !bElementalDead && bMatureStage && bUsesGrowthStageMesh && Definition
+			? Definition->MatureEffect : TSoftObjectPtr<UNiagaraSystem>());
 	UBotanicusJuiceWorldSubsystem::SetWaterPlant(FoliageMesh,
 		bHasPlant && !bElementalDead && Definition && Definition->Element == EBotanicusPlantElement::Water
 			? Definition->PlantKey : NAME_None);

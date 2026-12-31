@@ -8,6 +8,7 @@
 #include "BotanicusSalesDisplayActor.generated.h"
 
 class UBotanicusQuickBarComponent;
+class UAudioComponent;
 class UStaticMeshComponent;
 class UBoxComponent;
 class UInstancedStaticMeshComponent;
@@ -176,6 +177,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UStaticMeshComponent> PlantVisual;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAudioComponent> PlantAmbienceVoice;
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UStaticMeshComponent> StemVisual;

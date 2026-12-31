@@ -8,6 +8,7 @@
 #include "Growing/BotanicusPlantPotActor.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
+#include "NiagaraComponent.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBotanicusPlantVisualSizeTest,
 	"Botanicus.Growing.VisualSize",
@@ -67,6 +68,38 @@ bool FBotanicusPlantVisualSizeTest::RunTest(const FString& Parameters)
 	Pot->RestoreGrowingState(true, Plant, 0.5f, 1.0f, 0.5f, false, {}, {}, 0.9f);
 	TestTrue(TEXT("Restoring a plant sample restores its yaw"),
 		FMath::Abs(FMath::FindDeltaAngleDegrees(SmallYaw, (*Foliage)->GetRelativeRotation().Yaw)) < 0.01);
+	const auto FindEruption = [&]()
+	{
+		for (USceneComponent* Child : (*Foliage)->GetAttachChildren())
+		{
+			if (auto* Effect = Cast<UNiagaraComponent>(Child);
+				IsValid(Effect) && Effect->ComponentHasTag(TEXT("BotanicusMaturePlantEffect")))
+			{
+				return Effect;
+			}
+		}
+		return static_cast<UNiagaraComponent*>(nullptr);
+	};
+
+	Pot->RestoreGrowingState(true, Plant, 0.5f, 1.0f, 0.5f);
+	TestNull(TEXT("A mature Aurélia has no eruption"), FindEruption());
+
+	const FName Volcania(TEXT("VolcaniaBasiera"));
+	Pot->RestoreGrowingState(true, Volcania, 0.5f, 0.999f, 0.5f);
+	TestNull(TEXT("Stage three Vulcania has no eruption"), FindEruption());
+	Pot->RestoreGrowingState(true, Volcania, 0.5f, 1.0f, 0.5f);
+	auto* Eruption = FindEruption();
+	if (TestNotNull(TEXT("Stage four Vulcania has an eruption"), Eruption))
+	{
+		const FName SocketName(TEXT("MatureEffect"));
+		TestEqual(TEXT("The eruption attaches to the summit socket"), Eruption->GetAttachSocketName(), SocketName);
+		TestTrue(TEXT("The eruption starts at the summit"),
+			Eruption->GetComponentLocation().Equals((*Foliage)->GetSocketLocation(SocketName)));
+		Pot->RestoreGrowingState(true, Volcania, 0.5f, 1.0f, 0.5f);
+		TestTrue(TEXT("Refreshing the plant retains its eruption"), FindEruption() == Eruption);
+	}
+	Pot->RestoreGrowingState(true, NAME_None, 0.5f, 0.0f, 0.0f);
+	TestNull(TEXT("Removing the plant removes the eruption"), FindEruption());
 	return true;
 }
 

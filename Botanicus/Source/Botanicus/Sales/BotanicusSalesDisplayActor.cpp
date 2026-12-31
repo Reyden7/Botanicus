@@ -10,6 +10,7 @@
 #include "NavigationSystem.h"
 #include "Sales/Checkout/BotanicusCheckoutSettings.h"
 #include "Audio/BotanicusAudioWorldSubsystem.h"
+#include "Components/AudioComponent.h"
 
 #include "BotanicusCharacter.h"
 #include "BotanicusGameState.h"
@@ -261,6 +262,7 @@ void ABotanicusSalesDisplayActor::BeginPlay()
 		}
 		OccupiedDisplayWidget->InitWidget();
 	}
+	RefreshVisuals();
 }
 
 void ABotanicusSalesDisplayActor::Tick(float DeltaSeconds)
@@ -1193,6 +1195,8 @@ void ABotanicusSalesDisplayActor::RefreshVisuals()
 	}
 	ABotanicusCommercialCarnivore::Sync(*this, CommercialCarnivore, PlantDefinition, StoredCarnivore,
 		GetSalePotPlacementTransform().TransformPosition(FVector(DisplayedPotCentre.X, DisplayedPotCentre.Y, DisplayedPlantBaseHeight)), bPlantTakenByVisitor);
+	PlantAmbienceVoice = UBotanicusAudioWorldSubsystem::RefreshPlantAmbience(*this, PlantVisual,
+		bHasPlant && !bPlantTakenByVisitor && !bCarnivore ? PlantDefinition : nullptr, PlantAmbienceVoice);
 	UBotanicusJuiceWorldSubsystem::SetShadowPlant(PlantVisual,
 		bHasPlant && !bPlantTakenByVisitor && PlantDefinition && PlantDefinition->Element == EBotanicusPlantElement::Shadow);
 	UBotanicusJuiceWorldSubsystem::SetFirePlant(PlantVisual,

@@ -9,6 +9,7 @@
 
 class ABotanicusCharacter;
 class ABotanicusCommercialCarnivore;
+class UAudioComponent;
 class UStaticMeshComponent;
 class UTextRenderComponent;
 class UMaterialInstanceDynamic;
@@ -121,6 +122,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UStaticMeshComponent> PlantVisual;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAudioComponent> PlantAmbienceVoice;
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UStaticMeshComponent> StemVisual;

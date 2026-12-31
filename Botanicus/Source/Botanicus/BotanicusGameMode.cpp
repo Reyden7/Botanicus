@@ -917,6 +917,10 @@ bool ABotanicusGameMode::BotanicusSaveNow()
 		SavedItem.ItemKey = EquipmentIt->GetItemKey();
         if(const auto* Station=Cast<ABotanicusGardeningRobotBase>(*EquipmentIt))SavedItem.GardeningRobot=Station->CaptureRobot();
 		SavedItem.Quantity = 1;
+		if (const auto* Table = Cast<ABotanicusIllegalPreparationTableActor>(*EquipmentIt))
+		{
+			SavedItem.IllegalPreparation = Table->GetPreparationStateForSave();
+		}
 		if (const ABotanicusPreparationWorkbenchActor* Workbench =
 				Cast<ABotanicusPreparationWorkbenchActor>(
 					*EquipmentIt))
@@ -1899,6 +1903,10 @@ void ABotanicusGameMode::RestoreWorldState()
 			Cast<ABotanicusLargeEquipmentActor>(RestoredItem))
 		{
 			Equipment->InitializeEquipment(RestoredItemKey);
+			if (auto* Table = Cast<ABotanicusIllegalPreparationTableActor>(Equipment))
+			{
+				Table->RestorePreparationState(SavedItem.IllegalPreparation);
+			}
             if(auto* Station=Cast<ABotanicusGardeningRobotBase>(Equipment))Station->RestoreRobot(SavedItem.GardeningRobot);
 			if (ABotanicusPreparationWorkbenchActor* Workbench =
 					Cast<

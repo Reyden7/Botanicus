@@ -1093,10 +1093,11 @@ void ABotanicusMultiPlantPotActor::RefreshVisuals()
 		const float Growth =
 			FMath::Clamp(Slot.GrowthProgress, 0.02f, 1.0f);
 		const FVector BaseLocation = GetSlotLocalLocation(Index);
+		const bool bMatureStage = Slot.GrowthProgress >= 1.0f - KINDA_SMALL_NUMBER;
 		TSoftObjectPtr<UStaticMesh> StageMeshReference;
 		if (Definition)
 		{
-			if (Slot.GrowthProgress >= 1.0f - KINDA_SMALL_NUMBER)
+			if (bMatureStage)
 			{
 				StageMeshReference = Definition->MatureGrowthMesh;
 			}
@@ -1204,10 +1205,15 @@ void ABotanicusMultiPlantPotActor::RefreshVisuals()
 			MultiStemMeshes[Index]->SetVisibility(false);
 			MultiFlowerMeshes[Index]->SetVisibility(false);
 		}
+		RefreshPlantAmbience(Index, bBlockout ? GetCarnivoreVisual(Index)->GetCanopy() : MultiFlowerMeshes[Index].Get(),
+			bPlanted && !Slot.bElementalDead ? Definition : nullptr);
 		UBotanicusJuiceWorldSubsystem::SetShadowPlant(MultiFlowerMeshes[Index],
 			bPlanted && !Slot.bElementalDead && Definition && Definition->Element == EBotanicusPlantElement::Shadow);
 		UBotanicusJuiceWorldSubsystem::SetFirePlant(MultiFlowerMeshes[Index],
 			bPlanted && !Slot.bElementalDead && Definition && Definition->Element == EBotanicusPlantElement::Fire);
+		UBotanicusJuiceWorldSubsystem::SetMaturePlantEffect(MultiFlowerMeshes[Index],
+			bPlanted && !Slot.bElementalDead && bMatureStage && bUsesStageMesh && Definition
+				? Definition->MatureEffect : TSoftObjectPtr<UNiagaraSystem>());
 		UBotanicusJuiceWorldSubsystem::SetWaterPlant(MultiFlowerMeshes[Index],
 			bPlanted && !Slot.bElementalDead && Definition && Definition->Element == EBotanicusPlantElement::Water
 				? Definition->PlantKey : NAME_None);

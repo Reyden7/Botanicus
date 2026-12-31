@@ -5,7 +5,9 @@
 #include "BotanicusGameState.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/AudioComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -15,6 +17,7 @@
 #include "Sales/BotanicusSalePotActor.h"
 #include "Environment/BotanicusSeasonSettings.h"
 #include "Kismet/GameplayStatics.h"
+#include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 #include "Sound/SoundConcurrency.h"
 #include "TimerManager.h"
@@ -221,6 +224,80 @@ UAudioComponent* UBotanicusAudioWorldSubsystem::CreateLoop(USoundBase* Sound,boo
 	Voice->RegisterComponentWithWorld(GetWorld());
 	return Voice;
 }
+UAudioComponent* UBotanicusAudioWorldSubsystem::RefreshPlantAmbience(AActor& Owner,
+	UStaticMeshComponent* Flower, const FBotanicusPlantDefinition* LivingPlant, UAudioComponent* Voice)
+{
+	if ((!Owner.HasActorBegunPlay() && !Owner.IsActorBeginningPlay()) || Owner.GetNetMode() == NM_DedicatedServer)
+	{
+		return Voice;
+	}
+
+	const bool bPreview = Owner.ActorHasTag(TEXT("BotanicusPlacementPreview")) ||
+		Owner.ActorHasTag(TEXT("BotanicusEquippedPreview")) || Owner.ActorHasTag(TEXT("BotanicusInspectionPreview")) ||
+		Owner.ActorHasTag(TEXT("BotanicusObservedHeldItem"));
+	const EBotanicusPlantElement Element = LivingPlant && Flower && !bPreview
+		? LivingPlant->Element : EBotanicusPlantElement::Normal;
+
+	static const TSoftObjectPtr<USoundBase> Water(FSoftObjectPath(
+		TEXT("/Game/Botanicus/Audio/Ambience/Plants/SW_PlantWater.SW_PlantWater")));
+	static const TSoftObjectPtr<USoundBase> Fire(FSoftObjectPath(
+		TEXT("/Game/Botanicus/Audio/Ambience/Plants/SW_PlantFire.SW_PlantFire")));
+	static const TSoftObjectPtr<USoundBase> Shadow(FSoftObjectPath(
+		TEXT("/Game/Botanicus/Audio/Ambience/Plants/SW_PlantShadow.SW_PlantShadow")));
+	USoundBase* Sound = nullptr;
+	switch (Element)
+	{
+	case EBotanicusPlantElement::Water: Sound = Water.LoadSynchronous(); break;
+	case EBotanicusPlantElement::Fire: Sound = Fire.LoadSynchronous(); break;
+	case EBotanicusPlantElement::Shadow: Sound = Shadow.LoadSynchronous(); break;
+	default: break;
+	}
+
+	if (!Sound)
+	{
+		if (Voice)
+		{
+			Voice->DestroyComponent();
+		}
+		return nullptr;
+	}
+
+	if (!Voice)
+	{
+		Voice = NewObject<UAudioComponent>(&Owner);
+		Voice->bAutoActivate = false;
+		Voice->bStopWhenOwnerDestroyed = true;
+		Voice->bAllowSpatialization = true;
+
+		FSoundAttenuationSettings Attenuation;
+		Attenuation.bAttenuate = true;
+		Attenuation.bSpatialize = true;
+		Attenuation.DistanceAlgorithm = EAttenuationDistanceModel::NaturalSound;
+		Attenuation.FalloffMode = ENaturalSoundFalloffMode::Silent;
+		Attenuation.AttenuationShape = EAttenuationShape::Sphere;
+		Attenuation.AttenuationShapeExtents = FVector(70.0f, 0.0f, 0.0f);
+		Attenuation.FalloffDistance = 250.0f;
+		Attenuation.dBAttenuationAtMax = -60.0f;
+		Voice->AdjustAttenuation(Attenuation);
+		Voice->SetupAttachment(Flower);
+		Voice->RegisterComponent();
+	}
+	else if (Voice->GetAttachParent() != Flower)
+	{
+		Voice->AttachToComponent(Flower, FAttachmentTransformRules::KeepRelativeTransform);
+	}
+
+	const UStaticMesh* FlowerMesh = Flower->GetStaticMesh();
+	Voice->SetRelativeLocation(FlowerMesh ? FlowerMesh->GetBoundingBox().GetCenter() : FVector::ZeroVector);
+	if (Voice->Sound != Sound)
+	{
+		Voice->Stop();
+		Voice->SetSound(Sound);
+		Voice->FadeIn(0.12f);
+	}
+	return Voice;
+}
+
 void UBotanicusAudioWorldSubsystem::RefreshWaterLoops(ABotanicusAudioRelay* InRelay)
 {
 	if (!InRelay || GetWorld()->GetNetMode()==NM_DedicatedServer) return;

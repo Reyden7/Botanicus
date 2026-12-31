@@ -148,7 +148,7 @@ void UBotanicusJuiceWorldSubsystem::SetSoilWetness(UObject* Owner,UMaterialInsta
 }
 bool UBotanicusJuiceWorldSubsystem::IsTickable() const
 {
-	return Super::IsTickable() && GetWorld() && GetWorld()->GetNetMode()!=NM_DedicatedServer && (!Water.IsEmpty() || !Bursts.IsEmpty() || !WetnessTransitions.IsEmpty() || !PlacementHolograms.IsEmpty() || !PlacementAnimations.IsEmpty() || !PendingPlacements.IsEmpty() || !CheckoutBeams.IsEmpty() || !PickupAnimations.IsEmpty() || !PickupHandGates.IsEmpty() || !PickupHandMasks.IsEmpty());
+	return Super::IsTickable() && GetWorld() && GetWorld()->GetNetMode()!=NM_DedicatedServer && (!MaturePlantReplays.IsEmpty() || !Water.IsEmpty() || !Bursts.IsEmpty() || !WetnessTransitions.IsEmpty() || !PlacementHolograms.IsEmpty() || !PlacementAnimations.IsEmpty() || !PendingPlacements.IsEmpty() || !CheckoutBeams.IsEmpty() || !PickupAnimations.IsEmpty() || !PickupHandGates.IsEmpty() || !PickupHandMasks.IsEmpty());
 }
 void UBotanicusJuiceWorldSubsystem::Tick(float DeltaTime)
 {
@@ -156,6 +156,7 @@ void UBotanicusJuiceWorldSubsystem::Tick(float DeltaTime)
     UpdatePickupJuice();
 	UpdatePlacementJuice(DeltaTime);
 	UpdateWater(DeltaTime);const double Now=GetWorld()->GetTimeSeconds();
+	UpdateMaturePlantReplays(Now);
 	for(int32 I=Bursts.Num()-1;I>=0;--I) if(!Bursts[I].Surface.IsValid() || !Bursts[I].Source.IsValid() || Now>=Bursts[I].ExpireAt) {if(Bursts[I].Component) {Bursts[I].Component->DeactivateImmediate();Bursts[I].Component->DestroyComponent();}Bursts.RemoveAtSwap(I);}
 	for(auto It=WetnessTransitions.CreateIterator();It;++It)
 	{
@@ -198,6 +199,7 @@ void UBotanicusJuiceWorldSubsystem::Deinitialize()
 	NormalPlantCandidates.Reset();
 	ClearIcePlants();
 	IcePlantCandidates.Reset();
+	MaturePlantReplays.Reset();
 	Water.Reset();Bursts.Reset();WetnessTransitions.Reset();Super::Deinitialize();
 }
 
@@ -228,6 +230,7 @@ void UBotanicusJuiceWorldSubsystem::HarvestSucceeded(AActor* Pot,UStaticMeshComp
 void UBotanicusJuiceWorldSubsystem::DeadPlantDiscarded(AActor* Pot, const FVector& Position)
 {
 	if (!IsValid(Pot) || !Pot->HasAuthority()) return;
+	UBotanicusAudioWorldSubsystem::Emit(Pot, TEXT("DeadPlantDiscard"), Position);
 	if (auto* Juice = Pot->GetWorld()->GetSubsystem<UBotanicusJuiceWorldSubsystem>())
 	{
 		if (auto* Events = Juice->GetRelay()) Events->Lifecycle(Pot, DeadPlantDiscardEvent, Position);

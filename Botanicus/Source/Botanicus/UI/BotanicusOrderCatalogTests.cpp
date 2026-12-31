@@ -76,6 +76,8 @@ bool FBotanicusOrderCatalogTest::RunTest(const FString& Parameters)
 	CheckSection(TEXT("PreparationPlanter4"), TEXT("PreparationPots"));
 	CheckSection(TEXT("PottingSoil"), TEXT("Soil"));
 	CheckSection(TEXT("StorageShelfWallLarge"), TEXT("PreparationFurniture"));
+	CheckSection(TEXT("IllegalPreparationTable"), TEXT("Packaging"));
+	CheckSection(TEXT("IllegalPlantPouchEmpty"), TEXT("Packaging"));
 	CheckSection(TEXT("SalePotSquare"), TEXT("SalesPots"));
 	CheckSection(TEXT("SalesShelfS4"), TEXT("SalesFurniture"));
 	CheckSection(TEXT("SelfCheckout"), TEXT("Automation"));
@@ -224,7 +226,7 @@ bool FBotanicusOrderCatalogTest::RunTest(const FString& Parameters)
 	const int32 PreviousFunds = Controller->GetAvailableFunds();
 	PressSearchKey(EKeys::Enter);
 	TestEqual(TEXT("Search navigation switches tab"), Widget->ActiveTab, EBotanicusCommandPanelTab::Preparation);
-	TestEqual(TEXT("Three preparation sections"), Widget->VisibleSections.Num(), 3);
+	TestEqual(TEXT("Four preparation sections"), Widget->VisibleSections.Num(), 4);
 	TestTrue(TEXT("Search navigation expands Terreau"), Widget->ExpandedSections.Contains(TEXT("Soil")));
 	TestEqual(TEXT("Selection alone does not charge funds"), Controller->GetAvailableFunds(), PreviousFunds);
 	TestTrue(TEXT("Selection alone does not create an order"), Controller->GetPendingOrders().IsEmpty());

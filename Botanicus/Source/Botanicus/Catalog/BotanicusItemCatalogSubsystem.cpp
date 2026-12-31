@@ -4,6 +4,7 @@
 #include "Growing/BotanicusPlantSubsystem.h"
 #include "Growing/BotanicusCarnivorePrototype.h"
 #include "IllegalTrade/BotanicusIllegalTradeSettings.h"
+#include "IllegalTrade/BotanicusIllegalPreparationTableActor.h"
 #include "Hunting/BotanicusHuntingRifle.h"
 #include "Hunting/BotanicusHuntingProgressionActors.h"
 #include "Progression/BotanicusVendorProgression.h"
@@ -1304,8 +1305,51 @@ void UBotanicusItemCatalogSubsystem::Initialize(
 	NoctifloreProduct.WorldScale = FVector(0.171756f);
 	NoctifloreProduct.MaximumStack = 20;
 	NoctifloreProduct.WeightClass = EBotanicusItemWeightClass::Hotbar;
-	NoctifloreProduct.SalePrice = 150;
+	NoctifloreProduct.SalePrice = 0;
 	NoctifloreProduct.bPurchasable = false;
+
+	FBotanicusItemDefinition& NoctiflorePouch = NativeFallbackItems.AddDefaulted_GetRef();
+	NoctiflorePouch.ItemKey = TEXT("IllegalPlantPouch_Noctiflore");
+	NoctiflorePouch.DisplayName = NSLOCTEXT("BotanicusCatalog", "NoctiflorePouch", "Pochon de Noctiflore");
+	NoctiflorePouch.Category = EBotanicusItemCategory::Supply;
+	NoctiflorePouch.Icon = TSoftObjectPtr<UTexture2D>(FSoftObjectPath(TEXT(
+		"/Game/Botanicus/Items/itemsMesh/plantes/Clandestine/Recolté/Capture_d_écran_2026-12-30_102519.Capture_d_écran_2026-12-30_102519")));
+	NoctiflorePouch.WorldMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT(
+		"/Game/Botanicus/Items/itemsMesh/plantes/Clandestine/Recolté/pochon.pochon")));
+	NoctiflorePouch.WorldScale = FVector(0.075f);
+	NoctiflorePouch.MaximumStack = 20;
+	NoctiflorePouch.bPurchasable = false;
+
+	FBotanicusItemDefinition& EmptyPouch = NativeFallbackItems.AddDefaulted_GetRef();
+	EmptyPouch.ItemKey = ABotanicusIllegalPreparationTableActor::EmptyPouchItemKey();
+	EmptyPouch.DisplayName = NSLOCTEXT("BotanicusCatalog", "EmptyPouch", "Pochon transparent vide");
+	EmptyPouch.Category = EBotanicusItemCategory::Supply;
+	EmptyPouch.CatalogTabs = static_cast<int32>(EBotanicusCatalogTab::Preparation);
+	EmptyPouch.WorldMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT(
+		"/Game/Botanicus/Items/itemsMesh/plantes/Clandestine/Recolté/pochonVide/pochonVide.pochonVide")));
+	EmptyPouch.WorldScale = FVector(0.075f);
+	EmptyPouch.MaximumStack = 20;
+	EmptyPouch.Price = 20;
+	EmptyPouch.DeliveryQuantity = 10;
+	EmptyPouch.DeliveryDelaySeconds = 3.0f;
+
+	FBotanicusItemDefinition& IllegalTable = NativeFallbackItems.AddDefaulted_GetRef();
+	IllegalTable.ItemKey = ABotanicusIllegalPreparationTableActor::TableItemKey();
+	IllegalTable.DisplayName = NSLOCTEXT("BotanicusCatalog", "IllegalTable", "Table de préparation clandestine");
+	IllegalTable.Category = EBotanicusItemCategory::Equipment;
+	IllegalTable.CatalogTabs = static_cast<int32>(EBotanicusCatalogTab::Preparation);
+	IllegalTable.WorldMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT(
+		"/Game/Botanicus/Items/furnituresMesh/Workbench/niv1/AtelierPrepa.AtelierPrepa")));
+	IllegalTable.WorldActorClass = TSoftClassPtr<AActor>(FSoftObjectPath(TEXT(
+		"/Game/Botanicus/blueprints/BP_IllegalPreparationTable.BP_IllegalPreparationTable_C")));
+	IllegalTable.WorldScale = FVector(0.55f);
+	IllegalTable.MaximumStack = 1;
+	IllegalTable.WeightClass = EBotanicusItemWeightClass::OnePlayerCarry;
+	IllegalTable.CarryMovementSpeedMultiplier = 0.7f;
+	IllegalTable.AllowedPlacementSurfaces = static_cast<int32>(EBotanicusPlacementSurface::Floor);
+	IllegalTable.Price = 240;
+	IllegalTable.DeliveryQuantity = 1;
+	IllegalTable.DeliveryDelaySeconds = 4.0f;
 
 	if (LoadedCatalog)
 	{

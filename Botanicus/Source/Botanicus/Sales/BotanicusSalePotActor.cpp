@@ -9,6 +9,7 @@
 #include "BotanicusCharacter.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Catalog/BotanicusItemCatalogSubsystem.h"
+#include "Components/AudioComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/ChildActorComponent.h"
 #include "Components/TextRenderComponent.h"
@@ -731,6 +732,8 @@ void ABotanicusSalePotActor::RefreshVisuals()
 		StemVisual->SetRelativeScale3D(FVector(
 			0.035f, 0.035f, StemHeight / 100.0f));
 	}
+	PlantAmbienceVoice = UBotanicusAudioWorldSubsystem::RefreshPlantAmbience(*this, PlantVisual,
+		IsReadyForSale() && !bCarnivore ? PlantDefinition : nullptr, PlantAmbienceVoice);
 	if (!StatusText)
 	{
 		return;
@@ -855,5 +858,6 @@ void ABotanicusSalePotActor::OnRep_SalePotState()
 void ABotanicusSalePotActor::BeginPlay()
 {
     Super::BeginPlay();
+    RefreshVisuals();
     if(auto* Context=GetWorld()->GetSubsystem<UBotanicusPlantContextSubsystem>())Context->RegisterPlant(this);
 }

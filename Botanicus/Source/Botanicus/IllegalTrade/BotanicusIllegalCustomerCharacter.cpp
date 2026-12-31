@@ -233,7 +233,7 @@ FBotanicusInteractionPrompt ABotanicusIllegalCustomerCharacter::GetInteractionPr
 	FBotanicusInteractionPrompt Prompt;
 	Prompt.TargetName = ProductName.IsEmpty()
 		? NSLOCTEXT("BotanicusIllegalTrade", "NightCustomer", "Client clandestin")
-		: FText::Format(NSLOCTEXT("BotanicusIllegalTrade", "NightCustomerOrder", "Client clandestin — {0} x{1}"), ProductName, FText::AsNumber(RequestedQuantity));
+		: FText::Format(NSLOCTEXT("BotanicusIllegalTrade", "NightCustomerOrder", "Client clandestin — {1} pochon(s) de {0}"), ProductName, FText::AsNumber(RequestedQuantity));
 	Prompt.ActionText = NSLOCTEXT("BotanicusIllegalTrade", "SellOrder", "Vendre la commande");
 	Prompt.bCanInteract = CanInteract_Implementation(Interactor);
 	return Prompt;
@@ -257,7 +257,8 @@ void ABotanicusIllegalCustomerCharacter::Interact_Implementation(AActor* Interac
 	ABotanicusCharacter* Character = Cast<ABotanicusCharacter>(Interactor);
 	UBotanicusQuickBarComponent* QuickBar = Character ? Character->GetQuickBarComponent() : nullptr;
 	ABotanicusGameState* State = GetWorld()->GetGameState<ABotanicusGameState>();
-	if (!State || ProductItemKey.IsNone() || RequestedQuantity <= 0)
+	const auto* Trade = GetDefault<UBotanicusIllegalTradeSettings>();
+	if (!State || !Trade->FindPlantByPackagedProduct(ProductItemKey) || RequestedQuantity <= 0)
 	{
 		return;
 	}
@@ -265,7 +266,7 @@ void ABotanicusIllegalCustomerCharacter::Interact_Implementation(AActor* Interac
 	{
 		if (APlayerController* PlayerController = Character ? Cast<APlayerController>(Character->GetController()) : nullptr)
 		{
-			PlayerController->ClientMessage(TEXT("Il vous manque des Noctiflores pour cette commande."));
+			PlayerController->ClientMessage(TEXT("Il vous manque des pochons préparés pour cette commande."));
 		}
 		return;
 	}

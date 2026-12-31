@@ -41,6 +41,7 @@
 #include "Preparation/BotanicusPreparationWorkbenchActor.h"
 #include "Preparation/BotanicusWorkSurfaceActor.h"
 #include "Preparation/BotanicusComputerActor.h"
+#include "IllegalTrade/BotanicusIllegalPreparationTableActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PrimitiveComponent.h"
@@ -1068,11 +1069,19 @@ void ABotanicusPlayerController::FlushPressedKeys()
 	StopParcelInspectionRotation();
 	CancelDeliveryNoteHold();
 	bDeliveryNoteConsumesE = false;
+	CancelIllegalPreparationHold();
 	Super::FlushPressedKeys();
 }
 
 bool ABotanicusPlayerController::InputKey(const FInputKeyEventArgs& Params)
 {
+	if (Params.Event == IE_Released &&
+		((Params.Key == EKeys::E && bHoldingIllegalPreparationPouch) ||
+		 (Params.Key == EKeys::LeftMouseButton && bHoldingIllegalPreparationCut)))
+	{
+		CancelIllegalPreparationHold();
+		return true;
+	}
 	if (ReleaseWellCrank(Params))
 		return true;
 	if (Params.Key == EKeys::LeftMouseButton && Params.Event == IE_Released && LocalSlingshotStartedAt >= 0.)
@@ -1446,7 +1455,8 @@ bool ABotanicusPlayerController::InputKey(const FInputKeyEventArgs& Params)
 	if (Params.Key == EKeys::E &&
 		Params.Event == IE_Pressed &&
 
-		(TryOpenNearbyWorkbenchUpgrade() ||
+		(TryUseIllegalPreparationTable() ||
+		 TryOpenNearbyWorkbenchUpgrade() ||
 		 TryUseNearbyComputer() ||
 		 TryPlacePlantOnNearbySalesDisplay() ||
 		 TryBeginDisplayedSalePotPickup() ||
@@ -1658,7 +1668,8 @@ bool ABotanicusPlayerController::InputKey(const FInputKeyEventArgs& Params)
 			}
 		}
 		if (Params.Event == IE_Pressed &&
-			(TryPlacePlantOnNearbySalesDisplay(true) ||
+			(TryUseIllegalPreparationTable(true) ||
+			 TryPlacePlantOnNearbySalesDisplay(true) ||
              TryStoreSelectedQuickBarItemOnAimedShelf() ||
 			 TryBreakNearbyBrokenFlowerPot() ||
 			 TryUseGardenTrowelForTransplant() ||
@@ -1823,6 +1834,7 @@ bool ABotanicusPlayerController::IsFurnitureActor(
 		ItemKey = Item->GetItemKey();
 	}
 	return ItemKey == TEXT("PreparationWorkbench") ||
+		ItemKey == ABotanicusIllegalPreparationTableActor::TableItemKey() ||
 		ItemKey == TEXT("CashRegister") ||
 		ItemKey == TEXT("SelfCheckout") ||
 		ItemKey == TEXT("SalesDisplay") ||
@@ -2062,7 +2074,7 @@ void ABotanicusPlayerController::RefreshInteractionTargetHighlight()
 			else if (IsValid(HitActor) &&
 				!HitActor->ActorHasTag(
 					TEXT("BotanicusPlacementPreview")) &&
-				!bIsFurniture &&
+				(!bIsFurniture || HitActor->IsA<ABotanicusIllegalPreparationTableActor>()) &&
 				HitActor->GetClass()->ImplementsInterface(
 					UBotanicusInteractable::StaticClass()))
 			{
@@ -2451,6 +2463,39 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 		InteractionTargetWidget->SetKeyboardPrompt(
 			NSLOCTEXT("Deliveroohrooh", "PickUpPaperAction", "pour ramasser la commande"),
 			NSLOCTEXT("Deliveroohrooh", "PaperName", "Commande Deliveroohrooh"));
+		return;
+	}
+	if (const auto* Table = Cast<ABotanicusIllegalPreparationTableActor>(TargetActor))
+	{
+		const auto Prompt = Table->GetInteractionPrompt_Implementation(GetPawn());
+		if (Prompt.bCanInteract)
+		{
+			OutlineTarget = TargetActor;
+		}
+		if (Table->IsFlowerFalling())
+		{
+			InteractionTargetWidget->SetContextStatus(NSLOCTEXT("BotanicusIllegalPreparation", "BranchFalling", "La branche tombe sur le plateau…"));
+			return;
+		}
+		using EStage = EBotanicusIllegalPreparationStage;
+		const EStage Stage = Table->GetPreparationState().Stage;
+		if (Stage == EStage::Bagging && !Table->GetCarrier())
+		{
+			InteractionTargetWidget->SetContextStatus(Prompt.ActionText);
+			return;
+		}
+		if (!Table->GetCarrier() && (Stage == EStage::Flower || Stage == EStage::Leaves))
+		{
+			InteractionTargetWidget->SetLeftMousePrompt(Prompt.ActionText, Prompt.TargetName, Stage == EStage::Flower);
+			if (Stage == EStage::Flower)
+			{
+				InteractionTargetWidget->SetHoldProgress(Table->GetCutProgress());
+			}
+		}
+		else
+		{
+			InteractionTargetWidget->SetKeyboardPrompt(Prompt.ActionText, Prompt.TargetName);
+		}
 		return;
 	}
 	if (Cast<ABotanicusComputerActor>(TargetActor))
@@ -4511,6 +4556,161 @@ bool ABotanicusPlayerController::TryHandleNearbyLargeEquipment()
 			TEXT("Cet objet ne peut pas etre porte."));
 	}
 	return true;
+}
+
+ABotanicusIllegalPreparationTableActor* ABotanicusPlayerController::GetAimedIllegalPreparationTable(bool bRequireSpot) const
+{
+	if (!GetPawn() || !GetWorld())
+	{
+		return nullptr;
+	}
+
+	FVector ViewLocation;
+	FRotator ViewRotation;
+	GetPlayerViewPoint(ViewLocation, ViewRotation);
+	const FVector ViewDirection = ViewRotation.Vector();
+	FHitResult Hit;
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BotanicusIllegalPreparation), false, GetPawn());
+	GetWorld()->LineTraceSingleByChannel(Hit, ViewLocation,
+		ViewLocation + ViewDirection * MaximumWorldInteractionDistance, ECC_Visibility, Params);
+
+	auto* Table = Cast<ABotanicusIllegalPreparationTableActor>(Hit.GetActor());
+	if (!IsValid(Table) || Table->GetCarrier() || Table->ActorHasTag(TEXT("BotanicusPlacementPreview")) ||
+		(bRequireSpot && !Table->IsActiveSpotAimedAt(ViewLocation, ViewDirection, MaximumWorldInteractionDistance)))
+	{
+		return nullptr;
+	}
+	return Table;
+}
+
+bool ABotanicusPlayerController::CanContinueIllegalPreparationCut(const ABotanicusIllegalPreparationTableActor* Table) const
+{
+	return !bServerFurnitureMoveModeActive && !AreRobotEmoteControlsLocked() && GetAimedIllegalPreparationTable(true) == Table;
+}
+
+bool ABotanicusPlayerController::IsHoldingIllegalPreparationCut(const ABotanicusIllegalPreparationTableActor* Table) const
+{
+	return bHoldingIllegalPreparationCut && LocalPreparationCutTable.Get() == Table;
+}
+
+bool ABotanicusPlayerController::TryUseIllegalPreparationTable(bool bPrimary)
+{
+	if (!IsLocalPlayerController() || bFurnitureMoveModeActive || AreRobotEmoteControlsLocked())
+	{
+		return false;
+	}
+
+	auto* Table = GetAimedIllegalPreparationTable(false);
+	if (!Table)
+	{
+		return false;
+	}
+
+	using EStage = EBotanicusIllegalPreparationStage;
+	const EStage Stage = Table->GetPreparationState().Stage;
+	if (Table->IsFlowerFalling() || Stage == EStage::Bagging || bPrimary != (Stage == EStage::Flower || Stage == EStage::Leaves))
+	{
+		return true;
+	}
+
+	if (GetAimedIllegalPreparationTable(true) != Table)
+	{
+		ClientMessage(NSLOCTEXT("BotanicusIllegalPreparation", "AimAtSpot", "Visez l’emplacement indiqué sur la table.").ToString());
+		return true;
+	}
+	if (Stage == EStage::Flower)
+	{
+		bHoldingIllegalPreparationCut = true;
+		LocalPreparationCutTable = Table;
+	}
+	if (Stage == EStage::Packed)
+	{
+		bHoldingIllegalPreparationPouch = true;
+		if (InteractionTargetWidget)
+		{
+			InteractionTargetWidget->BeginLocalHoldProgress(ABotanicusIllegalPreparationTableActor::PouchHoldSeconds);
+		}
+	}
+	ServerUseIllegalPreparationTable(Table, bPrimary);
+	return true;
+}
+
+void ABotanicusPlayerController::CancelIllegalPreparationHold()
+{
+	if (bHoldingIllegalPreparationCut)
+	{
+		bHoldingIllegalPreparationCut = false;
+		if (auto* LocalTable = LocalPreparationCutTable.Get())
+		{
+			LocalTable->StopLocalCutPresentation();
+		}
+		LocalPreparationCutTable.Reset();
+		ServerUseIllegalPreparationTable(nullptr, true);
+	}
+	if (bHoldingIllegalPreparationPouch)
+	{
+		bHoldingIllegalPreparationPouch = false;
+		if (InteractionTargetWidget)
+		{
+			InteractionTargetWidget->EndLocalHoldProgress();
+		}
+		ServerUseIllegalPreparationTable(nullptr, false);
+	}
+}
+
+void ABotanicusPlayerController::ServerUseIllegalPreparationTable_Implementation(
+	ABotanicusIllegalPreparationTableActor* Table, bool bPrimary)
+{
+	if (!Table)
+	{
+		if (bPrimary)
+		{
+			if (auto* CuttingTable = ServerPreparationCutTable.Get())
+			{
+				CuttingTable->CancelCutting(Cast<ABotanicusCharacter>(GetPawn()));
+			}
+			ServerPreparationCutTable.Reset();
+		}
+		else
+		{
+			GetWorldTimerManager().ClearTimer(IllegalPreparationPickupTimer);
+		}
+		return;
+	}
+	if (!CanContinueIllegalPreparationCut(Table))
+	{
+		return;
+	}
+
+	using EStage = EBotanicusIllegalPreparationStage;
+	const EStage Stage = Table->GetPreparationState().Stage;
+	if (bPrimary != (Stage == EStage::Flower || Stage == EStage::Leaves))
+	{
+		return;
+	}
+	if (Stage == EStage::Flower)
+	{
+		if (Table->BeginCutting(Cast<ABotanicusCharacter>(GetPawn())))
+		{
+			ServerPreparationCutTable = Table;
+		}
+		return;
+	}
+	if (Stage != EStage::Packed)
+	{
+		Table->AdvancePreparation(GetPawn(), Stage);
+		return;
+	}
+
+	const TWeakObjectPtr<ABotanicusIllegalPreparationTableActor> PendingTable(Table);
+	GetWorldTimerManager().SetTimer(IllegalPreparationPickupTimer, FTimerDelegate::CreateWeakLambda(this, [this, PendingTable]()
+	{
+		if (PendingTable.IsValid() && !bServerFurnitureMoveModeActive && !AreRobotEmoteControlsLocked() &&
+			GetAimedIllegalPreparationTable(true) == PendingTable.Get())
+		{
+			PendingTable->AdvancePreparation(GetPawn(), EStage::Packed);
+		}
+	}), ABotanicusIllegalPreparationTableActor::PouchHoldSeconds, false);
 }
 
 bool ABotanicusPlayerController::TryOpenNearbyWorkbenchUpgrade()

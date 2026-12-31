@@ -13,6 +13,7 @@
 #include "Hunting/BotanicusPigeon.h"
 #include "Sales/Checkout/BotanicusCheckoutTypes.h"
 #include "Sales/BotanicusSalesShelfTypes.h"
+#include "IllegalTrade/BotanicusIllegalPreparationTableActor.h"
 #include "BotanicusWorldSaveGame.generated.h"
 
 USTRUCT()
@@ -314,6 +315,9 @@ struct BOTANICUS_API FBotanicusSavedWorldItem
 
 	UPROPERTY()
 	int32 PreparationWorkbenchLevel = 1;
+
+	UPROPERTY()
+	FBotanicusIllegalPreparationState IllegalPreparation;
 
 	/** Climate furniture state introduced in save version 28. */
 	UPROPERTY()

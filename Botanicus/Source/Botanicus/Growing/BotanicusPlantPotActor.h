@@ -7,6 +7,7 @@
 #include "Growing/BotanicusPlantCatalog.h"
 #include "BotanicusPlantPotActor.generated.h"
 
+class UAudioComponent;
 class UBotanicusSoilPourComponent;
 class UStaticMeshComponent;
 class UMeshComponent;
@@ -185,6 +186,8 @@ protected:
 	bool TryUseCarnivoreFood(AActor* Interactor, int32 Slot);
 
 	bool UpdateCarnivoreVisual(int32 Slot, const FBotanicusPlantDefinition* Definition, float Growth, bool bLiving);
+	void RefreshPlantAmbience(int32 Slot, UStaticMeshComponent* Flower,
+		const FBotanicusPlantDefinition* LivingPlant);
 	int32 FindCarnivoreAimSlot(const UPrimitiveComponent* Component) const;
 	UFUNCTION(NetMulticast, Reliable)
 	void MulticastCarnivoreMeal(int32 Slot, FVector_NetQuantize10 From);
@@ -204,6 +207,9 @@ protected:
 
 private:
     friend class UBotanicusPlantContextSubsystem;
+	UPROPERTY(Transient)
+	TMap<int32, TObjectPtr<UAudioComponent>> PlantAmbienceVoices;
+
 	FName GetSelectedItemKey(AActor* Interactor) const;
 	const FBotanicusPlantDefinition* GetPlantDefinition() const;
 	float GetCareRating() const;

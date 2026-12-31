@@ -232,7 +232,7 @@ L’animation du robot couvre déplacements, portage, interactions et emotes.
 
 ## Caméra et post-traitement
 
-La caméra combine effets de gameplay, surbrillance et profondeur de champ des emotes.
+La caméra combine effets de gameplay, surbrillance et profondeur de champ des emotes. En première personne, la vue locale est ancrée à la capsule pour filtrer les mouvements de la tête animée. L’accroupissement garde une transition de hauteur.
 - **Sources** `BotanicusCameraManager.cpp`, `BotanicusCameraManagerEffects.cpp`, `BotanicusCharacterEmoteCamera.cpp`, `Visuals/BotanicusCartoonWorldSubsystem.cpp`.
 - **Symboles** `ABotanicusCameraManager::UpdateCamera`, `ApplyGameplayPostProcessEffects`, `PlayGameplayPostProcessEffect`, `ABotanicusCharacter::BuildEmoteDepthOfField`, `UBotanicusCartoonWorldSubsystem::ApplyToCamera`.
 - **Dépendances** Personnage, contrôleur, `UBotanicusLocalPlayer`, profil post-traitement et composant de surbrillance.
