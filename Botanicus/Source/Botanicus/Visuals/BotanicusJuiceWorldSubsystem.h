@@ -30,14 +30,57 @@ struct FBotanicusWaterJuice
 	GENERATED_BODY()
 
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Stream;
+	UPROPERTY() TObjectPtr<UNiagaraComponent> Bubbles;
 	UPROPERTY() TObjectPtr<ABotanicusWateringCanActor> RemoteCan;
 	bool bDesired=false;
 	double NextSplash=0;
 	double BucketReleaseAt = -1.;
 	FVector BucketLaunch = FVector::ZeroVector;
 	bool bBucketImpactPlayed = false;
-	bool bBucketMesh = false;
 };
+struct FBotanicusPotRunoffSite
+{
+	FVector Entry = FVector::ZeroVector;
+	FVector InnerLip = FVector::ZeroVector;
+	FVector OuterLip = FVector::ZeroVector;
+	FVector Outward = FVector::ZeroVector;
+	FVector Across = FVector::ZeroVector;
+	FVector Foot = FVector::ZeroVector;
+	FVector Normal = FVector::ZeroVector;
+	float HalfWidth = 0.f;
+	float EdgeShape = 1.f;
+};
+
+struct FBotanicusPotDrip
+{
+	int32 Site = 0;
+	double StartedAt = 0.;
+	float Flight = 0.f;
+	float StartAlong = 0.f;
+	float Radius = 0.f;
+};
+
+USTRUCT()
+struct FBotanicusPotRunoffVisual
+{
+	GENERATED_BODY()
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Cascade;
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Drips;
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Puddle;
+	UPROPERTY() TObjectPtr<UDecalComponent> WetMark;
+	TWeakObjectPtr<AActor> Pot;
+	TArray<FBotanicusPotRunoffSite> Sites;
+	TArray<FBotanicusPotDrip> Drops;
+	FVector Anchor = FVector::ZeroVector;
+	float RimRadius = 0.f;
+	float Volume = 0.f;
+	float Flow = 0.f;
+	double LastPour = -1000.;
+	double NextMeshUpdate = 0.;
+	double NextDrip = 0.;
+	int32 DripSite = 0;
+};
+
 USTRUCT()
 struct FBotanicusJuiceBurst
 {
@@ -165,6 +208,7 @@ class BOTANICUS_API UBotanicusJuiceWorldSubsystem : public UTickableWorldSubsyst
     friend class UBotanicusCashRegisterValidation;
 	GENERATED_BODY()
 public:
+	UBotanicusJuiceWorldSubsystem();
     void StartCheckoutScan(class ABotanicusCashRegisterActor* Register,const struct FBotanicusCheckoutScan& Scan);
     void StopCheckoutScan(const FGuid& Id);
     int32 GetCheckoutBeamCount() const {return CheckoutBeams.Num();}
@@ -197,6 +241,7 @@ public:
     UFUNCTION(BlueprintPure,Category="Botanicus|Placement|Diagnostics") int32 GetPlacementAnimationCount() const {return PlacementAnimations.Num();}
     UFUNCTION(BlueprintPure,Category="Botanicus|Placement|Diagnostics") int32 GetPlacementHologramCount() const {return PlacementHolograms.Num();}
     UFUNCTION(BlueprintPure,Category="Botanicus|Placement|Diagnostics") int32 GetPlacementCopyCount() const;
+    UFUNCTION(BlueprintPure,Category="Botanicus|Placement|Diagnostics") int32 GetGroundPlacementDustCount() const { return GroundPlacementDustCount; }
     UFUNCTION(BlueprintPure,Category="Botanicus|Placement|Diagnostics") int32 GetPlacementStartedCount() const {return PlacementsStarted;}
     UFUNCTION(BlueprintPure,Category="Botanicus|Placement|Diagnostics") int32 GetPlacementFinishedCount() const {return PlacementsFinished;}
     UFUNCTION(BlueprintPure,Category="Botanicus|Placement|Diagnostics") int32 GetPlacementCreatedComponents() const {return PlacementComponentsCreated;}
@@ -225,6 +270,9 @@ public:
 	static void SetSoilWetness(UObject* Owner,UMaterialInstanceDynamic* Material,float Wetness,float Exponent=.5f);
 	static FVector SoilSurface(AActor* Pot,const FVector& Hint);
 	void ReceivePlant(uint32 Sequence,AActor* Pot,const FVector& Position);
+	void ReceiveWateringSuccess(AActor* Pot, const FVector& Position);
+	void ReceivePotOverflow(AActor* Pot, const FBox& LocalBounds, const FVector2D& WaterCentre,
+		const FVector2D& WaterRadii, bool bSquare, float Excess);
 	UFUNCTION(BlueprintPure,Category="Botanicus|Juice|Diagnostics") int32 GetPlantBurstCount() const {return PlantBursts;}
 	UFUNCTION(BlueprintPure,Category="Botanicus|Juice|Diagnostics") int32 GetWaterStartCount() const {return WaterStarts;}
 	UFUNCTION(BlueprintPure,Category="Botanicus|Juice|Diagnostics") int32 GetWaterComponentCount() const {return Water.Num();}
@@ -266,6 +314,8 @@ private:
     TArray<FBotanicusPendingPlacement> PendingPlacements;
     uint32 LastPlacementSequence=0;
     int32 PlacementsStarted=0,PlacementsFinished=0,PlacementComponentsCreated=0,PlacementComponentsDestroyed=0;
+    int32 GroundPlacementDustCount = 0;
+    void PlayGroundPlacementDust(AActor* Item);
     void UpdateNoctiflores();
     void ClearNoctifloreSpores();
     UPROPERTY(Transient) TObjectPtr<UBotanicusPlantMotionCatalog> NoctifloreCatalog;
@@ -321,7 +371,7 @@ private:
 	TSet<TWeakObjectPtr<UStaticMeshComponent>> FirePlantCandidates;
     void UpdateMotionParameters();
 	void ReconcileWater();
-	UProceduralMeshComponent* CreateWaterMesh(bool bBucket);
+	UProceduralMeshComponent* CreateBucketWaterMesh();
 	void UpdateBucketWater(FBotanicusWaterJuice& Visual, ABotanicusCharacter& Character, ABotanicusWateringCanActor* Can);
 	UPROPERTY(Transient) TObjectPtr<UBotanicusPlantMotionCatalog> MotionCatalog;
 	FVector CachedMotionParameters=FVector(-1,-1,-1);
@@ -329,13 +379,19 @@ private:
 	int32 LifecycleBursts=0;
 	uint8 LastLifecycleEvent=0;
 	void UpdateWater(float DeltaTime);
+	void UpdatePotRunoff(double Now);
 	void SpawnBurst(AActor* Surface,const FVector& Position,const FLinearColor& Tint,int32 Count,float Size,float Lifetime,float Speed,AActor* Source=nullptr);
 	UNiagaraComponent* CreateEffect(UNiagaraSystem* System);
 	ABotanicusJuiceRelay* GetRelay();
 	FVector ListenerPosition() const;
+	UPROPERTY(Transient) TObjectPtr<UNiagaraSystem> WaterSystem;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> WaterStreamMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> WateringCanFlowMaterial;
 	UPROPERTY(Transient) TObjectPtr<UNiagaraSystem> BurstSystem;
+	UPROPERTY() TObjectPtr<UMaterialInterface> WetFloorMaterial;
+	UPROPERTY() TObjectPtr<UMaterialInterface> PotRunoffMaterial;
+	UPROPERTY(Transient) TArray<FBotanicusPotRunoffVisual> PotRunoff;
+	UPROPERTY(Transient) TObjectPtr<UNiagaraSystem> GroundPlacementDustSystem;
 	UPROPERTY(Transient) TObjectPtr<UNiagaraSystem> DeadPlantAshSystem;
 	UPROPERTY(Transient) TMap<TWeakObjectPtr<AActor>,FBotanicusWaterJuice> Water;
 	UPROPERTY(Transient) TArray<FBotanicusJuiceBurst> Bursts;

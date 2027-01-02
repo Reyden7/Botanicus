@@ -28,7 +28,7 @@ La barre rapide stocke et équipe les objets avec leur état par slot.
 
 ## Placement et transport d’objets
 
-Le placement combine aperçu local, supports compatibles et portage coopératif. `ResolvePotStackPlacement` emboîte les pots vides d’un même modèle. Les liens de la pile sont restaurés avec les objets du monde.
+Le placement combine aperçu local, supports compatibles et portage coopératif. Au contact avec le sol, une pose confirmée déclenche un nuage de poussière dimensionné selon l’objet. `ResolvePotStackPlacement` emboîte les pots vides d’un même modèle. Les liens de la pile sont restaurés avec les objets du monde.
 - **Sources** `BotanicusPlayerControllerFurniturePlacement.cpp`, `Delivery/BotanicusPlaceableItemActor.cpp`, `Delivery/BotanicusLargeEquipmentActor.cpp`, `Building/BotanicusPlacementSurfaceComponent.cpp`.
 - **Symboles** `ABotanicusPlayerController::BeginWorldItemMove`, `ResolveFurniturePlacement`, `ABotanicusPlaceableItemActor::ConfigureAsLocalPreview`, `ABotanicusLargeEquipmentActor::BeginCooperativeHold`, `ConfirmPlacement`, `UBotanicusPlacementSurfaceComponent::GetSupportedItems`.
 - **Dépendances** Catalogue d’objets, slots de rangement, plans de travail, volume de placement et personnage porteur.

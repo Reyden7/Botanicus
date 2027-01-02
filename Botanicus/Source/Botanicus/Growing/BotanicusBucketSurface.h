@@ -1,12 +1,15 @@
 #pragma once
 
+#include "CoreMinimal.h"
+
 class UMaterialInterface;
 class UProceduralMeshComponent;
-class UStaticMeshComponent;
+class USceneComponent;
 
 namespace BotanicusBucketSurface
 {
     UMaterialInterface* LoadMaterial();
-    UProceduralMeshComponent* Create(UStaticMeshComponent& Bucket, UMaterialInterface& Material);
+    UProceduralMeshComponent* Create(USceneComponent& Parent, UMaterialInterface& Material,
+        FName Name = TEXT("BucketWaterSurface"), bool bSquare = false);
     void SetFill(UProceduralMeshComponent& Surface, float Fill);
 }

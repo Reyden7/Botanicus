@@ -10,6 +10,8 @@
 #include "BotanicusPlayerController.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/ChildActorComponent.h"
+#include "Components/DecalComponent.h"
+#include "Growing/BotanicusBucketSurface.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
@@ -29,6 +31,15 @@
 #include "Curves/CurveFloat.h"
 #include "Materials/MaterialInterface.h"
 #include "Visuals/BotanicusNoctifloreSettings.h"
+#include "UObject/ConstructorHelpers.h"
+
+UBotanicusJuiceWorldSubsystem::UBotanicusJuiceWorldSubsystem()
+{
+	static ConstructorHelpers::FObjectFinderOptional<UMaterialInterface> WetFloor(
+		TEXT("/Game/Botanicus/Materials/Effects/M_BotanicusWetFloor.M_BotanicusWetFloor"));
+	WetFloorMaterial = WetFloor.Get();
+	PotRunoffMaterial = BotanicusBucketSurface::LoadMaterial();
+}
 
 bool UBotanicusJuiceWorldSubsystem::DoesSupportWorldType(EWorldType::Type Type) const
 {
@@ -75,6 +86,7 @@ void UBotanicusJuiceWorldSubsystem::OnWorldBeginPlay(UWorld& World)
 	PlantEffectSphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	UpdateNoctiflores(); // Apply disabled/custom settings before the first rendered frame.
 	UpdateMotionParameters();
+	WaterSystem = Settings->WaterSystem.LoadSynchronous();
 	WaterStreamMaterial=Settings->WaterStreamMaterial.LoadSynchronous();BurstSystem=Settings->BurstSystem.LoadSynchronous();
 	WateringCanFlowMaterial = Settings->WateringCanFlowMaterial.LoadSynchronous();
 	World.GetTimerManager().SetTimer(ReconcileTimer,this,&UBotanicusJuiceWorldSubsystem::ReconcileWater,.1f,true);
@@ -123,6 +135,22 @@ void UBotanicusJuiceWorldSubsystem::ReceivePlant(uint32 Sequence,AActor* Pot,con
 	SpawnBurst(Pot,Position+FVector(0,0,1.5f),S->SoilTint,FMath::Clamp(FMath::RoundToInt(S->PlantingCount*S->PlantingIntensity),1,24),2.1f*S->PlantingIntensity,S->PlantingLifetime,60.f);
 	++PlantBursts;
 }
+void UBotanicusJuiceWorldSubsystem::ReceiveWateringSuccess(AActor* Pot, const FVector& Position)
+{
+	const auto* Settings = GetDefault<UBotanicusJuiceSettings>();
+	if (!Settings->bEnabled ||
+		FVector::DistSquared(ListenerPosition(), Position) > FMath::Square(Settings->PlantingDisplayDistance))
+		return;
+
+	constexpr int32 Clusters = 4;
+	for (int32 Index = 0; Index < Clusters; ++Index)
+	{
+		const double Angle = (Index + 0.5) * 2. * UE_DOUBLE_PI / Clusters;
+		const FVector Offset(9. * FMath::Cos(Angle), 9. * FMath::Sin(Angle), 5.);
+		SpawnBurst(Pot, Position + Offset, FLinearColor(0.25f, 0.95f, 0.12f), 4, 1.5f, 0.72f, 75.f);
+	}
+}
+
 void UBotanicusJuiceWorldSubsystem::SpawnBurst(AActor* Surface,const FVector& Position,const FLinearColor& Tint,int32 Count,float Size,float Lifetime,float Speed,AActor* Source)
 {
 	if(!IsValid(Surface) || Bursts.Num()>=GetDefault<UBotanicusJuiceSettings>()->MaximumBurstComponents) return;
@@ -148,7 +176,7 @@ void UBotanicusJuiceWorldSubsystem::SetSoilWetness(UObject* Owner,UMaterialInsta
 }
 bool UBotanicusJuiceWorldSubsystem::IsTickable() const
 {
-	return Super::IsTickable() && GetWorld() && GetWorld()->GetNetMode()!=NM_DedicatedServer && (!MaturePlantReplays.IsEmpty() || !Water.IsEmpty() || !Bursts.IsEmpty() || !WetnessTransitions.IsEmpty() || !PlacementHolograms.IsEmpty() || !PlacementAnimations.IsEmpty() || !PendingPlacements.IsEmpty() || !CheckoutBeams.IsEmpty() || !PickupAnimations.IsEmpty() || !PickupHandGates.IsEmpty() || !PickupHandMasks.IsEmpty());
+	return Super::IsTickable() && GetWorld() && GetWorld()->GetNetMode()!=NM_DedicatedServer && (!MaturePlantReplays.IsEmpty() || !Water.IsEmpty() || !PotRunoff.IsEmpty() || !Bursts.IsEmpty() || !WetnessTransitions.IsEmpty() || !PlacementHolograms.IsEmpty() || !PlacementAnimations.IsEmpty() || !PendingPlacements.IsEmpty() || !CheckoutBeams.IsEmpty() || !PickupAnimations.IsEmpty() || !PickupHandGates.IsEmpty() || !PickupHandMasks.IsEmpty());
 }
 void UBotanicusJuiceWorldSubsystem::Tick(float DeltaTime)
 {
@@ -156,6 +184,7 @@ void UBotanicusJuiceWorldSubsystem::Tick(float DeltaTime)
     UpdatePickupJuice();
 	UpdatePlacementJuice(DeltaTime);
 	UpdateWater(DeltaTime);const double Now=GetWorld()->GetTimeSeconds();
+	UpdatePotRunoff(Now);
 	UpdateMaturePlantReplays(Now);
 	for(int32 I=Bursts.Num()-1;I>=0;--I) if(!Bursts[I].Surface.IsValid() || !Bursts[I].Source.IsValid() || Now>=Bursts[I].ExpireAt) {if(Bursts[I].Component) {Bursts[I].Component->DeactivateImmediate();Bursts[I].Component->DestroyComponent();}Bursts.RemoveAtSwap(I);}
 	for(auto It=WetnessTransitions.CreateIterator();It;++It)
@@ -168,7 +197,15 @@ void UBotanicusJuiceWorldSubsystem::Tick(float DeltaTime)
 }
 int32 UBotanicusJuiceWorldSubsystem::GetActiveWaterCount() const
 {
-	int32 Count=0;for(const auto& Pair:Water) if(Pair.Value.bDesired && Pair.Value.Stream && Pair.Value.Stream->IsVisible()) ++Count;return Count;
+	int32 Count = 0;
+	for (const auto& Pair : Water)
+	{
+		const auto& Visual = Pair.Value;
+		if (Visual.bDesired && ((Visual.Stream && Visual.Stream->IsVisible()) ||
+			(Visual.Bubbles && Visual.Bubbles->IsActive())))
+			++Count;
+	}
+	return Count;
 }
 int32 UBotanicusJuiceWorldSubsystem::GetParticleCount() const
 {
@@ -186,7 +223,20 @@ void UBotanicusJuiceWorldSubsystem::Deinitialize()
     ClearPickupJuice();
 	ClearPlacementJuice();
 	GetWorld()->GetTimerManager().ClearTimer(ReconcileTimer);
-	for(auto& Pair:Water) {if(Pair.Value.Stream) Pair.Value.Stream->DestroyComponent();if(IsValid(Pair.Value.RemoteCan)) Pair.Value.RemoteCan->Destroy();}
+	for (auto& Pair : Water)
+	{
+		if (Pair.Value.Stream) Pair.Value.Stream->DestroyComponent();
+		if (Pair.Value.Bubbles) Pair.Value.Bubbles->DestroyComponent();
+		if (IsValid(Pair.Value.RemoteCan)) Pair.Value.RemoteCan->Destroy();
+	}
+	for (auto& Runoff : PotRunoff)
+	{
+		Runoff.Cascade->DestroyComponent();
+		if (Runoff.Drips)
+			Runoff.Drips->DestroyComponent();
+		Runoff.Puddle->DestroyComponent();
+	}
+	PotRunoff.Reset();
 	for(auto& Burst:Bursts) if(Burst.Component) {Burst.Component->DeactivateImmediate();Burst.Component->DestroyComponent();}
 	ClearNoctifloreSpores();NoctifloreCandidates.Reset();
 	ClearShadowPlants();

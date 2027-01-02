@@ -1664,7 +1664,7 @@ bool ABotanicusPlayerController::InputKey(const FInputKeyEventArgs& Params)
 			{
 				if(Context->TryWhip())return true;
 				if(Context->GetPreparedTarget(EBotanicusMultiToolMode::Cutter) && TryBeginNearbyParcelCut())return true;
-				if(Context->GetPreparedTarget(EBotanicusMultiToolMode::Shovel) && TryBeginNearbyPlantPotAction())return true;
+				if(Context->GetPreparedPlantTarget() && TryBeginNearbyPlantPotAction())return true;
 			}
 		}
 		if (Params.Event == IE_Pressed &&
@@ -2736,7 +2736,7 @@ void ABotanicusPlayerController::RefreshInteractionTargetName(
 			{
 				OutlineTarget = TargetActor;
 				InteractionTargetWidget->SetLeftMousePrompt(
-					NSLOCTEXT("BotanicusInteraction", "DiscardDeadPlant", "Dépoter et jeter"),
+					NSLOCTEXT("BotanicusInteraction", "DiscardDeadPlant", "Couper et jeter"),
 					NSLOCTEXT("BotanicusInteraction", "DeadPlant", "Plante morte"), false);
 			}
 			else
@@ -6143,6 +6143,19 @@ void ABotanicusPlayerController::UpdateEquippedQuickBarItemTransform(const FMini
 		return;
 	}
 
+	if (auto* Tool = Cast<ABotanicusMultiToolActor>(LocalEquippedQuickBarItem))
+	{
+		if (PlayerCharacter && PlayerCharacter->IsEmoteCameraInUse())
+		{
+			Tool->SetActorHiddenInGame(true);
+			return;
+		}
+		const TOptional<FTransform> TapeContact = IsMultiToolCutInProgress()
+			? LocalActiveParcelCut->GetTapeCutPresentation(*this) : TOptional<FTransform>();
+		if (Tool->PresentInView(View, TapeContact, GetWorld()->GetDeltaSeconds()))
+			return;
+	}
+
 	const FRotator& ViewRotation = View.Rotation;
 	const FVector ViewForward = ViewRotation.Vector();
 	const FVector ViewRight =
@@ -6468,7 +6481,7 @@ void ABotanicusPlayerController::UpdateWateringCanSpray(float DeltaTime)
 	if (!WateringCan || !QuickBar || !bWateringCanSprayHeld ||
 		QuickBar->GetSelectedSlot().ItemKey != TEXT("WateringCan") ||
 		QuickBar->GetSelectedWateringCanWaterLevel() <= KINDA_SMALL_NUMBER ||
-		FBotanicusWateringCanFlow::GetStrength(BotanicusCharacter->GetBaseAimRotation().Vector()) <= .005f)
+		FBotanicusWateringCanFlow::GetStrength(*WateringCan, BotanicusCharacter->GetBaseAimRotation()) <= .005f)
 	{
 		return;
 	}
@@ -8587,16 +8600,24 @@ bool ABotanicusPlayerController::TryBeginNearbyPlantPotAction()
 
 	if(auto* C=Cast<ABotanicusCharacter>(GetPawn());C && C->GetQuickBarComponent()->GetSelectedSlot().ItemKey==UBotanicusMultiToolComponent::ItemKey())
 	{
-		auto* Tool=C->FindComponentByClass<UBotanicusMultiToolComponent>();
-		auto* Pot=Tool?Cast<ABotanicusPlantPotActor>(Tool->GetPreparedTarget(EBotanicusMultiToolMode::Shovel)):nullptr;
-        if (!Pot)
-        {
-            auto* Planter=Tool?Cast<ABotanicusIllegalPlanterActor>(Tool->GetPreparedTarget(EBotanicusMultiToolMode::Shovel)):nullptr;
-            if (!Planter) return false;
-            LocalActivePlantPot=nullptr;LocalActiveIllegalPlanter=Planter;PlantPotActionHoldElapsed=0;bPlantPotActionHeld=true;
-            ServerBeginIllegalPlanterAction(Planter);return true;
-        }
-		LocalActivePlantPot=Pot;LocalActiveIllegalPlanter=nullptr;PlantPotActionHoldElapsed=0;bPlantPotActionHeld=true;ServerBeginPlantPotAction(Pot);return true;
+		const auto* Context = C->FindComponentByClass<UBotanicusMultiToolComponent>();
+		AActor* PlantTarget = Context ? Context->GetPreparedPlantTarget() : nullptr;
+		auto* Pot = Cast<ABotanicusPlantPotActor>(PlantTarget);
+		auto* Planter = Cast<ABotanicusIllegalPlanterActor>(PlantTarget);
+		if (!Pot && !Planter)
+			return false;
+
+		LocalActivePlantPot = Pot;
+		LocalActiveIllegalPlanter = Planter;
+		PlantPotActionHoldElapsed = 0.f;
+		bPlantPotActionHeld = true;
+		if (auto* Tool = Cast<ABotanicusMultiToolActor>(LocalEquippedQuickBarItem))
+			Tool->PlayPlantUse(Context->GetMode());
+		if (Pot)
+			ServerBeginPlantPotAction(Pot);
+		else
+			ServerBeginIllegalPlanterAction(Planter);
+		return true;
 	}
 	ABotanicusPlantPotActor* NearestPot = nullptr;
 	ABotanicusIllegalPlanterActor* NearestIllegalPlanter = nullptr;

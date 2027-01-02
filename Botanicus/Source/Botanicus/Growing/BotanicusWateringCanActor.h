@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Curves/CurveFloat.h"
 #include "Delivery/BotanicusPlaceableItemActor.h"
 #include "BotanicusWateringCanActor.generated.h"
 
@@ -40,6 +41,21 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Arrosage|Jet",
 		meta=(DisplayName="Portée maximale du jet incliné", ClampMin="0.1", Units="m"))
 	float WateringCanMaxReachMeters = 1.5f;
+
+	/** X en degrés de visée (positif vers le sol). Y de 0 à 1 règle le débit d'eau réel. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Arrosage|Inclinaison",
+		meta=(DisplayName="Débit selon l’inclinaison"))
+	FRuntimeFloatCurve WaterFlowByTilt;
+
+	/** X en degrés de visée (positif vers le sol). Y de 0 (filet) à 1 (projection maximale). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Arrosage|Inclinaison",
+		meta=(DisplayName="Projection selon l’inclinaison"))
+	FRuntimeFloatCurve WaterProjectionByTilt;
+
+	/** X en degrés de visée (positif vers le sol). Y multiplie le nombre de bulles. Vide, la densité suit le débit réel. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Arrosage|Inclinaison",
+		meta=(DisplayName="Densité des bulles selon l’inclinaison"))
+	FRuntimeFloatCurve BubbleDensityByTilt;
 
 	bool IsBucket() const { return GetItemKey() == TEXT("WaterBucket"); }
 	FBotanicusHeldItemPose PresentCarriedBucket(const ABotanicusCharacter& Character, USceneComponent& Mount);

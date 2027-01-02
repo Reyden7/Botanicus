@@ -848,6 +848,38 @@ void ABotanicusDeliveryParcelActor::EndPlay(const EEndPlayReason::Type Reason)
 	Super::EndPlay(Reason);
 }
 
+bool ABotanicusDeliveryParcelActor::TraceCuttingArea(const APlayerController& Controller, FHitResult& Hit) const
+{
+	FVector TraceStart;
+	FVector TraceDirection;
+	int32 Width = 0;
+	int32 Height = 0;
+	Controller.GetViewportSize(Width, Height);
+	if (Width <= 0 || Height <= 0 ||
+		!Controller.DeprojectScreenPositionToWorld(Width * .5f, Height * .5f, TraceStart, TraceDirection))
+	{
+		FRotator ViewRotation;
+		Controller.GetPlayerViewPoint(TraceStart, ViewRotation);
+		TraceDirection = ViewRotation.Vector();
+	}
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BotanicusParcelCut), false, Controller.GetPawn());
+	return GetWorld()->LineTraceSingleByChannel(Hit, TraceStart,
+		TraceStart + TraceDirection.GetSafeNormal() * 700.f, ECC_Visibility, Params) && IsCuttingAreaHit(Hit);
+}
+
+TOptional<FTransform> ABotanicusDeliveryParcelActor::GetTapeCutPresentation(const APlayerController& Controller) const
+{
+	FHitResult Hit;
+	if (!TraceCuttingArea(Controller, Hit))
+		return {};
+
+	const float TapeHalfLength = ParcelHalfExtent.X * .92f;
+	const FTransform Frame = GetActorTransform();
+	const double Along = FMath::Clamp(Frame.InverseTransformPosition(Hit.ImpactPoint).X,
+		-static_cast<double>(TapeHalfLength), static_cast<double>(TapeHalfLength));
+	return FTransform(Frame.GetRotation(), Frame.TransformPosition(FVector(Along, 0, ParcelHalfExtent.Z + TapeSurfaceOffset)));
+}
+
 void ABotanicusDeliveryParcelActor::UpdateCutterTrace()
 {
 	ABotanicusCharacter* Character = ActiveCutter.Get();
@@ -869,54 +901,16 @@ void ABotanicusDeliveryParcelActor::UpdateCutterTrace()
 		return;
 	}
 
-	FVector TraceStart;
-	FVector TraceDirection;
-	int32 ViewportWidth = 0;
-	int32 ViewportHeight = 0;
-	Controller->GetViewportSize(ViewportWidth, ViewportHeight);
-	const bool bHasExactCrosshairRay =
-		ViewportWidth > 0 &&
-		ViewportHeight > 0 &&
-		Controller->DeprojectScreenPositionToWorld(
-			ViewportWidth * 0.5f,
-			ViewportHeight * 0.5f,
-			TraceStart,
-			TraceDirection);
-	if (!bHasExactCrosshairRay)
-	{
-		FRotator ViewRotation;
-		Controller->GetPlayerViewPoint(TraceStart, ViewRotation);
-		TraceDirection = ViewRotation.Vector();
-	}
-	TraceDirection.Normalize();
-	FCollisionQueryParams QueryParams(
-		SCENE_QUERY_STAT(BotanicusParcelCut),
-		false,
-		Character);
 	FHitResult Hit;
-	if (!GetWorld()->LineTraceSingleByChannel(
-			Hit,
-			TraceStart,
-			TraceStart + TraceDirection * 700.0f,
-			ECC_Visibility,
-			QueryParams) ||
-		Hit.GetActor() != this)
+	if (!TraceCuttingArea(*Controller, Hit))
 	{
 		SetCutContact(nullptr);
 		bHasLastCutSample = false;
 		return;
 	}
 
-	const FVector LocalHit =
-		GetActorTransform().InverseTransformPosition(Hit.ImpactPoint);
+	const FVector LocalHit = GetActorTransform().InverseTransformPosition(Hit.ImpactPoint);
 	const float TapeHalfLength = ParcelHalfExtent.X * 0.92f;
-	if (!IsCuttingAreaHit(Hit))
-	{
-		SetCutContact(nullptr);
-		bHasLastCutSample = false;
-		return;
-	}
-
 	SetCutContact(Character, Hit.ImpactPoint);
 	const float Normalized =
 		FMath::Clamp(
@@ -1099,7 +1093,6 @@ void ABotanicusDeliveryParcelActor::RefreshParcelAppearance(bool bPlayOpeningAni
 	// The engine cube is 100 cm high. A Z scale of 0.001 produces a
 	// 1 mm adhesive strip: visible from above but virtually flat in profile.
 	constexpr float TapeThicknessScale = 0.001f;
-	constexpr float TapeSurfaceOffset = 0.055f;
 	for (int32 SegmentIndex = 0;
 		 SegmentIndex < TapeSegments.Num();
 		 ++SegmentIndex)

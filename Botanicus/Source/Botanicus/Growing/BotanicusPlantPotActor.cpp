@@ -6,6 +6,8 @@
 #include "Visuals/BotanicusSoilPourComponent.h"
 #include "Tools/BotanicusMultiToolComponent.h"
 #include "Growing/BotanicusAutomaticWatering.h"
+#include "Growing/BotanicusBucketSurface.h"
+#include "Sound/SoundWave.h"
 #include "Gardening/BotanicusGardeningSubsystem.h"
 #include "UI/BotanicusPlantContextSubsystem.h"
 #include "Visuals/BotanicusJuiceWorldSubsystem.h"
@@ -115,6 +117,10 @@ void AddEnvironmentConditionDiagnostic(
 
 ABotanicusPlantPotActor::ABotanicusPlantPotActor()
 {
+	PotWaterMaterial = BotanicusBucketSurface::LoadMaterial();
+	static ConstructorHelpers::FObjectFinderOptional<USoundWave> WateringSuccess(
+		TEXT("/Game/Botanicus/Audio/Sounds/SW_Mature.SW_Mature"));
+	PotWateringSuccessSound = WateringSuccess.Get();
 	// Plant pots are authored through BP_Item_PlantPot (and its variants).
 	// Preserve their Blueprint meshes and transforms instead of replacing the
 	// appearance with the native catalogue cylinder fallback.
@@ -716,6 +722,7 @@ void ABotanicusPlantPotActor::GetLifetimeReplicatedProps(
 	DOREPLIFETIME(ABotanicusPlantPotActor, PlantKey);
 	DOREPLIFETIME(ABotanicusPlantPotActor, PlantVisualSize);
 	DOREPLIFETIME(ABotanicusPlantPotActor, WaterLevel);
+	DOREPLIFETIME(ABotanicusPlantPotActor, PotWaterImpactTimes);
 	DOREPLIFETIME(ABotanicusPlantPotActor, GrowthProgress);
 	DOREPLIFETIME(ABotanicusPlantPotActor, CareScore);
 	DOREPLIFETIME(ABotanicusPlantPotActor, DiseaseState);
@@ -1365,43 +1372,11 @@ bool ABotanicusPlantPotActor::UpdatePrimaryUse(float DeltaSeconds)
 		return true;
 	}
 
-	if (WaterLevel >= 1.0f - KINDA_SMALL_NUMBER)
+	const float WaterUnits = FMath::Min(QuickBar->GetSelectedWateringCanWaterLevel(), .12f * DeltaSeconds);
+	if (Definition->WaterAddedPerUse > KINDA_SMALL_NUMBER && QuickBar->ConsumeSelectedWateringCanWater(WaterUnits))
 	{
-		SendInteractorMessage(
-			Character,
-			TEXT(
-				"La plante est suffisamment arrosee : eau 100%."));
-		EndPrimaryUse(Character);
-		return true;
-	}
-
-	const float RequestedWater =
-		FMath::Max(0.0f, Definition->WaterAddedPerUse) *
-			DeltaSeconds;
-	const float PreviousWaterLevel = WaterLevel;
-	WaterLevel = FMath::Clamp(
-		WaterLevel + RequestedWater,
-		0.0f,
-		1.0f);
-	const float WaterActuallyAdded =
-		WaterLevel - PreviousWaterLevel;
-	if (WaterActuallyAdded > KINDA_SMALL_NUMBER &&
-		RequestedWater > KINDA_SMALL_NUMBER)
-	{
-		if (QuickBar->ConsumeSelectedWateringCanWater(
-			0.12f * DeltaSeconds *
-				(WaterActuallyAdded / RequestedWater)))
-		{
-			UBotanicusAudioWorldSubsystem::WaterPulse(Character);
-		}
-	}
-	if (WaterLevel >= 1.0f - KINDA_SMALL_NUMBER)
-	{
-		SendInteractorMessage(
-			Character,
-			TEXT(
-				"La plante est suffisamment arrosee : eau 100%."));
-		EndPrimaryUse(Character);
+		ApplyWaterImpact(0, WaterUnits, false);
+		UBotanicusAudioWorldSubsystem::WaterPulse(Character);
 	}
 	return true;
 }
@@ -1413,11 +1388,12 @@ void ABotanicusPlantPotActor::ApplyWaterImpact(int32 Slot, float WaterUnits, boo
 		|| !IsPlantElementCompatible() || WaterUnits <= 0.f)
 		return;
 
-	const float Updated = FMath::Min(1.f, WaterLevel + WaterUnits * Definition->WaterAddedPerUse / .12f);
-	if (Updated <= WaterLevel)
+	const float PreviousWater = WaterLevel;
+	const float PouredWater = PreviousWater + WaterUnits * Definition->WaterAddedPerUse / .12f;
+	WaterLevel = FMath::Min(1.f, PouredWater);
+	RecordPotWatering(Slot, *Definition, PreviousWater, WaterLevel, FMath::Max(0.f, PouredWater - 1.f));
+	if (WaterLevel <= PreviousWater)
 		return;
-
-	WaterLevel = Updated;
 	if (bCountWatering)
 		++WateringCount;
 	RefreshVisuals();
@@ -2470,6 +2446,16 @@ void ABotanicusPlantPotActor::RefreshSoilVisual()
 			FillAlpha > KINDA_SMALL_NUMBER || bIsFilling,
 			GetConfiguredSquareSoilProfile(),
 			WaterLevel);
+		const FVector2D Extent = FMath::Lerp(
+			GetConfiguredSoilBottomRadii(), GetConfiguredSoilTopRadii(), FillAlpha);
+		const float Depth = ConfiguredVolumeHeight * FillAlpha;
+		const float SoilHeight = ConfiguredMaximumHeight - ConfiguredVolumeHeight + Depth;
+		const FBox Bounds = GetPotWaterBounds();
+		const float RimHeight = Bounds.Max.Z;
+		const FVector2D InsideRim = GetPotWaterRimRadii(Bounds, FillAlpha);
+		UpdatePotWaterSurface(0, FillAlpha > KINDA_SMALL_NUMBER ? WaterLevel : 0.f,
+			FVector(ConfiguredHorizontalOffset, SoilHeight), Extent, InsideRim,
+			FMath::Min3(2.4, Depth * 0.22, Extent.GetMin() * 0.10), RimHeight, GetConfiguredSquareSoilProfile());
 	}
 }
 
@@ -2505,7 +2491,10 @@ float ABotanicusPlantPotActor::ApplyAutomaticWater(int32 Slot,float Ratio,float 
     FBotanicusAutomaticWateringNeed N;if(!HasAuthority() || AvailableUnits<=0 || !GetAutomaticWateringNeed(Slot,Ratio,N))return 0;
     const float Added=FMath::Min(FMath::Max(0.f,N.Target-WaterLevel),AvailableUnits/N.UnitsPerMoisture);
     if(Added<=0)return 0;
-    WaterLevel=FMath::Min(N.Maximum,WaterLevel+Added);if(bFirstPulse)++WateringCount;
+    const float PreviousWater = WaterLevel;
+    WaterLevel = FMath::Min(N.Maximum, WaterLevel + Added);
+    RecordPotWatering(Slot, *GetPlantDefinition(), PreviousWater, WaterLevel);
+    if (bFirstPulse) ++WateringCount;
     RefreshVisuals();ForceNetUpdate();return Added*N.UnitsPerMoisture;
 }
 

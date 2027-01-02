@@ -395,8 +395,10 @@ void ABotanicusCharacter::Tick(float DeltaSeconds)
 	}
 
 	const bool bShowTransplantRobot = GetRobotHeldGrip() != nullptr;
+	const bool bMultiToolInView = !bShowTransplantRobot &&
+		QuickBarComponent->GetSelectedSlot().ItemKey == UBotanicusMultiToolComponent::ItemKey();
 	if (!SavedEmoteCameraVisibility.IsSet() && (bShowingLocalTransplantRobot != bShowTransplantRobot ||
-		GetMesh()->bOwnerNoSee != bShowingLocalTransplantRobot ||
+		GetMesh()->bOwnerNoSee != (bShowTransplantRobot || bMultiToolInView) ||
 		FirstPersonMesh->IsVisible() ||
 		FirstPersonCameraComponent->GetAttachParent() != GetCapsuleComponent() ||
 		!FirstPersonCameraComponent->bUsePawnControlRotation))
@@ -458,10 +460,12 @@ void ABotanicusCharacter::ConfigureTrueFirstPersonLocalView()
 	{
 		// A transplant is the local held item driven by the robot's skeletal grip.
 		const bool bShowTransplantRobot = GetRobotHeldGrip() != nullptr;
+		const bool bMultiToolInView = !bShowTransplantRobot &&
+			QuickBarComponent->GetSelectedSlot().ItemKey == UBotanicusMultiToolComponent::ItemKey();
+		const auto* DefaultRobot = GetClass()->GetDefaultObject<ABotanicusCharacter>()->GetRobotMesh();
+		RobotMesh->SetOwnerNoSee(bMultiToolInView || (!bShowTransplantRobot && DefaultRobot->bOwnerNoSee));
 		if (bShowingLocalTransplantRobot != bShowTransplantRobot)
 		{
-			const auto* DefaultRobot = GetClass()->GetDefaultObject<ABotanicusCharacter>()->GetRobotMesh();
-			RobotMesh->SetOwnerNoSee(!bShowTransplantRobot && DefaultRobot->bOwnerNoSee);
 			RobotMesh->SetVisibility(bShowTransplantRobot || DefaultRobot->IsVisible(), false);
 			RobotMesh->SetHiddenInGame(!bShowTransplantRobot && DefaultRobot->bHiddenInGame, false);
 			if (bShowTransplantRobot)
@@ -470,7 +474,7 @@ void ABotanicusCharacter::ConfigureTrueFirstPersonLocalView()
 				RobotMesh->UnHideBoneByName(TEXT("head"));
 			bShowingLocalTransplantRobot = bShowTransplantRobot;
 		}
-		GetMesh()->SetOwnerNoSee(bShowingLocalTransplantRobot);
+		GetMesh()->SetOwnerNoSee(bShowingLocalTransplantRobot || bMultiToolInView);
 	}
 	GetMesh()->HideBoneByName(TEXT("head"), PBO_None);
 	FirstPersonMesh->SetVisibility(false, false);

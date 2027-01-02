@@ -14,7 +14,7 @@ bool ABotanicusPlayerController::IsMultiToolContextBlocked() const
         bFurnitureMoveModeActive || bServerFurnitureMoveModeActive || bWateringCanSprayHeld || bWaterRefillActionHeld ||
         bTrowelTransplantActionHeld || bEquipmentCarryKeyHeld || bEquipmentCarryHoldActivated ||
         IsValid(LocalLargeEquipmentPlacement) || IsValid(LocalHeldHeavyEquipment) ||
-        (bPlantPotActionHeld && Mode!=EBotanicusMultiToolMode::Shovel) ||
+        (bPlantPotActionHeld && Mode!=EBotanicusMultiToolMode::Shovel && Mode!=EBotanicusMultiToolMode::Scissors) ||
         (bParcelCutActionHeld && Mode!=EBotanicusMultiToolMode::Cutter);
 }
 

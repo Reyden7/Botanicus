@@ -43,6 +43,7 @@ struct FBotanicusPlacementAnimation
     double StartedAt=0;
     float Fly=.1f,Grow=.15f,Bounce=.12f,Initial=.3f,Overshoot=1.08f,Height=2.5f,Arc=7,HandScale=.15f;
     float CurrentScale=0,CurrentHeight=0;
+    bool bGroundDustPending = false;
 };
 USTRUCT()
 struct FBotanicusPendingPlacement

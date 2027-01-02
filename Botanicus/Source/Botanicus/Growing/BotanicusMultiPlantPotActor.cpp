@@ -818,44 +818,11 @@ bool ABotanicusMultiPlantPotActor::UpdateActiveUse(
 			EndPrimaryUse(Character);
 			return true;
 		}
-		if (Slot.WaterLevel >= 1.0f - KINDA_SMALL_NUMBER)
+		const float WaterUnits = FMath::Min(QuickBar->GetSelectedWateringCanWaterLevel(), .12f * DeltaSeconds);
+		if (Definition->WaterAddedPerUse > KINDA_SMALL_NUMBER && QuickBar->ConsumeSelectedWateringCanWater(WaterUnits))
 		{
-			SendMessage(
-				Character,
-				TEXT(
-					"Cette plante est suffisamment arrosee : eau 100%."));
-			EndPrimaryUse(Character);
-			return true;
-		}
-		const float RequestedWater =
-			FMath::Max(
-				0.0f,
-				Definition->WaterAddedPerUse) *
-				DeltaSeconds;
-		const float PreviousWaterLevel = Slot.WaterLevel;
-		Slot.WaterLevel = FMath::Clamp(
-			Slot.WaterLevel + RequestedWater,
-			0.0f,
-			1.0f);
-		const float WaterActuallyAdded =
-			Slot.WaterLevel - PreviousWaterLevel;
-		if (WaterActuallyAdded > KINDA_SMALL_NUMBER &&
-			RequestedWater > KINDA_SMALL_NUMBER)
-		{
-			if (QuickBar->ConsumeSelectedWateringCanWater(
-				0.12f * DeltaSeconds *
-					(WaterActuallyAdded / RequestedWater)))
-			{
-				UBotanicusAudioWorldSubsystem::WaterPulse(Character);
-			}
-		}
-		if (Slot.WaterLevel >= 1.0f - KINDA_SMALL_NUMBER)
-		{
-			SendMessage(
-				Character,
-				TEXT(
-					"Cette plante est suffisamment arrosee : eau 100%."));
-			EndPrimaryUse(Character);
+			ApplyWaterImpact(ActiveSlotIndex, WaterUnits, false);
+			UBotanicusAudioWorldSubsystem::WaterPulse(Character);
 		}
 		return true;
 	}
@@ -1609,7 +1576,11 @@ float ABotanicusMultiPlantPotActor::ApplyAutomaticWater(int32 Index,float Ratio,
 {
     FBotanicusAutomaticWateringNeed N;if(!HasAuthority() || AvailableUnits<=0 || !GetAutomaticWateringNeed(Index,Ratio,N))return 0;
     auto& S=PlantSlots[Index];const float Added=FMath::Min(FMath::Max(0.f,N.Target-S.WaterLevel),AvailableUnits/N.UnitsPerMoisture);
-    if(Added<=0)return 0;S.WaterLevel=FMath::Min(N.Maximum,S.WaterLevel+Added);if(bFirstPulse)++S.WateringCount;
+    if (Added <= 0.f) return 0.f;
+    const float PreviousWater = S.WaterLevel;
+    S.WaterLevel = FMath::Min(N.Maximum, S.WaterLevel + Added);
+    RecordPotWatering(Index, *FindPlant(S.PlantKey), PreviousWater, S.WaterLevel);
+    if (bFirstPulse) ++S.WateringCount;
     RefreshVisuals();ForceNetUpdate();return Added*N.UnitsPerMoisture;
 }
 
@@ -1630,11 +1601,12 @@ void ABotanicusMultiPlantPotActor::ApplyWaterImpact(int32 Slot, float WaterUnits
 	if (!Definition || Plant.bElementalDead
 		|| (GetPotElement() != EBotanicusPlantElement::Normal && Definition->Element != GetPotElement()))
 		return;
-	const float Updated = FMath::Min(1.f, Plant.WaterLevel + WaterUnits * Definition->WaterAddedPerUse / .12f);
-	if (Updated <= Plant.WaterLevel)
+	const float PreviousWater = Plant.WaterLevel;
+	const float PouredWater = PreviousWater + WaterUnits * Definition->WaterAddedPerUse / .12f;
+	Plant.WaterLevel = FMath::Min(1.f, PouredWater);
+	RecordPotWatering(Slot, *Definition, PreviousWater, Plant.WaterLevel, FMath::Max(0.f, PouredWater - 1.f));
+	if (Plant.WaterLevel <= PreviousWater)
 		return;
-
-	Plant.WaterLevel = Updated;
 	if (bCountWatering)
 		++Plant.WateringCount;
 	RefreshVisuals();
@@ -1729,6 +1701,26 @@ void ABotanicusMultiPlantPotActor::RefreshSlotSoil()
     const FVector2D Extent=GetPlanterSoilExtent();
     const FVector2D Heights = GetPlanterSoilHeightRange();
     BotanicusPlanterSoil::Surface(SlotSoilVisuals[0],Extent,Heights.X,Heights.Y,Ratio,Wetness/FMath::Max(1,Occupied));
+    const int32 Capacity = GetPlantCapacity();
+    const BotanicusPlanterSoil::FPlantLayout Layout(Extent, Capacity, PlantEdgeMargin);
+    const float Height = GetSoilVisualHeight();
+    const double Relief = FMath::Min3(2.4, FMath::Max(0.5, Height - Heights.X) * 0.22, Extent.GetMin() * 0.10);
+    const double AlongExtent = Layout.bAlongX ? Extent.X : Extent.Y;
+    const float RimHeight = GetPotWaterBounds().Max.Z;
+    for (int32 Index = 0; Index < SlotSoilVisuals.Num(); ++Index)
+    {
+        const double Start = Index == 0 ? -AlongExtent : -Layout.HalfLength + Index * Layout.CellLength;
+        const double End = Index == Capacity - 1 ? AlongExtent : -Layout.HalfLength + (Index + 1) * Layout.CellLength;
+        const double Mid = (Start + End) * 0.5;
+        const double HalfWidth = (End - Start) * 0.5;
+        const float Moisture = Ratio > 0.f && Index < Capacity && PlantSlots.IsValidIndex(Index)
+            ? PlantSlots[Index].WaterLevel : 0.f;
+        const FVector2D CellExtent = Layout.bAlongX ? FVector2D(HalfWidth, Extent.Y) : FVector2D(Extent.X, HalfWidth);
+        UpdatePotWaterSurface(Index, Moisture,
+            FVector(Layout.bAlongX ? Mid : 0., Layout.bAlongX ? 0. : Mid, Height),
+            CellExtent, CellExtent, Relief, RimHeight, true);
+    }
+
     // Keep old native component names valid for existing Blueprint references; only one renders.
     for(int32 I=1;I<SlotSoilVisuals.Num();++I)BotanicusPlanterSoil::Hide(SlotSoilVisuals[I]);
 }
@@ -1801,19 +1793,29 @@ FVector2D ABotanicusMultiPlantPotActor::GetPlanterSoilExtent() const
     return Extent * FVector2D(Scale.X, Scale.Y);
 }
 
+FBox ABotanicusMultiPlantPotActor::GetPotWaterBounds() const
+{
+    FBox Bounds = Super::GetPotWaterBounds();
+    if (Mesh->GetStaticMesh() && Mesh->GetStaticMesh()->GetPathName() == TEXT("/Engine/BasicShapes/Cube.Cube"))
+        Bounds.Max.Z = Bounds.Min.Z + FMath::Max(30.f, GetSoilMaximumHeight() + 15.5f) * GetPlanterDimensionScale().Z;
+    return Bounds;
+}
+
+FVector2D ABotanicusMultiPlantPotActor::GetPotWaterRimRadii(const FBox&, float) const
+{
+    return GetPlanterSoilExtent();
+}
+
 FVector2D ABotanicusMultiPlantPotActor::GetPlanterSoilHeightRange() const
 {
-    const FBoxSphereBounds Bounds = Mesh->CalcBounds(Mesh->GetRelativeTransform());
-    const float Bottom = Bounds.Origin.Z - Bounds.BoxExtent.Z;
+    const FBox Bounds = GetPotWaterBounds();
+    const float Bottom = Bounds.Min.Z;
     const float HeightScale = GetPlanterDimensionScale().Z;
     const bool bBlockout = Mesh->GetStaticMesh() &&
         Mesh->GetStaticMesh()->GetPathName() == TEXT("/Engine/BasicShapes/Cube.Cube");
     // The imported mesh's cavity floor is 3.81 cm above its base at reference size.
     const float Floor = Bottom + (bBlockout ? 0.5f : 4.f) * HeightScale;
-    const float Rim = bBlockout
-        ? Bottom + FMath::Max(30.f, GetSoilMaximumHeight() + 15.5f) * HeightScale
-        : Bounds.Origin.Z + Bounds.BoxExtent.Z;
-    return BotanicusPlanterSoil::FitHeightRange(SoilVisualMinHeight, SoilVisualMaxHeight, Floor, Rim);
+    return BotanicusPlanterSoil::FitHeightRange(SoilVisualMinHeight, SoilVisualMaxHeight, Floor, Bounds.Max.Z);
 }
 
 void ABotanicusMultiPlantPotActor::RefreshPlanterDimensions()

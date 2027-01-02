@@ -35,6 +35,7 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="MultiTool|Whip",meta=(ClampMin="25",Units="cm")) float WhipInteractionDistance=200;
     bool ShouldShowEquippedVisual() const {return !IsBlocked();}
     AActor* GetPreparedTarget(EBotanicusMultiToolMode RequiredMode) const;
+    AActor* GetPreparedPlantTarget() const;
     /** Called only from explicit hotbar input, never from inventory quantity notifications. */
     void NotifyManualSelection(bool bSelectingMultiTool);
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="MultiTool",meta=(ClampMin="0.05")) float TargetStabilization=.15f;

@@ -24,8 +24,34 @@
 #include "Visuals/BotanicusJuiceWorldSubsystem.h"
 #include "Net/UnrealNetwork.h"
 
+namespace
+{
+void AddTiltKey(FRichCurve& Curve, float Angle, float Value, float Tangent = 0.f)
+{
+	auto& Key = Curve.GetKey(Curve.AddKey(Angle, Value));
+	Key.InterpMode = RCIM_Cubic;
+	Key.TangentMode = RCTM_User;
+	Key.ArriveTangent = Tangent;
+	Key.LeaveTangent = Tangent;
+}
+}
+
 ABotanicusWateringCanActor::ABotanicusWateringCanActor()
 {
+	// Match the existing shutoff, level trickle and full pour in editable degrees.
+	FRichCurve& FlowCurve = *WaterFlowByTilt.GetRichCurve();
+	AddTiltKey(FlowCurve, -25.47f, 0.f);
+	AddTiltKey(FlowCurve, -13.89f, .105f, .01405f);
+	AddTiltKey(FlowCurve, -2.87f, .21f);
+	AddTiltKey(FlowCurve, 2.29f, .21f);
+	AddTiltKey(FlowCurve, 27.06f, .605f, .02219f);
+	AddTiltKey(FlowCurve, 60.46f, 1.f);
+
+	FRichCurve& ProjectionCurve = *WaterProjectionByTilt.GetRichCurve();
+	AddTiltKey(ProjectionCurve, 12.f, 0.f);
+	AddTiltKey(ProjectionCurve, 31.f, 1.f);
+	AddTiltKey(ProjectionCurve, 59.f, 0.f);
+
 	HeldItemGrip->GripSettings = {EBotanicusHeldItemProfile::RightHand, FVector(15, 44, 9), FRotator(0, 180, 0), true, 20.f, true, true};
 	RightHandGrip->SetRelativeLocationAndRotation(FVector(13, 0, 30.5),
 		(FRotator(0, 180, 0).Quaternion().Inverse() * FRotator(-56.43, 148.97, -58.95).Quaternion()).Rotator());

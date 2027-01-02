@@ -16,7 +16,7 @@ struct FBotanicusWateringCanContact
 
 struct FBotanicusWateringCanFlow
 {
-    static float GetStrength(const FVector& Aim);
+    static float GetStrength(const ABotanicusWateringCanActor& Can, const FRotator& View);
     static FTransform GetViewPose(const ABotanicusWateringCanActor& Can, const FVector& Eye, const FRotator& View);
     static FBotanicusWateringCanFlow Make(const ABotanicusCharacter& Character);
 
@@ -28,4 +28,5 @@ struct FBotanicusWateringCanFlow
     float Gravity = 980.f;
     float Duration = 0.f;
     float Strength = 0.f;
+    float BubbleDensity = 0.f;
 };

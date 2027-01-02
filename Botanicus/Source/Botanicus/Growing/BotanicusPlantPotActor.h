@@ -15,6 +15,8 @@ class UTextRenderComponent;
 class UWidgetComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
+class UProceduralMeshComponent;
+class USoundBase;
 struct FBotanicusAutomaticWateringNeed;
 class UChildActorComponent;
 class UBotanicusPlantEnvironmentAlertWidget;
@@ -166,6 +168,12 @@ public:
 		const FVector& SourceLocation);
 
 protected:
+	void UpdatePotWaterSurface(int32 Slot, float Moisture, const FVector& Centre,
+		const FVector2D& Extent, const FVector2D& RimExtent, float SoilRelief, float RimHeight, bool bSquare);
+	virtual FBox GetPotWaterBounds() const;
+	virtual FVector2D GetPotWaterRimRadii(const FBox& Bounds, float FillAlpha) const;
+	void RecordPotWatering(int32 Slot, const FBotanicusPlantDefinition& Definition, float Before, float After, float Excess = 0.f);
+
 	bool CanLiftTransplant(const FBotanicusCarnivoreState& State) const;
 	bool CanReplantSpecies(FName IncomingPlant) const;
 	void RestoreCarnivore(FBotanicusCarnivoreState& State, const FBotanicusPlantDefinition* Definition, float Growth);
@@ -206,6 +214,25 @@ protected:
 	void RefreshSeedInteractionPreview();
 
 private:
+	UPROPERTY(Transient)
+	TMap<int32, TObjectPtr<UProceduralMeshComponent>> PotWaterSurfaces;
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> PotWaterMaterial;
+	UPROPERTY()
+	TObjectPtr<USoundBase> PotWateringSuccessSound;
+	UPROPERTY(ReplicatedUsing=OnRep_PotWaterImpactTimes)
+	TArray<double> PotWaterImpactTimes;
+	UFUNCTION()
+	void OnRep_PotWaterImpactTimes();
+	UFUNCTION(NetMulticast, Reliable)
+	void MulticastPotWateringSucceeded(FVector_NetQuantize10 SoilPoint);
+	void UpdatePotRipple(int32 Slot, UProceduralMeshComponent& Surface);
+	void SpillPotWater(float Excess);
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastPotOverflow(float Excess);
+	double NextPotOverflow = 0.;
+	float PendingPotOverflow = 0.f;
+
     friend class UBotanicusPlantContextSubsystem;
 	UPROPERTY(Transient)
 	TMap<int32, TObjectPtr<UAudioComponent>> PlantAmbienceVoices;

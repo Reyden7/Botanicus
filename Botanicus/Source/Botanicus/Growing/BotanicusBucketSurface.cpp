@@ -25,11 +25,13 @@ UMaterialInterface* BotanicusBucketSurface::LoadMaterial()
     return Material.Get();
 }
 
-UProceduralMeshComponent* BotanicusBucketSurface::Create(UStaticMeshComponent& Bucket, UMaterialInterface& Material)
+UProceduralMeshComponent* BotanicusBucketSurface::Create(USceneComponent& Parent, UMaterialInterface& Material,
+    FName Name, bool bSquare)
 {
-    AActor* Owner = Bucket.GetOwner();
-    auto* Surface = NewObject<UProceduralMeshComponent>(Owner, TEXT("BucketWaterSurface"));
-    Surface->SetupAttachment(&Bucket);
+    AActor* Owner = Parent.GetOwner();
+    auto* Surface = NewObject<UProceduralMeshComponent>(Owner, Name);
+    Surface->SetupAttachment(&Parent);
+    Surface->SetRelativeTransform(FTransform::Identity);
     Surface->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Surface->SetCanEverAffectNavigation(false);
     Surface->SetCastShadow(false);
@@ -48,8 +50,11 @@ UProceduralMeshComponent* BotanicusBucketSurface::Create(UStaticMeshComponent& B
     for (int32 Index = 0; Index < SurfaceSides; ++Index)
     {
         const double Angle = (2. * PI * Index) / SurfaceSides;
-        const double X = FMath::Cos(Angle);
-        const double Y = FMath::Sin(Angle);
+        const double Cos = FMath::Cos(Angle);
+        const double Sin = FMath::Sin(Angle);
+        const double Divisor = bSquare ? FMath::Max(FMath::Abs(Cos), FMath::Abs(Sin)) : 1.;
+        const double X = Cos / Divisor;
+        const double Y = Sin / Divisor;
         Vertices.Emplace(X, Y, 0.);
         Normals.Add(FVector::UpVector);
         UVs.Emplace(.5 + X * .5, .5 + Y * .5);

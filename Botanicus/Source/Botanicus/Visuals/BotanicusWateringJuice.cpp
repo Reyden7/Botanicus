@@ -7,89 +7,9 @@
 #include "EngineUtils.h"
 #include "Growing/BotanicusWateringCanActor.h"
 #include "Growing/BotanicusWateringCanFlow.h"
-#include "Materials/MaterialInterface.h"
-#include "Materials/MaterialInstanceDynamic.h"
+#include "Visuals/BotanicusWaterBubbles.h"
 #include "ProceduralMeshComponent.h"
 #include "Visuals/BotanicusJuiceSettings.h"
-
-namespace
-{
-constexpr int32 StreamRings = 25;
-constexpr int32 StreamSides = 12;
-constexpr int32 RingStride = StreamSides + 1;
-
-TArray<int32> MakeStreamIndices()
-{
-    TArray<int32> Indices;
-    Indices.Reserve((StreamRings - 1) * StreamSides * 6);
-    for (int32 Ring = 0; Ring < StreamRings - 1; ++Ring)
-    {
-        for (int32 Side = 0; Side < StreamSides; ++Side)
-        {
-            const int32 A = Ring * RingStride + Side;
-            const int32 B = A + RingStride;
-            Indices.Append({A, B, B + 1, A, B + 1, A + 1});
-        }
-    }
-    return Indices;
-}
-
-void DrawWaterArc(UProceduralMeshComponent& Stream, const FBotanicusWateringCanFlow& Flow,
-    const FBotanicusWateringCanContact& Contact, const FVector& Nozzle, double Now)
-{
-    TArray<FVector> Vertices, Normals;
-    TArray<FVector2D> UVs;
-    Vertices.Reserve(StreamRings * RingStride);
-    Normals.Reserve(StreamRings * RingStride);
-    UVs.Reserve(StreamRings * RingStride);
-
-    const float BaseRadius = FMath::Lerp(.50f, 4.f, Flow.Strength);
-    // Each viewer starts at the rose on their held model. Blend the small
-    // positional difference towards the shared impact while preserving the launch tangent.
-    const FVector EndCorrection = Contact.Point - Nozzle - (Flow.At(Contact.Time) - Flow.Start);
-    const FVector Sideways = FVector::CrossProduct(FVector::UpVector, Flow.Velocity)
-        .GetSafeNormal2D(UE_SMALL_NUMBER, FVector::RightVector);
-    const float Phase = static_cast<float>(FMath::Fmod(Now, 600.)) * 13.f;
-
-    for (int32 Ring = 0; Ring < StreamRings; ++Ring)
-    {
-        const float Along = static_cast<float>(Ring) / (StreamRings - 1);
-        const float T = Along * Contact.Time;
-        const FVector Centre = Flow.At(T) - Flow.Start + EndCorrection * FMath::Square(Along);
-        const FVector Velocity = Flow.Velocity - FVector::UpVector * (Flow.Gravity * T);
-        const FVector Tangent = (Velocity * Contact.Time + EndCorrection * (2.f * Along)).GetSafeNormal();
-        const FVector Up = FVector::CrossProduct(Tangent, Sideways).GetSafeNormal();
-        const FVector Across = FVector::CrossProduct(Up, Tangent).GetSafeNormal();
-        const float Travel = T * 30.f - Phase;
-        const float Swell = 1.f + .26f * FMath::Sin(Travel) + .13f * FMath::Sin(Travel * 1.83f + 1.f);
-        const float Rise = FMath::Lerp(.76f, 1.f, FMath::SmoothStep(0.f, .09f, T));
-        const float Taper = FMath::Lerp(1.f, Contact.Surface ? .77f : .16f, FMath::SmoothStep(.80f, 1.f, Along));
-        const float Radius = BaseRadius * Swell * Rise * Taper;
-        for (int32 Side = 0; Side <= StreamSides; ++Side)
-        {
-            const float Around = static_cast<float>(Side) / StreamSides;
-            const float Angle = 2.f * PI * Around;
-            const FVector Normal = Across * FMath::Cos(Angle) + Up * FMath::Sin(Angle);
-            const float Contour = 1.f + .21f * FMath::Sin(Angle * 2.f + Travel * .62f)
-                + .10f * FMath::Cos(Angle * 3.f - Travel * .38f);
-            Vertices.Add(Centre + Normal * (Radius * Contour));
-            Normals.Add(Normal);
-            UVs.Emplace(Around, T);
-        }
-    }
-
-    Stream.SetWorldLocation(Nozzle);
-    if (Stream.GetNumSections() == 0)
-    {
-        static const TArray<int32> Indices = MakeStreamIndices();
-        Stream.CreateMeshSection_LinearColor(0, Vertices, Indices, Normals, UVs, {}, {}, false);
-    }
-    else
-    {
-        Stream.UpdateMeshSection_LinearColor(0, Vertices, Normals, UVs, {}, {});
-    }
-}
-}
 
 void UBotanicusJuiceWorldSubsystem::ReconcileWater()
 {
@@ -196,44 +116,56 @@ void UBotanicusJuiceWorldSubsystem::UpdateWater(float DeltaTime)
         {
             if (Visual.Stream)
                 Visual.Stream->DestroyComponent();
+            if (Visual.Bubbles)
+                Visual.Bubbles->DestroyComponent();
             It.RemoveCurrent();
             continue;
         }
 
-        if (Visual.Stream && Visual.bBucketMesh != bBucket)
+        if (Visual.Stream && !bBucket)
         {
             Visual.Stream->DestroyComponent();
             Visual.Stream = nullptr;
             Visual.NextSplash = 0.;
         }
-        Visual.bBucketMesh = bBucket;
-
         if (bBucket)
         {
+            if (Visual.Bubbles && Visual.Bubbles->IsActive())
+                Visual.Bubbles->DeactivateImmediate();
             UpdateBucketWater(Visual, *Character, Can);
             continue;
         }
         if (!IsValid(Can) || Can->IsBucket() || Can->IsHidden())
         {
-            if (Visual.Stream)
-                Visual.Stream->SetVisibility(false);
+            if (Visual.Bubbles && Visual.Bubbles->IsActive())
+                Visual.Bubbles->DeactivateImmediate();
             continue;
         }
 
         const FBotanicusWateringCanFlow Flow = FBotanicusWateringCanFlow::Make(*Character);
         const FBotanicusWateringCanContact Contact = Flow.Trace(*Character);
-        const FVector Nozzle = Can->GetJuiceNozzleLocation();
         if (Contact.Time < .01f)
         {
-            if (Visual.Stream)
-                Visual.Stream->SetVisibility(false);
+            if (Visual.Bubbles && Visual.Bubbles->IsActive())
+                Visual.Bubbles->DeactivateImmediate();
             continue;
         }
 
-        if (!Visual.Stream)
-            Visual.Stream = CreateWaterMesh(false);
-        Visual.Stream->SetVisibility(true);
-        DrawWaterArc(*Visual.Stream, Flow, Contact, Nozzle, Now);
+        if (!Visual.Bubbles && WaterSystem)
+        {
+            Visual.Bubbles = CreateEffect(WaterSystem);
+            if (Visual.Bubbles)
+            {
+                Visual.Bubbles->ComponentTags.Add(TEXT("BotanicusWaterStream"));
+                ++WaterStarts;
+            }
+        }
+        if (Visual.Bubbles)
+        {
+            Visual.Bubbles->SetWorldLocation(Can->GetJuiceNozzleLocation());
+            const float Rate = Settings->DropsPerSecond * Flow.BubbleDensity;
+            BotanicusWaterBubbles::Update(*Visual.Bubbles, Contact.Point, Contact.Time, Rate);
+        }
 
         if (IsValid(Contact.Surface) && Settings->bSplashes && Now >= Visual.NextSplash)
         {

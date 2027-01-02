@@ -1,5 +1,6 @@
 #include "Visuals/BotanicusJuiceWorldSubsystem.h"
 #include "Visuals/BotanicusPlacementJuiceSettings.h"
+#include "Visuals/BotanicusJuiceSettings.h"
 #include "Visuals/BotanicusJuiceRelay.h"
 #include "Audio/BotanicusAudioWorldSubsystem.h"
 #include "BotanicusPlayerController.h"
@@ -18,6 +19,8 @@
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
+#include "NiagaraComponent.h"
+#include "NiagaraSystem.h"
 #include "Curves/CurveFloat.h"
 #include "Scalability.h"
 
@@ -165,8 +168,7 @@ void UBotanicusJuiceWorldSubsystem::ReceivePlacement(uint32 Sequence,AActor* Ite
     if(Sequence==0 || static_cast<int32>(Sequence-LastPlacementSequence)<=0) return;LastPlacementSequence=Sequence;
     const auto* S=GetDefault<UBotanicusPlacementJuiceSettings>();
     if(!S->bPlacementJuiceEnabled || (S->bDisableAnimationOnLowEffectsQuality && Scalability::GetQualityLevels().EffectsQuality==0) ||
-        S->NoAnimationItems.Contains(ItemKey) || FVector::DistSquared(ListenerPosition(),Final.GetLocation())>FMath::Square(S->MaximumDisplayDistance) ||
-        PlacementAnimations.Num()+PendingPlacements.Num()>=FMath::Clamp(S->MaximumSimultaneousAnimations,0,8))
+        FVector::DistSquared(ListenerPosition(),Final.GetLocation())>FMath::Square(S->MaximumDisplayDistance))
     {PlayContact(GetWorld(),AudioId,Final.GetLocation());return;}
     if(!IsValid(Item)) {PlayContact(GetWorld(),AudioId,Final.GetLocation());return;}
     // A second legitimate move supersedes only this object's transient rendering.
@@ -178,6 +180,66 @@ void UBotanicusJuiceWorldSubsystem::ReceivePlacement(uint32 Sequence,AActor* Ite
     Pending.AudioId=AudioId;Pending.ExpiresAt=GetWorld()->GetTimeSeconds()+.20;
     PendingPlacements.Add(Pending);
 }
+void UBotanicusJuiceWorldSubsystem::PlayGroundPlacementDust(AActor* Item)
+{
+    if (!IsValid(Item) || !GetDefault<UBotanicusJuiceSettings>()->bEnabled ||
+        Bursts.Num() >= GetDefault<UBotanicusJuiceSettings>()->MaximumBurstComponents)
+    {
+        return;
+    }
+    const auto* Settings = GetDefault<UBotanicusPlacementJuiceSettings>();
+    const auto* PC = Cast<ABotanicusPlayerController>(GetWorld()->GetFirstPlayerController());
+    const FBox Bounds = Item->GetComponentsBoundingBox(true, false);
+    FVector Foot = Item->GetActorLocation();
+    if (!Settings->GroundPivotItems.Contains(PlacementKey(Item)) && !(PC && PC->UsesPlacementCosmeticActorPivot(Item)))
+    {
+        if (const auto* Placeable = Cast<ABotanicusPlaceableItemActor>(Item))
+            Foot.Z -= Placeable->GetPlacementPivotToBottomOffset();
+        else if (Bounds.IsValid)
+            Foot.Z = Bounds.Min.Z;
+    }
+
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(BotanicusGroundPlacementDust), false, Item);
+    Query.AddIgnoredActor(PC ? PC->GetPawn() : nullptr);
+    FHitResult Hit;
+    if (!GetWorld()->LineTraceSingleByChannel(Hit, Foot + FVector(0, 0, 13), Foot - FVector(0, 0, 18),
+        ECC_Visibility, Query) || Hit.ImpactNormal.Z < 0.7f)
+    {
+        return;
+    }
+    // A pot stack, shelf or work surface is a support, not ground.
+    for (const AActor* Support = Hit.GetActor(); Support; Support = Support->GetAttachParentActor())
+    {
+        if (Support->IsA<ABotanicusPlaceableItemActor>() || Support->IsA<ABotanicusLargeEquipmentActor>() ||
+            Support->IsA<ABotanicusSalesDisplayActor>() || Support->IsA<APawn>())
+        {
+            return;
+        }
+    }
+
+    if (!GroundPlacementDustSystem)
+    {
+        GroundPlacementDustSystem = LoadObject<UNiagaraSystem>(nullptr,
+            TEXT("/Game/Botanicus/VFX/Juice/NS_GroundPlacementDust.NS_GroundPlacementDust"));
+    }
+    if (auto* Effect = CreateEffect(GroundPlacementDustSystem))
+    {
+        const FVector Extent = Bounds.IsValid ? Bounds.GetExtent() : FVector(12);
+        const float Footprint = FMath::Clamp(float(FMath::Max(Extent.X, Extent.Y)), 8.f, 72.f);
+        const float Size = FMath::Clamp(14.f + Footprint * .36f, 18.f, 38.f);
+        Effect->SetWorldLocation(Hit.ImpactPoint + FVector(0, 0, Size * .27f));
+        Effect->SetVariableFloat(TEXT("User.Size"), Size);
+        Effect->SetVariableFloat(TEXT("User.Radius"), Footprint * .78f);
+        Effect->Activate(true);
+        auto& Burst = Bursts.AddDefaulted_GetRef();
+        Burst.Component = Effect;
+        Burst.Source = Item;
+        Burst.Surface = Item;
+        Burst.ExpireAt = GetWorld()->GetTimeSeconds() + .68;
+        ++GroundPlacementDustCount;
+    }
+}
+
 int32 UBotanicusJuiceWorldSubsystem::GetPlacementCopyCount() const
 {
     int32 Count=0;for(const auto& A:PlacementAnimations) Count+=A.Meshes.Num();return Count;
@@ -217,6 +279,7 @@ bool UBotanicusJuiceWorldSubsystem::BeginPlacementAnimation(const FBotanicusPend
     const auto* PC=Cast<ABotanicusPlayerController>(GetWorld()->GetFirstPlayerController());
     if(!Pending.bContentsOnly && (S->GroundPivotItems.Contains(Pending.ItemKey) || (PC && PC->UsesPlacementCosmeticActorPivot(Actor)))) Animation.Anchor.Z=Actor->GetActorLocation().Z;
     Animation.Start=Pending.Start;Animation.AudioId=Pending.AudioId;
+    Animation.bGroundDustPending = !Pending.bContentsOnly;
     Animation.Fly=!Pending.bContentsOnly && S->bFlyFromHand && !S->NoFlyItems.Contains(Pending.ItemKey) ? FMath::Clamp(S->FlyDuration,.03f,.3f) : 0.f;
     Animation.Grow=FMath::Clamp(S->GrowDuration,.06f,.3f);Animation.Bounce=FMath::Clamp(S->BounceDuration,.04f,.3f);
     Animation.Initial=FMath::Clamp(S->InitialVisualScale,.1f,.6f);Animation.Overshoot=FMath::Clamp(S->OvershootScale,1.f,1.2f);
@@ -303,7 +366,13 @@ void UBotanicusJuiceWorldSubsystem::UpdatePlacementJuice(float DeltaTime)
         {
             ClearPlacementHologram(Item);
             const bool bAllowed=S->bPlacementJuiceEnabled && (!S->bDisableAnimationOnLowEffectsQuality || Scalability::GetQualityLevels().EffectsQuality>0);
-            if(!bAllowed || !BeginPlacementAnimation(Pending)) PlayContact(GetWorld(),Pending.AudioId,Pending.FinalTransform.GetLocation());
+            const bool bCanAnimate = bAllowed && !S->NoAnimationItems.Contains(Pending.ItemKey) &&
+                PlacementAnimations.Num() < FMath::Clamp(S->MaximumSimultaneousAnimations, 0, 8);
+            if (!bCanAnimate || !BeginPlacementAnimation(Pending))
+            {
+                PlayContact(GetWorld(),Pending.AudioId,Pending.FinalTransform.GetLocation());
+                if (bAllowed && !Pending.bContentsOnly) PlayGroundPlacementDust(Item);
+            }
             PendingPlacements.RemoveAtSwap(I);
         }
         else if(!IsValid(Item) || Now>=Pending.ExpiresAt) {PlayContact(GetWorld(),Pending.AudioId,Pending.FinalTransform.GetLocation());PendingPlacements.RemoveAtSwap(I);}
@@ -314,10 +383,18 @@ void UBotanicusJuiceWorldSubsystem::UpdatePlacementJuice(float DeltaTime)
         const bool bCancel=!S->bPlacementJuiceEnabled || (S->bDisableAnimationOnLowEffectsQuality && Scalability::GetQualityLevels().EffectsQuality==0) ||
             !IsValid(Item) || Item->IsHidden() || !Item->GetActorTransform().Equals(A.FinalTransform,.5f) ||
             A.Meshes.ContainsByPredicate([](const auto& M){return !M.Source.IsValid();});
-        if(!bCancel && Elapsed>=A.Fly && !A.AudioId.IsNone())
+        if (!bCancel && Elapsed >= A.Fly)
         {
-            PlayContact(GetWorld(),A.AudioId,A.FinalTransform.GetLocation());
-            A.AudioId=NAME_None;
+            if (!A.AudioId.IsNone())
+            {
+                PlayContact(GetWorld(),A.AudioId,A.FinalTransform.GetLocation());
+                A.AudioId=NAME_None;
+            }
+            if (A.bGroundDustPending)
+            {
+                A.bGroundDustPending = false;
+                PlayGroundPlacementDust(Item);
+            }
         }
         if(bCancel || Elapsed>=A.Fly+A.Grow+A.Bounce) {FinishPlacementAnimation(I);continue;}
         FVector Anchor=A.Anchor;float Scale=A.Initial,Height=0;

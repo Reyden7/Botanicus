@@ -242,6 +242,8 @@ private:
     FVector GetPlanterDimensionScale() const;
     FVector2D GetPlanterSoilExtent() const;
     FVector2D GetPlanterSoilHeightRange() const;
+    FBox GetPotWaterBounds() const override;
+    FVector2D GetPotWaterRimRadii(const FBox& Bounds, float FillAlpha) const override;
     void RefreshPlanterDimensions();
     virtual void ApplyItemDefinition() override;
 

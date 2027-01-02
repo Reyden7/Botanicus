@@ -125,10 +125,10 @@ void DrawSplashDrops(UProceduralMeshComponent& Mesh, const FVector& Normal, cons
 }
 }
 
-UProceduralMeshComponent* UBotanicusJuiceWorldSubsystem::CreateWaterMesh(bool bBucket)
+UProceduralMeshComponent* UBotanicusJuiceWorldSubsystem::CreateBucketWaterMesh()
 {
     auto* Component = NewObject<UProceduralMeshComponent>(GetWorld());
-    Component->ComponentTags.Add(bBucket ? TEXT("BotanicusBucketWater") : TEXT("BotanicusWaterStream"));
+    Component->ComponentTags.Add(TEXT("BotanicusBucketWater"));
     Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Component->SetCanEverAffectNavigation(false);
     Component->SetCastShadow(false);
@@ -162,7 +162,7 @@ void UBotanicusJuiceWorldSubsystem::UpdateBucketWater(FBotanicusWaterJuice& Visu
             Visual.Stream->ClearAllMeshSections();
     }
     if (!Visual.Stream)
-        Visual.Stream = CreateWaterMesh(true);
+        Visual.Stream = CreateBucketWaterMesh();
 
     auto& Mesh = *Visual.Stream;
     const FVector Impact = Pour.Target;

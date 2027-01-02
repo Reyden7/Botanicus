@@ -253,6 +253,18 @@ bool UBotanicusJuiceAssetTools::BuildIcePlantSnowflakes()
 #endif
 }
 
+bool UBotanicusJuiceAssetTools::BuildGroundPlacementDust()
+{
+#if WITH_EDITOR
+	return BuildPlantSpriteSystem(TEXT("/Game/Botanicus/VFX/Juice/NS_GroundPlacementDust"),
+		TEXT("/Game/Botanicus/VFX/Juice/M_GroundPlacementDust.M_GroundPlacementDust"),
+		{10, .50f, 24.0f, 14.0f, FLinearColor::White,
+			FVector3f(0.0f, 0.0f, 17.0f), FVector3f(0.0f, 0.0f, -18.0f)});
+#else
+	return false;
+#endif
+}
+
 bool UBotanicusJuiceAssetTools::BuildDeadPlantAsh()
 {
 #if WITH_EDITOR

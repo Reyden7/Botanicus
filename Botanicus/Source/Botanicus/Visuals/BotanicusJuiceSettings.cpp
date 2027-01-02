@@ -2,7 +2,7 @@
 UBotanicusJuiceSettings::UBotanicusJuiceSettings()
 {
 	MotionCatalog=TSoftObjectPtr<UBotanicusPlantMotionCatalog>(FSoftObjectPath(TEXT("/Game/Botanicus/Materials/Juice/Growth/DA_PlantMotion.DA_PlantMotion")));
-	WaterSystem=TSoftObjectPtr<UNiagaraSystem>(FSoftObjectPath(TEXT("/Game/Botanicus/VFX/Juice/NS_BotanicusWaterDrops.NS_BotanicusWaterDrops")));
+	WaterSystem=TSoftObjectPtr<UNiagaraSystem>(FSoftObjectPath(TEXT("/Game/Botanicus/VFX/Watering/Watering_Bubble.Watering_Bubble")));
 	WaterStreamMaterial=TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(
 		TEXT("/Game/Botanicus/Materials/Effects/M_BotanicusWaterStreamStylized.M_BotanicusWaterStreamStylized")));
 	WateringCanFlowMaterial = TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(

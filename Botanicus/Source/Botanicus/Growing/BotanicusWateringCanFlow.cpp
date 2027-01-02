@@ -12,14 +12,15 @@
 
 namespace
 {
-constexpr float LevelFlowStrength = .21f;
+float GetDownAngle(const FRotator& View)
+{
+    return static_cast<float>(-FRotator::NormalizeAxis(View.Pitch));
+}
 }
 
-float FBotanicusWateringCanFlow::GetStrength(const FVector& Aim)
+float FBotanicusWateringCanFlow::GetStrength(const ABotanicusWateringCanActor& Can, const FRotator& View)
 {
-    const float Tilt = FMath::SmoothStep(.04f, .87f, static_cast<float>(-Aim.Z));
-    const float Lift = FMath::SmoothStep(.05f, .43f, static_cast<float>(Aim.Z));
-    return FMath::Lerp(LevelFlowStrength, 1.f, Tilt) * (1.f - Lift);
+    return FMath::Clamp(Can.WaterFlowByTilt.GetRichCurveConst()->Eval(GetDownAngle(View), .21f), 0.f, 1.f);
 }
 
 FTransform FBotanicusWateringCanFlow::GetViewPose(const ABotanicusWateringCanActor& Can, const FVector& Eye, const FRotator& View)
@@ -27,7 +28,7 @@ FTransform FBotanicusWateringCanFlow::GetViewPose(const ABotanicusWateringCanAct
     const FRotationMatrix Basis(View);
     const double Distance = FMath::Clamp(70. + Can.GetPlacementBoxExtent().GetAbs().GetMax() * .35, 75., 130.);
     const FVector Position = Eye + View.Vector() * Distance + Basis.GetUnitAxis(EAxis::Y) * 24. - Basis.GetUnitAxis(EAxis::Z) * 24.;
-    const float PourTilt = GetStrength(View.Vector()) * 20.f;
+    const float PourTilt = GetStrength(Can, View) * 20.f;
     const FQuat Rotation = View.Quaternion() * FRotator(PourTilt, 180., 0.).Quaternion();
 
     // Pivot around the rose so the new pitch keeps the established outlet position.
@@ -42,27 +43,26 @@ FBotanicusWateringCanFlow FBotanicusWateringCanFlow::Make(const ABotanicusCharac
     FBotanicusWateringCanFlow Flow;
     const auto* Settings = GetDefault<UBotanicusJuiceSettings>();
     const FRotator View = Character.GetBaseAimRotation();
-    Flow.Strength = GetStrength(View.Vector());
-    if (Flow.Strength <= .005f)
-        return Flow;
-
-    const FVector Eye = Character.GetPawnViewLocation();
     const auto* Class = Settings->WateringCanClass.LoadSynchronous();
     const auto* Can = Class ? Class->GetDefaultObject<ABotanicusWateringCanActor>() : nullptr;
     if (!Can)
         return Flow;
 
+    Flow.Strength = GetStrength(*Can, View);
+    if (Flow.Strength <= .005f)
+        return Flow;
+
+    const float DownAngle = GetDownAngle(View);
+    Flow.BubbleDensity = FMath::Max(0.f, Can->BubbleDensityByTilt.GetRichCurveConst()->Eval(
+        DownAngle, FMath::Lerp(.25f, 1.65f, Flow.Strength)));
+    const FVector Eye = Character.GetPawnViewLocation();
     const FTransform Nozzle = Can->GetFlowNozzlePose() * GetViewPose(*Can, Eye, View);
     const FVector Direction = Nozzle.GetUnitAxis(EAxis::X);
     Flow.Start = Nozzle.GetLocation();
     Flow.Gravity = FMath::Max(1.f, -Character.GetWorld()->GetGravityZ());
     const float MaxHorizontalRange = FMath::Max(.1f, Can->WateringCanMaxReachMeters) * 100.f;
 
-    // The strongest projection is halfway through the camera's downward range.
-    // Tipping farther keeps the volume high while water falls close to the rose.
-    const float DownAngle = static_cast<float>(-FRotator::NormalizeAxis(View.Pitch));
-    const float OpenWeight = FMath::SmoothStep(12.f, 31.f, DownAngle);
-    const float RangeWeight = OpenWeight * (1.f - FMath::SmoothStep(31.f, 59.f, DownAngle));
+    const float RangeWeight = FMath::Clamp(Can->WaterProjectionByTilt.GetRichCurveConst()->Eval(DownAngle, 0.f), 0.f, 1.f);
     const float PeakSpeed = MaxHorizontalRange / .49f;
     const float DripSpeed = FMath::Min(PeakSpeed, 18.f + 14.f * Flow.Strength);
     Flow.Velocity = Direction * FMath::Lerp(DripSpeed, PeakSpeed, RangeWeight);

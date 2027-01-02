@@ -1,6 +1,8 @@
 #include "Gardening/BotanicusGardeningRobot.h"
 #include "Economy/BotanicusRefundZoneActor.h"
 #include "Visuals/BotanicusReservoirVisualComponent.h"
+#include "Visuals/BotanicusJuiceSettings.h"
+#include "Visuals/BotanicusWaterBubbles.h"
 #include "Gardening/BotanicusRobotAudioComponent.h"
 #include "Gardening/BotanicusRobotContactSurface.h"
 #include "Gardening/BotanicusRobotFaceComponent.h"
@@ -74,9 +76,8 @@ ABotanicusGardeningRobot::ABotanicusGardeningRobot()
     Stream->SetAutoActivate(false);Stream->SetUsingAbsoluteScale(true);
     Splash=CreateDefaultSubobject<UNiagaraComponent>(TEXT("SoilSplash"));Splash->SetupAttachment(GetRootComponent());
     Splash->SetAutoActivate(false);Splash->SetUsingAbsoluteLocation(true);Splash->SetUsingAbsoluteScale(true);
-    static ConstructorHelpers::FObjectFinder<UNiagaraSystem> Drops(TEXT("/Game/Botanicus/VFX/Juice/NS_BotanicusWaterDrops.NS_BotanicusWaterDrops"));
     static ConstructorHelpers::FObjectFinder<UNiagaraSystem> Burst(TEXT("/Game/Botanicus/VFX/Juice/NS_BotanicusJuiceBurst.NS_BotanicusJuiceBurst"));
-    if(Drops.Succeeded())Stream->SetAsset(Drops.Object);if(Burst.Succeeded())Splash->SetAsset(Burst.Object);
+    if(Burst.Succeeded())Splash->SetAsset(Burst.Object);
 }
 void ABotanicusGardeningRobot::OnConstruction(const FTransform& Transform)
 {Super::OnConstruction(Transform);SetupAnimatedVisual();ReservoirVisual->SetFillFraction(CurrentWater/FMath::Max(.001f,Config.WaterCapacity));}
@@ -85,6 +86,8 @@ void ABotanicusGardeningRobot::BeginPlay()
     Super::BeginPlay();
     if(HasAuthority() && Base && Presentation.Activity==EBotanicusRobotActivity::Docked)SetActorRotation(FRotator(0,Base->DockForward().Rotation().Yaw,0));
     SetupAnimatedVisual();OnRep_Water();GetCharacterMovement()->MaxWalkSpeed=Config.MovementSpeed;
+    if (GetNetMode() != NM_DedicatedServer)
+        Stream->SetAsset(GetDefault<UBotanicusJuiceSettings>()->WaterSystem.LoadSynchronous());
     if (HasAuthority()) (bUsingV2Visual ? V2WhipContactSurface : WhipContactSurface).LoadSynchronous();
     if(GetNetMode()!=NM_DedicatedServer)if(auto* Impact=WhipSparks.LoadSynchronous())Impact->PrecacheAssetPSOs();
     if(HasAuthority() && !GetController())SpawnDefaultController();
@@ -733,13 +736,17 @@ void ABotanicusGardeningRobot::UpdateCosmetics()
     if(RobotAudio)RobotAudio->SetWaterActive(bWater);
     if(RobotFace)RobotFace->UpdatePresentation(bWater);
     if(!bWater){if(Stream->IsActive())Stream->DeactivateImmediate();if(Splash->IsActive())Splash->DeactivateImmediate();return;}
-    const FVector Nozzle=Stream->GetComponentLocation();
-    const float Flight=FMath::Clamp(FVector::Distance(Nozzle,WaterTarget)/450.f,.1f,.6f);
-    Stream->SetVariableFloat(TEXT("User.SpawnRate"),25);Stream->SetVariableFloat(TEXT("User.Lifetime"),Flight);
-    Stream->SetVariableFloat(TEXT("User.Size"),1.1f);Stream->SetVariableVec3(TEXT("User.Gravity"),FVector(0,0,-500));
-    Stream->SetVariableVec3(TEXT("User.Velocity"),(WaterTarget-Nozzle-FVector(0,0,-250)*Flight*Flight)/Flight);
-    Stream->SetVariableLinearColor(TEXT("User.Tint"),FLinearColor(.2f,.65f,1));
-    if(!Stream->IsActive())Stream->Activate(true);
+    const auto* Juice = GetDefault<UBotanicusJuiceSettings>();
+    if (Stream->GetAsset() && Juice->bEnabled && Juice->bWaterDrops)
+    {
+        const float Flight = FMath::Clamp(FVector::Distance(Stream->GetComponentLocation(), WaterTarget) / 450.f, .1f, .6f);
+        const float Strength = FMath::Clamp(Config.WateringRate / .12f, 0.f, 1.f);
+        BotanicusWaterBubbles::Update(*Stream, WaterTarget, Flight, Juice->DropsPerSecond * FMath::Lerp(.25f, 1.f, Strength));
+    }
+    else if (Stream->IsActive())
+    {
+        Stream->DeactivateImmediate();
+    }
     Splash->SetWorldLocation(WaterTarget);Splash->SetVariableInt(TEXT("User.BurstCount"),2);
     Splash->SetVariableFloat(TEXT("User.Size"),1);Splash->SetVariableFloat(TEXT("User.Lifetime"),.18f);
     Splash->SetVariableVec3(TEXT("User.Velocity"),FVector(0,0,45));Splash->SetVariableVec3(TEXT("User.Gravity"),FVector(0,0,-300));

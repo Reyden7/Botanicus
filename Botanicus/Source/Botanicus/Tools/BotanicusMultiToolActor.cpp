@@ -1,22 +1,59 @@
 #include "Tools/BotanicusMultiToolActor.h"
 #include "Presentation/BotanicusHeldItemComponent.h"
+#include "Animation/AnimSequence.h"
+#include "Animation/AnimSingleNodeInstance.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/SkeletalMesh.h"
+#include "NiagaraSystem.h"
 #include "Sales/Checkout/BotanicusCheckoutSettings.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "TimerManager.h"
+#include "Components/AudioComponent.h"
+#include "GameFramework/Pawn.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundWave.h"
 
 ABotanicusMultiToolActor::ABotanicusMultiToolActor()
 {
     bUseBlueprintAppearance=true;
+    FirstPersonArmMesh = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(
+        TEXT("/Game/Botanicus/Items/itemsMesh/MultiOutil/MainFPS/SK_MultiOutil_MainFPS.SK_MultiOutil_MainFPS")));
+    FirstPersonThumbPress = TSoftObjectPtr<UAnimSequence>(FSoftObjectPath(
+        TEXT("/Game/Botanicus/Items/itemsMesh/MultiOutil/MainFPS/AN_MultiOutil_PressionPouce.AN_MultiOutil_PressionPouce")));
+    ScissorsCutAnimation = TSoftObjectPtr<UAnimSequence>(FSoftObjectPath(
+        TEXT("/Game/Botanicus/Items/itemsMesh/MultiOutil/AN_MultiOutil_CoupeCiseaux.AN_MultiOutil_CoupeCiseaux")));
+    TransformationEffect = TSoftObjectPtr<UNiagaraSystem>(FSoftObjectPath(
+        TEXT("/Game/Botanicus/Items/robot_aroseur/VFX/NS_Robot_WhipImpact.NS_Robot_WhipImpact")));
+    static ConstructorHelpers::FObjectFinder<USoundWave> DeployAudio(
+        TEXT("/Game/Botanicus/Audio/Sounds/S_MultiToolTransformDeploy.S_MultiToolTransformDeploy"));
+    static ConstructorHelpers::FObjectFinder<USoundWave> RetractAudio(
+        TEXT("/Game/Botanicus/Audio/Sounds/S_MultiToolTransformRetract.S_MultiToolTransformRetract"));
+    DeploymentSound = DeployAudio.Object;
+    RetractionSound = RetractAudio.Object;
     ToolVisualRoot=CreateDefaultSubobject<USceneComponent>(TEXT("ToolVisualRoot"));ToolVisualRoot->SetupAttachment(Mesh);
     // Follow the existing physics proxy when dropped/thrown, while preserving the old tool sizes.
     ToolVisualRoot->SetRelativeScale3D(FVector::OneVector/Mesh->GetRelativeScale3D());
     MultiToolSkeletalMesh=SkeletalMeshVisual;MultiToolSkeletalMesh->SetupAttachment(ToolVisualRoot);
+    // The exported grip is in tool space. Move the editable pivot to the wrist.
+    const FVector AuthoredWrist(3.239, -4.185, 3.734);
+    FirstPersonHandMount = CreateDefaultSubobject<USceneComponent>(TEXT("PriseMainFPS"));
+    FirstPersonHandMount->SetupAttachment(MultiToolSkeletalMesh);
+    FirstPersonHandMount->SetRelativeLocation(AuthoredWrist);
+    FirstPersonHandMount->bEditableWhenInherited = true;
+    ViewArm = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("MultiToolViewArm"));
+    ViewArm->SetupAttachment(FirstPersonHandMount);
+    ViewArm->SetRelativeLocation(-AuthoredWrist);
+    ViewArm->SetVisibility(false);
+    ViewArm->SetHiddenInGame(true);
+    ViewArm->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    ViewArm->SetCanEverAffectNavigation(false);
+    ViewArm->SetCastShadow(false);
+    ViewArm->bEditableWhenInherited = false;
+    ViewArm->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
     CutterMesh_Temporary=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CutterMesh_Temporary"));CutterMesh_Temporary->SetupAttachment(ToolVisualRoot);
     ShovelMesh_Temporary=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ShovelMesh_Temporary"));ShovelMesh_Temporary->SetupAttachment(ToolVisualRoot);
     InteractionPoint=CreateDefaultSubobject<USceneComponent>(TEXT("InteractionPoint"));InteractionPoint->SetupAttachment(ToolVisualRoot);
@@ -59,12 +96,15 @@ ABotanicusMultiToolActor::ABotanicusMultiToolActor()
     WhipRightHandGrip->bEditableWhenInherited = true;
     AnimatedRightHandGrip = CreateDefaultSubobject<USceneComponent>(TEXT("AnimatedRightHandGrip"));
     AnimatedRightHandGrip->SetupAttachment(MultiToolSkeletalMesh);
-    AnimatedRightHandGrip->SetRelativeLocationAndRotation(FVector(-4, -1, 0), Wrist);
+    AnimatedRightHandGrip->SetRelativeLocationAndRotation(FVector(0, -8, -1),
+        (TransformationOffset.GetRotation().Inverse() * Wrist.Quaternion()).Rotator());
     RefreshVisuals();
 }
 
 void ABotanicusMultiToolActor::EnableHeldVisualTransforms()
 {
+    if (UsesSkeletalMeshAppearance() && MultiToolSkeletalMesh->GetSkeletalMeshAsset())
+        MultiToolSkeletalMesh->SetRelativeScale3D(TransformationOffset.GetScale3D() * HeldScale);
     const auto* Defaults = GetClass()->GetDefaultObject<ABotanicusMultiToolActor>();
     CutterMesh_Temporary->SetRelativeTransform(CutterHeldTransform * Defaults->CutterMesh_Temporary->GetRelativeTransform());
     ShovelMesh_Temporary->SetRelativeTransform(ShovelHeldTransform * Defaults->ShovelMesh_Temporary->GetRelativeTransform());
@@ -101,12 +141,28 @@ void ABotanicusMultiToolActor::EquipForRobot(ABotanicusCharacter* Carrier, EBota
     HeldItemGrip->Bind(Carrier, *SceneRoot, *Geometry, LeftHandGrip, Grip, Source, Settings);
 }
 
-void ABotanicusMultiToolActor::OnConstruction(const FTransform& Transform){Super::OnConstruction(Transform);RefreshVisuals();}
+void ABotanicusMultiToolActor::OnConstruction(const FTransform& Transform)
+{
+    Super::OnConstruction(Transform);
+    RefreshVisuals();
+#if WITH_EDITOR
+    if (GetWorld() && GetWorld()->WorldType == EWorldType::EditorPreview && UsesSkeletalMeshAppearance())
+        InitializeViewArm(true);
+#endif
+}
+void ABotanicusMultiToolActor::BeginPlay()
+{
+    Super::BeginPlay();
+    RefreshVisuals();
+}
+
 void ABotanicusMultiToolActor::ApplyItemDefinition(){Super::ApplyItemDefinition();RefreshVisuals();}
 void ABotanicusMultiToolActor::SetMultiToolMode(EBotanicusMultiToolMode NewMode)
 {
     if(Mode==NewMode)return;
     const auto Previous=Mode;Mode=NewMode;RefreshVisuals();
+    if (NewMode != EBotanicusMultiToolMode::Neutral)
+        PlayThumbPress();
     if(Previous!=Mode)OnMultiToolModeChanged(Previous,Mode);
 }
 void ABotanicusMultiToolActor::RefreshVisuals()
@@ -114,7 +170,14 @@ void ABotanicusMultiToolActor::RefreshVisuals()
     if(!CutterMesh_Temporary || !ShovelMesh_Temporary || !MultiToolSkeletalMesh)return;
     // Retain the existing item collision proxy; it is not a third visible tool.
     Mesh->SetVisibility(false);Mesh->SetHiddenInGame(true);
-    const bool bAnimated=bUseSkeletalMeshAppearance && MultiToolSkeletalMesh->GetSkeletalMeshAsset();
+    if (TransformationMesh && MultiToolSkeletalMesh->GetSkeletalMeshAsset() != TransformationMesh)
+    {
+        MultiToolSkeletalMesh->SetSkeletalMeshAsset(TransformationMesh);
+        MultiToolSkeletalMesh->SetRelativeTransform(TransformationOffset);
+    }
+    const bool bAnimated = UsesSkeletalMeshAppearance() && MultiToolSkeletalMesh->GetSkeletalMeshAsset();
+    if (bAnimated && TransformationMesh)
+        RefreshTransformation();
     MultiToolSkeletalMesh->SetVisibility(bAnimated);MultiToolSkeletalMesh->SetHiddenInGame(!bAnimated);
     // Neutral uses the existing cutter as the resting silhouette, including world pickup/drop.
     const bool bWhip=!bAnimated && Mode==EBotanicusMultiToolMode::ElectricWhip;
@@ -136,18 +199,110 @@ void ABotanicusMultiToolActor::RefreshVisuals()
     CutterMesh_Temporary->SetVisibility(!bAnimated && !bShovel && !bWhip);CutterMesh_Temporary->SetHiddenInGame(bAnimated || bShovel || bWhip);
 }
 
+void ABotanicusMultiToolActor::RefreshTransformation()
+{
+    UAnimSequence* NeutralSequence = DeploymentAnimations.FindRef(EBotanicusMultiToolMode::Cutter);
+    if (!NeutralSequence)
+        return;
+
+    MultiToolSkeletalMesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+    if (MultiToolSkeletalMesh->GetAnimationMode() != EAnimationMode::AnimationSingleNode)
+        MultiToolSkeletalMesh->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+    UAnimSingleNodeInstance* Instance = MultiToolSkeletalMesh->GetSingleNodeInstance();
+    if (!Instance)
+        return;
+
+    if (!Instance->GetCurrentAsset())
+    {
+        Instance->SetAnimationAsset(NeutralSequence, false);
+        Instance->SetPlaying(false);
+        Instance->SetPosition(0.f, false);
+        DisplayedMode = EBotanicusMultiToolMode::Neutral;
+    }
+    const EBotanicusMultiToolMode DesiredMode = PlantUseMode == EBotanicusMultiToolMode::Neutral ? Mode : PlantUseMode;
+    if (!HasActorBegunPlay() || DisplayedMode == DesiredMode || GetWorldTimerManager().IsTimerActive(RetractionTimer))
+        return;
+
+    if (DisplayedMode != EBotanicusMultiToolMode::Neutral)
+    {
+        const float Remaining = Instance->GetCurrentTime();
+        if (Remaining > UE_KINDA_SMALL_NUMBER)
+        {
+            ScheduleTransformationEffect(true, Remaining);
+            Instance->SetReverse(true);
+            Instance->SetPlaying(true);
+            PlayTransformationSound(true, Instance->GetLength(), Remaining);
+            GetWorldTimerManager().SetTimer(RetractionTimer, this, &ThisClass::FinishRetraction, Remaining, false);
+            return;
+        }
+        FinishRetraction();
+        return;
+    }
+
+    if (UAnimSequence* Sequence = DeploymentAnimations.FindRef(DesiredMode))
+    {
+        Instance->SetAnimationAsset(Sequence, false);
+        Instance->SetReverse(false);
+        Instance->SetPosition(0.f, false);
+        Instance->SetPlaying(true);
+        DisplayedMode = DesiredMode;
+        const float Duration = Sequence->GetPlayLength();
+        ScheduleTransformationEffect(false, Duration);
+        PlayTransformationSound(false, Duration, Duration);
+    }
+}
+
+void ABotanicusMultiToolActor::FinishRetraction()
+{
+    StopTransformationSound();
+    GetWorldTimerManager().ClearTimer(RetractionTimer);
+    GetWorldTimerManager().ClearTimer(TransformationEffectTimer);
+    DisplayedMode = EBotanicusMultiToolMode::Neutral;
+    if (UAnimSingleNodeInstance* Instance = MultiToolSkeletalMesh->GetSingleNodeInstance())
+    {
+        Instance->SetPlaying(false);
+        Instance->SetPosition(0.f, false);
+    }
+    RefreshTransformation();
+}
+
+void ABotanicusMultiToolActor::PlayTransformationSound(bool bRetracting, float AnimationLength, float Remaining)
+{
+    StopTransformationSound();
+    const APawn* Carrier = Cast<APawn>(GetOwner());
+    USoundBase* Sound = bRetracting ? RetractionSound.Get() : DeploymentSound.Get();
+    if (!Sound || AnimationLength <= UE_KINDA_SMALL_NUMBER || GetNetMode() == NM_DedicatedServer ||
+        (Carrier && !Carrier->IsLocallyControlled()))
+        return;
+
+    const float SoundDuration = Sound->GetDuration();
+    const float Pitch = SoundDuration / AnimationLength;
+    // If a deployment was interrupted, begin at the corresponding point in the reversed sound.
+    const float StartTime = (AnimationLength - FMath::Min(AnimationLength, Remaining)) * Pitch;
+    ActiveTransformationSound = UGameplayStatics::SpawnSoundAttached(Sound, MultiToolSkeletalMesh, NAME_None,
+        FVector::ZeroVector, FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset, true, 1.f, Pitch, StartTime);
+}
+
+void ABotanicusMultiToolActor::StopTransformationSound()
+{
+    if (UAudioComponent* Audio = ActiveTransformationSound.Get())
+        Audio->Stop();
+    ActiveTransformationSound.Reset();
+}
+
 float ABotanicusMultiToolActor::GetHeldVisualRadius() const
 {
-    if(Mode==EBotanicusMultiToolMode::ElectricWhip)return 28;
-    if(bUseSkeletalMeshAppearance && MultiToolSkeletalMesh->GetSkeletalMeshAsset())
+    if (UsesSkeletalMeshAppearance() && MultiToolSkeletalMesh->GetSkeletalMeshAsset())
         return (MultiToolSkeletalMesh->GetSkeletalMeshAsset()->GetBounds().BoxExtent*MultiToolSkeletalMesh->GetComponentScale().GetAbs()).GetMax();
+    if(Mode==EBotanicusMultiToolMode::ElectricWhip)return 28;
     const auto* Part=Mode==EBotanicusMultiToolMode::Shovel?ShovelMesh_Temporary.Get():CutterMesh_Temporary.Get();
     return Part && Part->GetStaticMesh()?(Part->GetStaticMesh()->GetBounds().BoxExtent*Part->GetComponentScale().GetAbs()).GetMax():20;
 }
 
 void ABotanicusMultiToolActor::PlayWhipSwing()
 {
-    if(!GetWorld() || Mode!=EBotanicusMultiToolMode::ElectricWhip)return;
+    if(!GetWorld() || Mode!=EBotanicusMultiToolMode::ElectricWhip ||
+        (UsesSkeletalMeshAppearance() && MultiToolSkeletalMesh->GetSkeletalMeshAsset()))return;
     SwingStarted=GetWorld()->GetTimeSeconds()-.11f; // Contact pose, followed by cosmetic recoil.
     GetWorld()->GetTimerManager().SetTimer(SwingTimer,this,&ThisClass::UpdateWhipSwing,.016f,true);
     UpdateWhipSwing();
@@ -166,6 +321,12 @@ void ABotanicusMultiToolActor::UpdateWhipSwing()
 }
 void ABotanicusMultiToolActor::EndPlay(const EEndPlayReason::Type Reason)
 {
-    if(GetWorld())GetWorld()->GetTimerManager().ClearTimer(SwingTimer);
+    StopTransformationSound();
+    if (GetWorld())
+    {
+        GetWorldTimerManager().ClearTimer(SwingTimer);
+        GetWorldTimerManager().ClearTimer(TransformationEffectTimer);
+        GetWorldTimerManager().ClearTimer(RetractionTimer);
+    }
     Super::EndPlay(Reason);
 }

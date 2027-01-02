@@ -68,7 +68,10 @@ bool UBotanicusMultiToolComponent::ResolveAim(AActor*& Target,int32& Slot,EBotan
     {
         FName Required;
         if(!Pot->ResolveHarvestTool(C,Required,Slot) || Required!=TEXT("GardenTrowel"))return false;
-        Target=A;Mode=EBotanicusMultiToolMode::Shovel;return true;
+        Target = A;
+        Mode = Pot->ResolveDeadPlantSlot(const_cast<ABotanicusCharacter*>(C)) == Slot
+            ? EBotanicusMultiToolMode::Scissors : EBotanicusMultiToolMode::Shovel;
+        return true;
     }
     if(auto* Planter=Cast<ABotanicusIllegalPlanterActor>(A))
     {
@@ -92,8 +95,12 @@ bool UBotanicusMultiToolComponent::HasTool(const AActor* Interactor,FName Requir
     if(Selected.ItemKey==RequiredTool)return true;
     if(RequiredTool.IsNone() || Selected.IsEmpty() || Selected.ItemKey!=ItemKey())return false;
     const auto* Tool=C->FindComponentByClass<ThisClass>();if(!Tool)return false;
-    const auto RequiredMode=RequiredTool==TEXT("BoxCutter")?EBotanicusMultiToolMode::Cutter:
+    auto RequiredMode=RequiredTool==TEXT("BoxCutter")?EBotanicusMultiToolMode::Cutter:
         RequiredTool==TEXT("GardenTrowel")?EBotanicusMultiToolMode::Shovel:EBotanicusMultiToolMode::Neutral;
+    if (const auto* Pot = Cast<ABotanicusPlantPotActor>(Target);
+        Pot && RequiredMode == EBotanicusMultiToolMode::Shovel && Slot != INDEX_NONE &&
+        Pot->ResolveDeadPlantSlot(const_cast<AActor*>(Interactor)) == Slot)
+        RequiredMode = EBotanicusMultiToolMode::Scissors;
     if(RequiredMode==EBotanicusMultiToolMode::Cutter)
         return Tool->Presentation.Mode==RequiredMode && Tool->Presentation.Target==Target && Tool->Presentation.Slot==Slot && !Tool->IsBlocked();
     return RequiredMode!=EBotanicusMultiToolMode::Neutral && Tool->GetPreparedTarget(RequiredMode)==Target && Tool->Presentation.Slot==Slot;
@@ -126,6 +133,13 @@ AActor* UBotanicusMultiToolComponent::GetPreparedTarget(EBotanicusMultiToolMode 
     return bReplicatedContext || (RequiredMode == EBotanicusMultiToolMode::Shovel && HasConfirmedCarnivoreShovel(Target, Slot))
         ? Target : nullptr;
 }
+AActor* UBotanicusMultiToolComponent::GetPreparedPlantTarget() const
+{
+    const EBotanicusMultiToolMode Mode = GetMode();
+    return Mode == EBotanicusMultiToolMode::Shovel || Mode == EBotanicusMultiToolMode::Scissors
+        ? GetPreparedTarget(Mode) : nullptr;
+}
+
 void UBotanicusMultiToolComponent::NotifyManualSelection(bool bSelectingMultiTool)
 {
     const bool bHadContext=Presentation.Mode!=EBotanicusMultiToolMode::Neutral || LastRequested.IsValid() || bAutoSelected;

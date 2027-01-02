@@ -147,6 +147,7 @@ public:
 	void BeginCutting(AActor* Interactor);
 	/** Same tape band used by UpdateCutterTrace; no proximity-only preparation. */
 	bool IsCuttingAreaHit(const FHitResult& Hit) const;
+	TOptional<FTransform> GetTapeCutPresentation(const APlayerController& Controller) const;
 	bool IsBeingCutBy(const AActor* User) const;
 	void EndCutting(AActor* Interactor);
 	FName GetItemKey() const { return ItemKey; }
@@ -300,6 +301,7 @@ private:
 	void UpdateCuttingAudio(float DeltaSeconds);
 
 	void UpdateCutterTrace();
+	bool TraceCuttingArea(const APlayerController& Controller, FHitResult& Hit) const;
 	void MarkTapeSegment(int32 SegmentIndex);
 	int32 CountCutSegments() const;
 	bool ReleaseContents(AActor* Interactor);
@@ -353,4 +355,5 @@ private:
 	bool bLastRenderedOpenedState = false;
 
 	static constexpr int32 TapeSegmentCount = 16;
+	static constexpr float TapeSurfaceOffset = .055f;
 };
